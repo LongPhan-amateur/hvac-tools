@@ -207,6 +207,7 @@ table.sum tr.grp-gap:hover td{background:var(--bg)}
 .dlg .gen-prev{font-size:.82rem;color:var(--muted)}
 .dlg .gen-prev b{color:var(--ink)}
 @media (max-width:700px){.dlg .gen-grid{grid-template-columns:1fr 1fr}}
+.room-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.room-h h2{margin-right:auto}.room-h .btn{white-space:nowrap;padding:4px 9px;font-size:.78rem}
 .dlg.xwide{max-width:1200px}
 .dlg.xwide .dlg-body{grid-template-columns:minmax(0,1fr)}.dlg.xwide .tbl-wrap{overflow:auto;max-width:100%}
 .im-src{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;align-items:start}
@@ -220,6 +221,7 @@ table.sum tr.grp-gap:hover td{background:var(--bg)}
 .im-rooms input{font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;min-width:52px}
 .im-rooms td{padding:3px 4px}
 .im-bad{background:var(--bad-bg)!important}.im-bad input{border-color:var(--bad)}
+.im-chk{background:var(--warn-bg,#fff4d6)!important}.im-chk input{border-color:var(--warn,#d97706)}
 .im-bad-t{color:var(--bad);font-weight:600}.im-ok-t{color:var(--ok);font-weight:600}
 tr.im-off td{opacity:.55}.im-st{white-space:nowrap;font-size:.78rem}
 .cmp-pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -255,7 +257,7 @@ th.grp{text-align:center}
 
   <div class="layout">
     <aside class="panel" aria-label="Room design conditions">
-      <h2>Room</h2>
+      <div class="room-h"><h2>Room</h2><button class="btn sm" type="button" id="impBtn3" data-imp title="Import a room list (paste, Excel, CSV, PDF, image) and generate the cases">⇪ Import rooms</button></div>
       <div class="grid2">
         <div class="field"><label for="roomId">Room ID</label><div class="inp"><input id="roomId" type="text" value="R-101" autocomplete="off"><span class="pickw" title="Pick a saved room"><span aria-hidden="true">▾</span><select class="pick" data-pick="room" aria-label="Pick a saved room"></select></span></div></div>
         <div class="field"><label for="acEquip">Case</label><div class="inp"><input id="acEquip" type="text" value="1" autocomplete="off" placeholder="1, 2, …"><span class="pickw" title="Pick a case of this room"><span aria-hidden="true">▾</span><select class="pick" data-pick="equip" aria-label="Pick a case of this room"></select></span></div></div>
@@ -1496,6 +1498,7 @@ const IMP={
       ["area",["area","dien tich","m2","m²"]],["height",["height","chieu cao","cao"]],
       ["ach",["ach","air change","boi so","ac/h","lan/h"]],["flow",["airflow","air flow","m3/h","m³/h","luu luong","cmh","l/s"]],
       ["dt",["delta t","δt","dt"]]],
+  SKIP:["volume","the tich","location","vi tri","level","floor","grid","remark","ghi chu","note","class","cap sach"],
   rows:[], src:"", tbl:null, map:[], unit:{}
 };
 const imNorm=t=>String(t==null?"":t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/\s+/g," ").trim();
@@ -1607,21 +1610,102 @@ async function imPdf(buf,status){
   }
   return out;
 }
+/* image → clean black-on-white picture + table grid lines (for screenshots of coloured, bordered tables) */
+async function imPrep(img){
+  let src=img;
+  if(!(img instanceof HTMLCanvasElement)) src=await createImageBitmap(img);
+  const w0=src.width, h0=src.height, sc=Math.max(1,Math.min(4,(window.__ocrW||2000)/Math.max(1,w0)));
+  const W=Math.round(w0*sc), H=Math.round(h0*sc);
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const cx=cv.getContext("2d",{willReadFrequently:true});
+  cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality="high"; cx.fillStyle="#fff"; cx.fillRect(0,0,W,H); cx.drawImage(src,0,0,W,H);
+  const id=cx.getImageData(0,0,W,H), d=id.data, N=W*H, g=new Float32Array(N);
+  for(let i=0;i<N;i++) g[i]=0.299*d[4*i]+0.587*d[4*i+1]+0.114*d[4*i+2];
+  /* local mean (integral image) → text darker than its surroundings, or light text on a dark fill, becomes black */
+  const S=new Float64Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){ let row=0; for(let x=0;x<W;x++){ row+=g[y*W+x]; S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row; } }
+  const r=Math.max(8,Math.round(12*sc)), C=22, b=new Uint8Array(N), M=new Float32Array(N);
+  const box=(A,x,y)=>{ const x0=Math.max(0,x-r), x1=Math.min(W,x+r+1), y0=Math.max(0,y-r), y1=Math.min(H,y+r+1);
+    return (A[y1*(W+1)+x1]-A[y0*(W+1)+x1]-A[y1*(W+1)+x0]+A[y0*(W+1)+x0])/((y1-y0)*(x1-x0)); };
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) M[y*W+x]=box(S,x,y);
+  /* polarity: text is the minority around a pixel – if fewer pixels are darker than the local mean, the text is dark */
+  const D=new Float64Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){ let row=0; for(let x=0;x<W;x++){ row+=g[y*W+x]<M[y*W+x]?1:0; D[(y+1)*(W+1)+x+1]=D[y*(W+1)+x+1]+row; } }
+  const darkTxt=new Uint8Array(N);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x; darkTxt[i]=box(D,x,y)<0.5?1:0;
+    const c=darkTxt[i]?M[i]-g[i]:g[i]-M[i]; b[i]=c>C||(g[i]<60&&M[i]<200&&darkTxt[i])?1:0; }
+  /* long straight runs = table borders: record them, then remove them so OCR only sees text */
+  const minH=Math.max(40,Math.round(0.05*W)), minV=Math.max(40,Math.round(0.05*H));
+  const hCount=new Float32Array(H), vCount=new Float32Array(W), kill=new Uint8Array(N);
+  for(let y=0;y<H;y++){ let x=0; while(x<W){ if(!b[y*W+x]){ x++; continue; } let e=x; while(e<W&&b[y*W+e]) e++; if(e-x>=minH){ hCount[y]+=e-x; for(let k=x;k<e;k++) kill[y*W+k]=1; } x=e; } }
+  for(let x=0;x<W;x++){ let y=0; while(y<H){ if(!b[y*W+x]){ y++; continue; } let e=y; while(e<H&&b[e*W+x]) e++; if(e-y>=minV){ vCount[x]+=e-y; for(let k=y;k<e;k++) kill[k*W+x]=1; } y=e; } }
+  const lines=(cnt,len,frac)=>{ const L=[]; for(let i=0;i<cnt.length;i++) if(cnt[i]>=frac*len){ const l=L[L.length-1]; if(l&&i-l.b<=Math.max(3,2*sc)) l.b=i; else L.push({a:i,b:i}); } return L.map(l=>(l.a+l.b)/2); };
+  const hl=lines(hCount,W,0.3), vl=lines(vCount,H,0.3);
+  /* output: anti-aliased dark text on white (keeps decimal points and thin strokes), borders removed */
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){ const i=y*W+x; let k=255;
+      if(!kill[i]){
+        const c=darkTxt[i]?M[i]-g[i]:g[i]-M[i]; k=Math.round(255*(1-Math.max(0,Math.min(1,(c-6)/70)))); }
+      else k=255;
+      d[4*i]=d[4*i+1]=d[4*i+2]=k; d[4*i+3]=255; } }
+  cx.putImageData(id,0,0);
+  return {cv,hl,vl,sc};
+}
+/* words + grid lines → rows of cells (one cell per grid box; words of a box joined line by line).
+   A box with ink but no word recognised is read again on its own (single-line mode), which often recovers it */
+async function imGridRows(words,hl,vl,cv,reread){
+  const idx=(L,v)=>{ let k=0; while(k<L.length&&L[k]<v) k++; return k; };
+  const cells={};
+  words.forEach(w=>{ const cxm=(w.x+w.x1)/2, r=idx(hl,w.y), c=idx(vl,cxm); (cells[r+","+c]=cells[r+","+c]||[]).push(w); });
+  const nR=hl.length+1, nC=vl.length+1, rows=[];
+  const H=[0,...hl,cv?cv.height:1e9], V=[0,...vl,cv?cv.width:1e9];
+  const px=cv?cv.getContext("2d").getImageData(0,0,cv.width,cv.height):null;
+  const ink=(x0,y0,x1,y1)=>{ let n=0; for(let y=Math.max(0,y0|0);y<Math.min(cv.height,y1|0);y++) for(let x=Math.max(0,x0|0);x<Math.min(cv.width,x1|0);x++) if(px.data[4*(y*cv.width+x)]<128) n++; return n; };
+  for(let r=0;r<nR;r++){ const a=[]; let any=false;
+    for(let c=0;c<nC;c++){ const ws=cells[r+","+c];
+      if(!ws){ let t="";
+        if(reread&&px&&r>0&&c>0&&r<nR-1&&c<nC-1){ const x0=V[c]+5, x1=V[c+1]-5, y0=H[r]+5, y1=H[r+1]-5;
+          if(x1-x0>12&&y1-y0>12&&y1-y0<300&&ink(x0,y0,x1,y1)>40){ const cc=document.createElement("canvas"), pad=12; cc.width=x1-x0+2*pad; cc.height=y1-y0+2*pad;
+            const g=cc.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cc.width,cc.height); g.drawImage(cv,x0,y0,x1-x0,y1-y0,pad,pad,x1-x0,y1-y0);
+            try{ t=(await reread(cc)).replace(/\s+/g," ").trim(); }catch(e){} } }
+        a.push(t); if(t) any=true; continue; }
+      any=true;
+      const hm=ws.reduce((s,w)=>s+w.h,0)/ws.length; ws.sort((p,q)=>Math.abs(p.y-q.y)>hm*0.5?p.y-q.y:p.x-q.x); a.push(ws.map(w=>w.t).join(" ")); }
+    if(any) rows.push(a); }
+  /* drop columns that are empty everywhere (outside the outer borders) */
+  const keep=rows[0]?rows[0].map((_,c)=>rows.some(r=>r[c])):[];
+  return rows.map(r=>r.filter((_,c)=>keep[c]));
+}
 async function imOcr(img,status){
   await imScript(IMP_LIB.ocr); const T=window.Tesseract;
   const lang=(document.getElementById("im_lang")||{}).value||"eng";
+  status("Preparing the image…");
+  const P=await imPrep(img);
   status("Loading OCR (first time can take a minute)…");
   const w=await T.createWorker(lang,1,{logger:m=>{ if(m.status==="recognizing text") status(`Reading the image… ${Math.round((m.progress||0)*100)} %`); }});
-  try{ const r=await w.recognize(img); const words=(r.data.words||[]).filter(x=>x.text&&x.text.trim()&&x.confidence>20).map(x=>({t:x.text.trim(),x:x.bbox.x0,x1:x.bbox.x1,y:(x.bbox.y0+x.bbox.y1)/2,h:Math.max(4,x.bbox.y1-x.bbox.y0)}));
+  try{
+    await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});
+    const r=await w.recognize(P.cv);
+    const words=(r.data.words||[]).filter(x=>x.text&&x.text.trim()&&x.confidence>15&&/[0-9A-Za-zÀ-ỹ]/.test(x.text)).map(x=>({t:x.text.trim(),x:x.bbox.x0,x1:x.bbox.x1,y:(x.bbox.y0+x.bbox.y1)/2,h:Math.max(4,x.bbox.y1-x.bbox.y0)}));
     if(!words.length&&r.data.text) return imSplitText(r.data.text);
+    if(P.vl.length>=2&&P.hl.length>=2){
+      status("Reading cells that were missed…");
+      const reread=async c=>{ await w.setParameters({tessedit_pageseg_mode:"7"}); const q=await w.recognize(c); return q.data.confidence>20?q.data.text:""; };
+      const rows=await imGridRows(words,P.hl,P.vl,P.cv,reread); return rows; }
     return imWordsToRows(words); } finally { await w.terminate(); }
 }
 
 /* ---- header → fields ---- */
 function imGuessField(h){ const t=imNorm(h); if(!t) return "";
   if(/total|tong|grand/.test(t)&&!/sensible|latent|hien|an\b/.test(t)) return "";
-  for(const [k,kw] of IMP.KW){ if(kw.some(w=>{ const x=imNorm(w); return x.length<=3?new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\%]/g,"\\$&")}($|[^a-z])`).test(t):t.includes(x); })) return k; }
-  return ""; }
+  /* every field's keywords are tried; the longest match wins, a tie goes to the match nearest the end
+     (in a stacked header like "Room condition / Temperature (°C)" the last line is the specific one) */
+  let best="", bl=0, bp=-1;
+  for(const [k,kw] of [...IMP.KW,["",IMP.SKIP]]) kw.forEach(w=>{ const x=imNorm(w); let pos=-1;
+    if(x.length<=3){ const m=new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\%]/g,"\\$&")}($|[^a-z])`,"g"); let q; while((q=m.exec(t))) pos=q.index; }
+    else pos=t.lastIndexOf(x);
+    if(pos<0) return; const L=x.length;
+    if(L>bl||(L===bl&&pos>bp)){ best=k; bl=L; bp=pos; } });
+  return best; }
 function imGuessUnit(k,h){ const t=imNorm(h);
   if(k==="ql"&&/kg\/h|kg\/ h|moisture|tai am|g\/h/.test(t)) return /(^|[^k])g\/h/.test(t)?"gh":"kgh";
   if(k==="qs"||k==="ql"||k==="qsMin"){ if(/btu/.test(t)) return "btu"; if(/kw/.test(t)) return "kw"; if(/\(w\)|\bw\b|\[w\]|watt/.test(t)) return "w"; return "kw"; }
@@ -1672,6 +1756,12 @@ function imRooms(latTo){
     /* "22 ± 2 / 50 ± 5" in one cell */
     if(rec.db&&rec.db.includes("/")&&!rec.rh){ const [a,b]=rec.db.split("/"); rec.db=a.trim(); rec.rh=(b||"").trim(); }
     rec.db=rec.db.replace(/°\s*c/ig,"").trim(); rec.rh=rec.rh.replace(/%\s*(rh)?/ig,"").trim();
+    /* OCR often reads "±" as "+", "£", "t" or "4" ("22±2" → "22+2" / "2242"): repair and mark the cell to check */
+    [["db",45],["rh",100]].forEach(([k,mx])=>{ const v=rec[k]; if(!v) return; let t=v.replace(/\s+/g," ").trim().replace(/^[^\d<≤>≥€«-]+/,"").replace(/\s+[^\d\s]+$/,""), m;
+      if((m=t.match(/^(\d+(?:[.,]\d+)?)\s*(?:\+\s*\/?\s*-|\+|£|t|#|\*)\s*(\d+(?:[.,]\d+)?)$/))) t=`${m[1]} ± ${m[2]}`;
+      else if((m=t.replace(/\s/g,"").match(/^(\d{2})[41](\d{1,2})$/))&&+t.replace(/\s/g,"")>mx) t=`${m[1]} ± ${m[2]}`;
+      t=t.replace(/^[€«]\s*/,"< ");
+      if(t!==v&&t.replace(/\s/g,"")!==v.replace(/\s/g,"")){ (rec._chk=rec._chk||{})[k]=v; rec[k]=t; } });
     out.push(rec); });
   return out;
 }
@@ -1689,7 +1779,7 @@ function openImport(){
     return `<div class="field"${mode?` data-gmode="${mode.dataset.mode}"`:""}><label for="i_${id}">${esc(lbl(id))}</label><div class="inp">${ctl}</div></div>`; };
   dlg.innerHTML=`<form method="dialog" class="dlg-body">
     <h2>Import rooms &amp; auto generate cases</h2>
-    <p class="note">1) Paste a room list (cells copied from Excel, text, or a screenshot), or open an Excel / CSV / PDF / image file. 2) Check the columns and each room — <span class="im-bad-t">red</span> cells are missing and must be filled (or untick the room). 3) Press Generate: each ticked room gets one case per corner of its set point band (plus the set point itself, if ticked), as “⚙ Auto generate cases” does for one room.</p>
+    <p class="note">1) Paste a room list (cells copied from Excel, text, or a screenshot), or open an Excel / CSV / PDF / image file. 2) Check the columns and each room — <span class="im-bad-t">red</span> cells are missing and must be filled (or untick the room); <span class="im-chk">yellow</span> cells were corrected from the image reading (e.g. “22+2” → 22 ± 2), check them. 3) Press Generate: each ticked room gets one case per corner of its set point band (plus the set point itself, if ticked), as “⚙ Auto generate cases” does for one room.</p>
     <div class="im-src">
       <div class="im-paste" id="im_paste" tabindex="0" contenteditable="true" data-ph="Click here and paste (Ctrl+V): Excel cells, text from a PDF, or a screenshot of a room schedule"></div>
       <div class="im-side">
@@ -1751,7 +1841,7 @@ function openImport(){
     const fb=k=>k==="ach"||k==="dt"?C(k).value:"";
     I("rooms").innerHTML=`<thead><tr><th>✓</th>${cs.map(f=>`<th>${esc(f.k==="ql"?`Latent (${lat})`:f.h)}${f.req||(f.mode===flowMode()&&!f.fb)||((f.k==="area"||f.k==="height")&&flowMode()==="ach")?" *":""}</th>`).join("")}<th>Status</th><th></th></tr></thead>
       <tbody>${IMP.rows.map((r,i)=>{ const m=missing(r), ex=exist(String(r.id||"").trim());
-        return `<tr class="${r.on?"":"im-off"}${m.length?" im-badrow":""}"><td><input type="checkbox" data-on="${i}"${r.on?" checked":""}></td>${cs.map(f=>`<td class="${m.includes(f.k)?"im-bad":""}"><input data-r="${i}" data-k="${f.k}" value="${esc(r[f.k]||"")}" placeholder="${esc(fb(f.k)||f.ph||"")}" ${f.txt?"":'inputmode="decimal"'} size="${f.k==="name"?14:f.txt?8:6}"></td>`).join("")}
+        return `<tr class="${r.on?"":"im-off"}${m.length?" im-badrow":""}"><td><input type="checkbox" data-on="${i}"${r.on?" checked":""}></td>${cs.map(f=>`<td class="${m.includes(f.k)?"im-bad":r._chk&&r._chk[f.k]!=null?"im-chk":""}"${r._chk&&r._chk[f.k]!=null?` title="Read as “${esc(r._chk[f.k])}” – corrected, please check"`:""}><input data-r="${i}" data-k="${f.k}" value="${esc(r[f.k]||"")}" placeholder="${esc(fb(f.k)||f.ph||"")}" ${f.txt?"":'inputmode="decimal"'} size="${f.k==="name"?14:f.txt?8:6}"></td>`).join("")}
           <td class="im-st">${m.length?`<span class="im-bad-t">Missing: ${m.map(k=>IMP.F.find(f=>f.k===k).h.replace(/ \(.*\)$/,"")).join(", ")}</span>`:`<span class="im-ok-t">Ready</span>`}${ex?` <small>${I("mode").value==="replace"?"replaces":"keeps"} ${ex} case${ex>1?"s":""}</small>`:""}</td>
           <td><button class="btn ghost sm" type="button" data-del="${i}" title="Remove this room">✕</button></td></tr>`; }).join("")||`<tr><td colspan="${cs.length+3}" class="note">No rooms read yet. Check the columns above (Room ID must be set) or add rooms by hand.</td></tr>`}</tbody>`;
     const on=IMP.rows.filter(r=>r.on), bad=on.filter(r=>missing(r).length);
@@ -1799,7 +1889,7 @@ function openImport(){
     if(t.id==="im_lat"){ const to=t.value; IMP.rows.forEach(r=>{ const x=imNum(r.ql); if(isFinite(x)) r.ql=String(Math.round((to==="kw"?x*2501/3600:x*3600/2501)*1000)/1000); }); drawRooms(); return; }
     if(t.id==="i_flowMode"||t.id==="im_mode"||t.id==="i_ach"||t.id==="i_dt"){ drawRooms(); } });
   dlg.addEventListener("input",e=>{ const t=e.target; if(t.dataset.r==null) return;
-    const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value;
+    const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value; if(r._chk){ delete r._chk[t.dataset.k]; const c0=t.closest("td"); c0.classList.remove("im-chk"); c0.removeAttribute("title"); }
     const m=missing(r), td=t.closest("td"); td.classList.toggle("im-bad",m.includes(t.dataset.k));
     const tr=t.closest("tr"); tr.classList.toggle("im-badrow",m.length>0);
     tr.querySelector(".im-st").innerHTML=m.length?`<span class="im-bad-t">Missing: ${m.map(k=>IMP.F.find(f=>f.k===k).h.replace(/ \(.*\)$/,"")).join(", ")}</span>`:`<span class="im-ok-t">Ready</span>`;
