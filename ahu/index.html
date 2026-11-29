@@ -532,7 +532,7 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
             <li><strong>Desiccant wheel (simplified):</strong> dries the air to the set dew point; the process air heats by about 1.1 × the latent heat removed; reactivation heat ≈ factor × latent heat removed.</li>
             <li><strong>Wrap-around heat pipe / run-around coil:</strong> pre-cools by ε·(t<sub>in</sub> − t<sub>coil leaving</sub>) (not below the air dew point) and gives the same heat back after the cooling coil.</li>
             <li><strong>Cooling coil (chilled water or DX):</strong> leaves at the set DB and dew point (or keeps W when the entering air is already drier). Q<sub>total</sub> = ṁ·[(h<sub>in</sub> − h<sub>out</sub>) − (W<sub>in</sub> − W<sub>out</sub>)·h<sub>w</sub>], h<sub>w</sub> = 4.186·t<sub>out</sub> (ASHRAE Fundamentals 2021, Ch. 1 Eq. (43) and (32)); condensate = ṁ·ΔW. The apparatus dew point is where the line through the coil entering and leaving states meets saturation, and the required chilled water supply is t<sub>w</sub> = 2·t<sub>ad</sub> − t<sub>wb,leaving</sub> (ASHRAE HVAC Systems &amp; Equipment 2016, Ch. 13, Eq. 11). Water flow = Q / (4.186·ΔT). For a DX coil the check is SST ≤ ADP − minimum approach (default 3 K); the condensing unit input is estimated as Q / EER.</li>
-            <li><strong>Dry coil, warmer chilled water (recommendation):</strong> a cooling coil after a desiccant wheel that only cools dry air (or the post-cooling coil after the wheel) can use chilled water at about 10–12 °C; the warmest value is the coil leaving air − 3 K, capped at 12 °C. Shown as a line under Air targets with buttons to apply; nothing changes until a button is pressed. Below the entering dew point a little condensate is possible.</li>
+            <li><strong>Chilled water recommendation for every CHW cooling coil</strong> (pre-cooling, main, post-cooling after a desiccant wheel; also in MAU/PAU): a line under Air targets with buttons to apply; nothing changes until a button is pressed. Dry (sensible-only) coil, e.g. after a desiccant wheel: about 10–12 °C, warmest = coil leaving air − 3 K, capped at 12 °C (below the entering dew point a little condensate is possible). Dehumidifying coil: warmest EWT = t<sub>w</sub> = 2·ADP − t<sub>wb</sub> of the leaving air (HVAC S&amp;E Ch.13 Eq.11), capped at 14 °C.</li>
             <li><strong>Return fan, draw-through:</strong> sized for the exhaust air only (default) or for all the return air (Fan airflow).</li>
             <li><strong>Reheat:</strong> heats to the supply target, less the draw-through fan temperature rise. Hot-water flow = Q / (4.186·ΔT).</li>
             <li><strong>Humidifier:</strong> raises W to the minimum supply dew point (steam: constant DB; adiabatic: constant enthalpy).</li>
@@ -1153,7 +1153,19 @@ function calc(){
     notes.push(["ok",`${nm}: dry coil – warmer chilled water possible (recommendation)`,
       `${detail} The coil is sensible only, so it can run on chilled water at about ${fmt(lo,1)}–${fmt(hi,1)} °C instead of ${fmt(e0,1)} °C (warmest ${fmt(hi,1)} °C = leaving air ${fmt(tLeave)} °C − 3 K approach, max. 12 °C): a warmer loop raises the chiller COP; the smaller water-to-air ΔT needs more coil rows. ${r.wet?`The entering dew point is ${fmt(tdIn)} °C, so water below about ${fmt(tdIn+0.5,1)} °C may still give a little condensate on the first rows – keep the drain pan. `:`Entering dew point ${fmt(tdIn)} °C: the coil stays dry. `}Needs a medium-temperature CHW circuit (separate chiller, or injection / mixing from the main loop). Not applied automatically – choose it in Air targets.`]);
   };
-  if(dryCoil&&!dx&&!F.noCc) recChw("Cooling coil","ewt","lwt",ccLeave,tdCI,ewt,lwt,`Desiccant upstream: ${fmt(CI.t)} → ${fmt(ccLeave)} °C.`);
+  /* wet (dehumidifying) coil: the warmest EWT that still reaches the leaving state is t_w = 2·ADP − t_wb (S&E Ch.13 Eq.11);
+     the existing "too warm" note covers the failing case, this adds the line with an apply button */
+  const recWet=(nm,fe,fl,tw,e0,l0)=>{ if(!isFinite(tw)) return;
+    const hi=Math.min(14,Math.floor(tw*2)/2);
+    chwRec.push({nm,fe,fl,wetCoil:true,tw,ewt:hi,lo:hi,hi,dtw:l0>e0?l0-e0:5,cur:e0,ok:e0<=hi+0.25&&e0>=hi-1,warm:e0>hi+0.25,cold:e0<hi-1}); };
+  /* every chilled-water cooling coil gets a line: pre-cooling, main, (post-cooling after the wheel further down) */
+  if(pc&&!pc.dx&&pc.q>0){
+    if(isFinite(pc.twReq)) recWet("Pre-cooling coil","pcEwt","pcLwt",pc.twReq,pc.ewt,pc.lwt);
+    else recChw("Pre-cooling coil","pcEwt","pcLwt",pc.tout,tdewFromW(pc.win,p),pc.ewt,pc.lwt,`Sensible only: ${fmt(pc.tin)} → ${fmt(pc.tout)} °C.`); }
+  if(!dx&&!F.noCc){
+    if(dryCoil) recChw("Cooling coil","ewt","lwt",ccLeave,tdCI,ewt,lwt,`Desiccant upstream: ${fmt(CI.t)} → ${fmt(ccLeave)} °C.`);
+    else if(isFinite(twReq)) recWet("Cooling coil","ewt","lwt",twReq,ewt,lwt);
+    else if(CO.t<CI.t-0.05) recChw("Cooling coil","ewt","lwt",CO.t,tdewFromW(CI.W,p),ewt,lwt,`Sensible only: ${fmt(CI.t)} → ${fmt(CO.t)} °C.`); }
   const chwFlow=!dx&&!F.noCc&&lwt>ewt?qTot/(4.186*(lwt-ewt)):NaN;
   const sst=n("dxSst",5), dxApp=n("dxApp",3), sstReq=isFinite(adp)?adp-dxApp:NaN, cuKw=dx?qTot/Math.max(0.5,n("dxEer",3)):NaN;
   const adpTxt=isFinite(adp)?(adpEst?` · ADP ≈ ${fmt(adp)} °C (est., leaving dew point)`:` · ADP ${fmt(adp)} °C, BF ${fmt(bf,2)}`):"";
@@ -1430,9 +1442,12 @@ function render(){
   { const RH=editMau?lastMau:R, h=$("ccHint"), recs=(RH&&RH.chwRec)||[]; h.classList.toggle("hidden",!(RH&&(RH.dryCoil||recs.length)));
     if(RH&&(RH.dryCoil||recs.length)){
       h.innerHTML=(RH.dryCoil?esc(`Desiccant wheel upstream: the air reaches the cooling coil already at dew point ${fmt(tdewFromW(RH.CI.W,RH.p))} °C, dry enough for the room, so the coil is sensible only and cools to ${fmt(RH.ccLeave)} °C for the ${fmt(RH.Ts)} °C supply; the “Cooling coil leaving DB” of ${fmt(RH.ccT)} °C is not used.`):"")
-        +recs.map(cr=>`<span class="chwrec${cr.ok?" ok":""}"><b>Recommendation – ${esc(cr.nm)}:</b> dry coil, chilled water ${cr.lo<cr.hi?`${fmt(cr.lo,1)}–`:""}${fmt(cr.hi,1)} °C is enough (now EWT ${fmt(cr.cur,1)} °C${cr.ok?" ✓ within the range":cr.warm?" – too warm":""})${cr.wet?` – below the entering dew point ${fmt(cr.tdIn)} °C a little condensate is possible`:""}. `
-          +(cr.ok?"":(cr.warm?[cr.hi]:[...new Set([cr.hi,cr.lo])]).map(t=>`<button class="btn ghost sm" type="button" data-chwrec="${t}" data-chwdt="${cr.dtw}" data-fe="${cr.fe}" data-fl="${cr.fl}">Use ${fmt(t,1)} / ${fmt(t+cr.dtw,1)} °C</button>`).join(" "))
-          +`<small>Choose to apply; keep the design value if the coil shares the main CHW loop (needs a medium-temperature circuit).</small></span>`).join(""); } else h.innerHTML=""; }
+        +recs.map(cr=>`<span class="chwrec${cr.ok?" ok":""}"><b>Recommendation – ${esc(cr.nm)}:</b> `
+          +(cr.wetCoil
+            ?`dehumidifying coil, chilled water up to ${fmt(cr.hi,1)} °C reaches the leaving state (t<sub>w</sub> = 2·ADP − t<sub>wb</sub> = ${fmt(cr.tw)} °C); now EWT ${fmt(cr.cur,1)} °C${cr.ok?" ✓":cr.warm?" – too warm":" – colder than needed"}. `
+            :`dry coil, chilled water ${cr.lo<cr.hi?`${fmt(cr.lo,1)}–`:""}${fmt(cr.hi,1)} °C is enough (now EWT ${fmt(cr.cur,1)} °C${cr.ok?" ✓ within the range":cr.warm?" – too warm":""})${cr.wet?` – below the entering dew point ${fmt(cr.tdIn)} °C a little condensate is possible`:""}. `)
+          +(cr.ok?"":(cr.wetCoil||cr.warm?[cr.hi]:[...new Set([cr.hi,cr.lo])]).map(t=>`<button class="btn ghost sm" type="button" data-chwrec="${t}" data-chwdt="${cr.dtw}" data-fe="${cr.fe}" data-fl="${cr.fl}">Use ${fmt(t,1)} / ${fmt(t+cr.dtw,1)} °C</button>`).join(" "))
+          +`<small>${cr.wetCoil?"Warmer water up to this limit raises the chiller COP; colder water only dries the air more than needed. Not applied automatically.":"Choose to apply; keep the design value if the coil shares the main CHW loop (needs a medium-temperature circuit)."}</small></span>`).join(""); } else h.innerHTML=""; }
   const RW=editMau?lastMau:R;
   $("wheelInfo").innerHTML=`<strong>Airflow through the wheel</strong><span>Outdoor air (supply side) <b>${fmt(RW.qOa,0)} m³/h</b></span><span>Return air to ${editMau?"the AHU (relief to the MAU)":"AHU"} ${fmt(RW.qRet,0)} m³/h${RW.fa?"":` − recirculated ${fmt(RW.Q-RW.qOa,0)} m³/h`}</span><span>Exhaust air (exhaust side) <b>${fmt(RW.qRel,0)} m³/h</b></span><small>From supply ${fmt(RW.Q,0)} m³/h, outdoor air and room leakage ${fmt(RW.leak,0)} m³/h.</small>`;
   $("sideProps").innerHTML=`
