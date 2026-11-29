@@ -207,6 +207,28 @@ table.sum tr.grp-gap:hover td{background:var(--bg)}
 .dlg .gen-prev{font-size:.82rem;color:var(--muted)}
 .dlg .gen-prev b{color:var(--ink)}
 @media (max-width:700px){.dlg .gen-grid{grid-template-columns:1fr 1fr}}
+.dlg.xwide{max-width:1200px}
+.dlg.xwide .dlg-body{grid-template-columns:minmax(0,1fr)}.dlg.xwide .tbl-wrap{overflow:auto;max-width:100%}
+.im-src{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;align-items:start}
+.im-paste{min-height:120px;border:2px dashed var(--line);border-radius:10px;padding:12px;font-size:.9rem;color:var(--muted);outline:none;overflow:auto;max-height:140px}
+.im-paste:empty::before{content:attr(data-ph)}
+.im-paste:focus,.im-paste.drag{border-color:var(--accent);background:rgba(15,138,138,.05)}
+.im-side{display:grid;gap:6px;align-content:start}.im-side small{color:var(--muted);font-size:.75rem;line-height:1.35}
+.im-side label.btn{text-align:center;cursor:pointer}
+.im-map table,.im-rooms table{font-size:.8rem}.im-map{max-height:240px}.im-rooms{max-height:46vh}
+.im-map select{font-size:.78rem;max-width:150px}.im-mapc.on{background:var(--ok-bg)}
+.im-rooms input{font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;min-width:52px}
+.im-rooms td{padding:3px 4px}
+.im-bad{background:var(--bad-bg)!important}.im-bad input{border-color:var(--bad)}
+.im-bad-t{color:var(--bad);font-weight:600}.im-ok-t{color:var(--ok);font-weight:600}
+tr.im-off td{opacity:.55}.im-st{white-space:nowrap;font-size:.78rem}
+.cmp-pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cmp-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.84rem;display:grid;gap:2px}
+.cmp-list label{display:flex;gap:6px;align-items:center}.cmp-g{padding:3px 0;border-bottom:1px solid var(--grid)}.cmp-g label:not(.cmp-gh){padding-left:20px}
+.cmp-k{grid-template-columns:1fr 1fr}
+.cmp-out{max-height:48vh}.cmp-t th:first-child{text-align:left;white-space:nowrap}.cmp-t td.r{text-align:right;white-space:nowrap}
+.cmp-best{background:var(--ok-bg)!important;font-weight:600}
+@media (max-width:800px){.im-src,.cmp-pick{grid-template-columns:1fr}}
 .scope{border:0;padding:0;margin:4px 0 0;display:grid;gap:10px}
 .opt{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:.92rem}
 .opt input{accent-color:var(--accent)}
@@ -329,7 +351,7 @@ th.grp{text-align:center}
         <div id="supplyErr" class="err hidden"></div>
         <div id="supplyOut" class="view on" style="padding:0">
           <div class="tiles" id="supplyTiles"></div>
-          <div class="row"><h2>Results & checks</h2><div class="btns"><button class="btn" type="button" id="copyBtn">Copy results</button><button class="btn" type="button" id="genBtn2" data-gen>⚙ Auto generate cases</button><button class="btn primary" type="button" id="addSumBtn">+ Add to summary</button></div></div>
+          <div class="row"><h2>Results & checks</h2><div class="btns"><button class="btn" type="button" id="copyBtn">Copy results</button><button class="btn" type="button" id="impBtn2" data-imp>⇪ Import rooms</button><button class="btn" type="button" id="genBtn2" data-gen>⚙ Auto generate cases</button><button class="btn primary" type="button" id="addSumBtn">+ Add to summary</button></div></div>
           <div class="checks" id="supplyChecks"></div>
           <div class="tbl-wrap">
             <table>
@@ -362,13 +384,15 @@ th.grp{text-align:center}
         <div class="row">
           <h2>Room summary</h2>
           <div class="btns">
+            <button class="btn" type="button" id="impBtn" data-imp>⇪ Import rooms</button>
             <button class="btn primary" type="button" id="genBtn" data-gen>⚙ Auto generate cases</button>
+            <button class="btn" type="button" id="sumCmp" data-cmp>⇄ Compare</button>
             <button class="btn" type="button" id="sumXlsx">Export Excel</button>
             <button class="btn" type="button" id="sumPdf">Export PDF</button>
             <button class="btn ghost" type="button" id="sumClear">Clear all</button>
           </div>
         </div>
-        <p class="note">Calculate a room in tab 2, then press “+ Add to summary”, or press “⚙ Auto generate cases” to make one case per corner of a set point band in one step. Cases of the same Room ID are kept together, with a blank row between rooms. Each Room ID + case is one row; a row with the same Room ID and case is replaced. The row you added or loaded last follows the calculator: later changes are saved to it automatically, without pressing Add again. “Load” brings a case back into the calculator. The summary is saved in this browser.</p>
+        <p class="note">Calculate a room in tab 2, then press “+ Add to summary”, or press “⚙ Auto generate cases” to make one case per corner of a set point band in one step. “⇪ Import rooms” reads a room list (pasted cells or screenshot, Excel, CSV, PDF, image) and generates the cases of many rooms at once after you check them; “⇄ Compare” shows chosen cases side by side on chosen criteria. Cases of the same Room ID are kept together, with a blank row between rooms. Each Room ID + case is one row; a row with the same Room ID and case is replaced. The row you added or loaded last follows the calculator: later changes are saved to it automatically, without pressing Add again. “Load” brings a case back into the calculator. The summary is saved in this browser.</p>
         <p class="note hidden" id="sumEmpty" style="padding:18px;border:1px dashed var(--line);border-radius:8px;text-align:center">No rooms yet.</p>
         <div id="sumWrap">
           <h3 style="margin:6px 0">Cases</h3>
@@ -411,6 +435,8 @@ th.grp{text-align:center}
             <li>A chilled water coil can only bring air down to about (CHWS + approach). Below that you need colder chilled water or a desiccant dehumidifier.</li>
             <li>Diffusers and supply ducts have a surface temperature close to T_s, so T_s must be above the dew point of the surrounding air plus the safety margin. Otherwise insulate, or choose suitable diffusers.</li>
           </ul>
+          <h2>Import rooms and compare cases</h2>
+          <p><b>⇪ Import rooms</b> reads a room list pasted from Excel (cells), text, a screenshot, or an .xlsx / .csv / .txt / .pdf / image file. The header row is found by its words (English or Vietnamese: Room ID / Mã phòng, Sensible / Tải hiện, RH / Độ ẩm …), units in the header are converted (W, BTU/h → kW; kg/h ↔ kW latent with h_fg = 2501 kJ/kg; L/s → m³/h), and every column can be re-assigned by hand. Each room then appears in an editable list; required data that is missing or unreadable is red (Room ID, set point DB and RH, sensible and latent load, and area + height for ACH, or airflow for the direct-airflow basis). Generate makes the cases of all ticked rooms with the same rules as “Auto generate cases”. Excel, CSV and text are read in the browser without any library; PDF uses pdf.js and images use Tesseract OCR, loaded from jsDelivr on first use — OCR is approximate, so check every number. <b>⇄ Compare</b> puts the chosen cases side by side on the chosen criteria; ★ marks the best value among cases of the same room.</p>
           <h2>Cases, night case and recommendation</h2>
           <p>Each room can be calculated for several cases (1, 2, …): for example different airflow, ΔT or coil leaving RH. For every case the night / low-load condition is checked: the moisture load stays, the room sensible load drops to the minimum entered, so the coil must still dry the air to the same dew point while the supply has to be warmer, T<sub>s,n</sub> = t<sub>room</sub> − q<sub>s,min</sub> / (ṁ·c<sub>p</sub>). Reheat at night = ṁ·c<sub>p</sub>·(T<sub>s,n</sub> − T<sub>coil</sub>); the reheat to select is the larger of the design and night values. Without it the room RH rises (estimate shown in the check).</p>
           <p>Set point band: when the cases of a room cover a range of room conditions and one case sits at the centre of that range (the set point, e.g. 21 °C / 50 % inside 20–22 °C / 40–60 % from “Auto generate cases”), that case is the design case and is recommended unless it fails; the corner cases are only checks, and the reason lists which corners the design holds and which it does not.</p>
@@ -1269,7 +1295,7 @@ const PICK_CFG={
   file:"Supply-air-summary",
   footer:"Psychrometrics per ASHRAE Handbook – Fundamentals 2021, Ch. 1. Preliminary selection only; verify with dedicated load calculation software.",
   filterKeys:["id","name","equip","result"], countId:"sumCount", emptyId:"sumEmpty", wrapId:"sumWrap",
-  addId:"addSumBtn", clearId:"sumClear", xlsxId:"sumXlsx", pdfId:"sumPdf", buttons:["sumXlsx","sumPdf","sumClear"],
+  addId:"addSumBtn", clearId:"sumClear", xlsxId:"sumXlsx", pdfId:"sumPdf", buttons:["sumXlsx","sumPdf","sumClear","sumCmp"],
   tables:[
     {headId:"sumHead", bodyId:"sumBody", title:"Room cases", sheet:"Cases", actions:true, records:all=>{ const out=[]; all.forEach((r,i)=>{ if(i&&(all[i-1].id||"")!==(r.id||"")) out.push({__i:-1,__gap:true}); out.push(Object.assign({__i:i},r)); }); return out; }, cols:[
     {k:"id",h:"Room ID",w:10},{k:"name",h:"Room name",w:22},{k:"equip",h:"Case",w:6,c:1},{k:"recTxt",h:"Recommended",w:11,c:1},
@@ -1448,6 +1474,440 @@ function generateCases(o,common,lat){
   return {n:o.combos.length,bad:rows.filter(r=>(r.id||"")===o.id&&r.result==="Fail").length};
 }
 document.querySelectorAll("[data-gen]").forEach(b=>b.addEventListener("click",openGenerator));
+
+/* ---------- Import rooms (paste, Excel, CSV, PDF, image) → multi-room auto generate ---------- */
+/* Everything is read in the browser. Excel (.xlsx) and CSV / text are read without any library;
+   PDF uses pdf.js and images use Tesseract.js (OCR), both loaded from jsDelivr on first use only. */
+const IMP={
+  F:[ /* room fields that can come from the imported table */
+    {k:"id",h:"Room ID",req:1,txt:1},{k:"name",h:"Room name",txt:1},
+    {k:"db",h:"Set point DB (°C)",req:1,txt:1,ph:"22 ± 2"},{k:"rh",h:"Set point RH (%)",req:1,txt:1,ph:"50 ± 5"},
+    {k:"qs",h:"Sensible (kW)",req:1},{k:"ql",h:"Latent",req:1},{k:"qsMin",h:"Night min. sensible (kW)"},
+    {k:"area",h:"Area (m²)",mode:"ach"},{k:"height",h:"Height (m)",mode:"ach"},
+    {k:"ach",h:"ACH (1/h)",mode:"ach",fb:1},{k:"flow",h:"Airflow (m³/h)",mode:"flow"},{k:"dt",h:"ΔT (K)",mode:"dt",fb:1}],
+  /* header keywords (lower case, without Vietnamese accents); the first field whose keyword fits wins */
+  KW:[["qsMin",["night","min sensible","minimum sensible","ban dem","toi thieu"]],
+      ["id",["room id","room no","room code","room number","room tag","ma phong","so phong","ky hieu","id","code","tag"]],
+      ["name",["room name","ten phong","description","name","ten","phong","room"]],
+      ["db",["dry bulb","db","temp","nhiet do","t (","°c"]],
+      ["rh",["rh","humid","do am","%"]],
+      ["qs",["sensible","qs","tai hien","hien"]],
+      ["ql",["latent","ql","moisture","tai an","tai am","kg/h","g/h"]],
+      ["area",["area","dien tich","m2","m²"]],["height",["height","chieu cao","cao"]],
+      ["ach",["ach","air change","boi so","ac/h","lan/h"]],["flow",["airflow","air flow","m3/h","m³/h","luu luong","cmh","l/s"]],
+      ["dt",["delta t","δt","dt"]]],
+  rows:[], src:"", tbl:null, map:[], unit:{}
+};
+const imNorm=t=>String(t==null?"":t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/\s+/g," ").trim();
+/* number from a cell: "1,200" (thousands) or "1,5" (decimal comma); NaN if none */
+function imNum(v){ if(typeof v==="number") return v; let t=String(v==null?"":v).trim(); if(!t) return NaN;
+  t=t.replace(/[\s ]/g,"");
+  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t=t.replace(/,/g,""); else t=t.replace(",",".");
+  const m=t.match(/-?\d+(\.\d+)?/); return m?parseFloat(m[0]):NaN; }
+/* text table: tabs (Excel paste), then ; | , or 2+ spaces */
+function imSplitText(txt){
+  const lines=String(txt||"").replace(/\r/g,"").split("\n").filter(l=>l.trim());
+  if(!lines.length) return [];
+  const tabs=lines.filter(l=>l.includes("\t")).length;
+  const cnt=(re)=>lines.reduce((a,l)=>a+((l.match(re)||[]).length>0?1:0),0);
+  if(tabs>=lines.length/2) return lines.map(l=>l.split("\t"));
+  if(cnt(/\|/g)>=lines.length/2) return lines.map(l=>l.replace(/^\s*\||\|\s*$/g,"").split("|").map(x=>x.trim()));
+  if(cnt(/;/g)>=lines.length/2) return lines.map(l=>imCsvLine(l,";"));
+  if(cnt(/ {2,}/g)>=lines.length/2) return lines.map(l=>l.trim().split(/ {2,}/));
+  if(cnt(/,/g)>=lines.length/2) return lines.map(l=>imCsvLine(l,","));
+  return lines.map(l=>l.trim().split(/\s+/));
+}
+function imCsvLine(l,sep){ const out=[]; let cur="", q=false;
+  for(let i=0;i<l.length;i++){ const ch=l[i];
+    if(q){ if(ch==='"'&&l[i+1]==='"'){ cur+='"'; i++; } else if(ch==='"') q=false; else cur+=ch; }
+    else if(ch==='"') q=true; else if(ch===sep){ out.push(cur.trim()); cur=""; } else cur+=ch; }
+  out.push(cur.trim()); return out; }
+
+/* ---- .xlsx without a library: ZIP directory + inflate (DecompressionStream) + sheet XML ---- */
+async function imUnzip(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf); let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--) if(dv.getUint32(i,true)===0x06054b50){ e=i; break; }
+  if(e<0) throw new Error("Not a valid .xlsx file (zip directory not found).");
+  const nEnt=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const files={};
+  for(let k=0;k<nEnt;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));
+    files[name]={method,csize,off}; p+=46+nl+xl+cl; }
+  const read=async name=>{ const f=files[name]; if(!f) return null;
+    const lo=f.off, nl=dv.getUint16(lo+26,true), xl=dv.getUint16(lo+28,true), data=u8.subarray(lo+30+nl+xl,lo+30+nl+xl+f.csize);
+    if(f.method===0) return new TextDecoder().decode(data);
+    if(typeof DecompressionStream==="undefined") throw new Error("This browser cannot unzip .xlsx; copy the cells and paste them instead.");
+    const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(ds).text(); };
+  return {files,read};
+}
+async function imXlsx(buf){
+  const z=await imUnzip(buf), P=t=>new DOMParser().parseFromString(t,"application/xml");
+  const ss=[]; const sst=await z.read("xl/sharedStrings.xml");
+  if(sst) [...P(sst).getElementsByTagName("si")].forEach(si=>ss.push([...si.getElementsByTagName("t")].map(t=>t.textContent).join("")));
+  const wb=P(await z.read("xl/workbook.xml")||"<x/>"), rel=P(await z.read("xl/_rels/workbook.xml.rels")||"<x/>");
+  const rid={}; [...rel.getElementsByTagName("Relationship")].forEach(r=>rid[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const sheets=[...wb.getElementsByTagName("sheet")].map(s=>{ let t=rid[s.getAttribute("r:id")]||rid[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")]||"";
+    t=t.replace(/^\/?xl\//,"").replace(/^\//,""); return {name:s.getAttribute("name"),path:"xl/"+t}; });
+  if(!sheets.length) Object.keys(z.files).filter(f=>/^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort().forEach((f,i)=>sheets.push({name:"Sheet"+(i+1),path:f}));
+  const col=ref=>{ let c=0; const m=ref.match(/^[A-Z]+/); if(!m) return 0; for(const ch of m[0]) c=c*26+ch.charCodeAt(0)-64; return c-1; };
+  const out=[];
+  for(const sh of sheets){
+    const x=await z.read(sh.path); if(!x) continue;
+    const d=P(x), grid=[];
+    [...d.getElementsByTagName("row")].forEach(r=>{ const ri=parseInt(r.getAttribute("r"))-1; const row=grid[ri]||(grid[ri]=[]);
+      [...r.getElementsByTagName("c")].forEach(c=>{ const t=c.getAttribute("t"), v=c.getElementsByTagName("v")[0], ci=col(c.getAttribute("r")||"");
+        let val=v?v.textContent:"";
+        if(t==="s") val=ss[+val]||""; else if(t==="inlineStr") val=[...c.getElementsByTagName("t")].map(q=>q.textContent).join(""); else if(t==="b") val=val==="1"?"TRUE":"FALSE";
+        else if(val!==""&&!t){ const f=parseFloat(val); if(isFinite(f)) val=String(Math.round(f*1e6)/1e6); }
+        row[ci]=val; }); });
+    /* merged header cells: copy the value into every cell of the merge (helps two-row headers) */
+    [...d.getElementsByTagName("mergeCell")].forEach(m=>{ const [a,b]=(m.getAttribute("ref")||"").split(":"); if(!a||!b) return;
+      const r0=parseInt(a.replace(/^[A-Z]+/,""))-1, r1=parseInt(b.replace(/^[A-Z]+/,""))-1, c0=col(a), c1=col(b); if(r1-r0>3) return;
+      const v=(grid[r0]||[])[c0]; if(v==null||v==="") return;
+      for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){ const row=grid[r]||(grid[r]=[]); if(row[c]==null||row[c]==="") row[c]=v; } });
+    const rows=[]; for(let i=0;i<grid.length;i++){ const r=grid[i]||[]; const a=[]; for(let j=0;j<r.length;j++) a[j]=r[j]==null?"":r[j]; rows.push(a); }
+    out.push({name:sh.name,rows});
+  }
+  return out;
+}
+
+/* ---- libraries on demand (PDF, OCR) ---- */
+const IMP_LIB={pdf:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",pdfW:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  ocr:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"};
+const imScript=src=>new Promise((ok,bad)=>{ if(document.querySelector(`script[src="${src}"]`)) return ok(); const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>bad(new Error("Could not load "+src.split("/")[4]+" (internet needed for PDF / image import).")); document.head.appendChild(s); });
+/* positioned words → table rows: same line by y, new cell where the x gap is wide */
+function imWordsToRows(words){
+  if(!words.length) return [];
+  words.sort((a,b)=>a.y-b.y||a.x-b.x);
+  const lines=[]; words.forEach(w=>{ const L=lines.find(l=>Math.abs(l.y-w.y)<=Math.max(2,Math.min(l.h,w.h)*0.5)); if(L){ L.w.push(w); } else lines.push({y:w.y,h:w.h,w:[w]}); });
+  lines.sort((a,b)=>a.y-b.y);
+  /* column starts shared by the whole table: cluster the x positions of cell starts */
+  const rows=lines.map(L=>{ L.w.sort((a,b)=>a.x-b.x); const cells=[]; let cur=null;
+    L.w.forEach(w=>{ const gap=cur?w.x-cur.x1:1e9; if(cur&&gap<Math.max(w.h,cur.h)*0.9){ cur.t+=(gap>w.h*0.15?" ":"")+w.t; cur.x1=w.x1; } else { cur={x:w.x,x1:w.x1,h:w.h,t:w.t}; cells.push(cur); } });
+    return cells; });
+  const starts=[]; rows.forEach(r=>r.forEach(c=>starts.push(c.x))); starts.sort((a,b)=>a-b);
+  const cols=[]; const tol=Math.max(6,(words.reduce((a,w)=>a+w.h,0)/words.length)*1.2);
+  starts.forEach(x=>{ const c=cols[cols.length-1]; if(c&&x-c.x<tol){ c.n++; } else cols.push({x,n:1}); });
+  const main=cols.filter(c=>c.n>=Math.max(2,rows.length*0.25)); const anchors=(main.length>=2?main:cols).map(c=>c.x);
+  return rows.map(r=>{ const a=[]; r.forEach(c=>{ let j=0, best=1e9; anchors.forEach((x,i)=>{ const d=Math.abs(x-c.x); if(d<best){ best=d; j=i; } }); a[j]=a[j]?a[j]+" "+c.t:c.t; });
+    for(let i=0;i<a.length;i++) if(a[i]==null) a[i]=""; return a; });
+}
+async function imPdf(buf,status){
+  await imScript(IMP_LIB.pdf); const L=window.pdfjsLib; L.GlobalWorkerOptions.workerSrc=IMP_LIB.pdfW;
+  const doc=await L.getDocument({data:new Uint8Array(buf)}).promise, out=[];
+  for(let pi=1;pi<=doc.numPages;pi++){ status(`Reading PDF page ${pi} / ${doc.numPages}…`);
+    const pg=await doc.getPage(pi), tc=await pg.getTextContent(), vp=pg.getViewport({scale:1});
+    const words=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>{ const h=Math.abs(it.transform[3])||Math.hypot(it.transform[2],it.transform[3])||8; const x=it.transform[4], y=vp.height-it.transform[5];
+      return {t:it.str.trim(),x,x1:x+(it.width||it.str.length*h*0.5),y,h}; });
+    if(words.length>=5) out.push({name:`Page ${pi}`,rows:imWordsToRows(words)});
+    else { status(`PDF page ${pi} is a scan – reading it with OCR…`); const v2=pg.getViewport({scale:2.5}), cv=document.createElement("canvas"); cv.width=v2.width; cv.height=v2.height;
+      await pg.render({canvasContext:cv.getContext("2d"),viewport:v2}).promise; out.push({name:`Page ${pi} (OCR)`,rows:await imOcr(cv,status)}); }
+  }
+  return out;
+}
+async function imOcr(img,status){
+  await imScript(IMP_LIB.ocr); const T=window.Tesseract;
+  const lang=(document.getElementById("im_lang")||{}).value||"eng";
+  status("Loading OCR (first time can take a minute)…");
+  const w=await T.createWorker(lang,1,{logger:m=>{ if(m.status==="recognizing text") status(`Reading the image… ${Math.round((m.progress||0)*100)} %`); }});
+  try{ const r=await w.recognize(img); const words=(r.data.words||[]).filter(x=>x.text&&x.text.trim()&&x.confidence>20).map(x=>({t:x.text.trim(),x:x.bbox.x0,x1:x.bbox.x1,y:(x.bbox.y0+x.bbox.y1)/2,h:Math.max(4,x.bbox.y1-x.bbox.y0)}));
+    if(!words.length&&r.data.text) return imSplitText(r.data.text);
+    return imWordsToRows(words); } finally { await w.terminate(); }
+}
+
+/* ---- header → fields ---- */
+function imGuessField(h){ const t=imNorm(h); if(!t) return "";
+  if(/total|tong|grand/.test(t)&&!/sensible|latent|hien|an\b/.test(t)) return "";
+  for(const [k,kw] of IMP.KW){ if(kw.some(w=>{ const x=imNorm(w); return x.length<=3?new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\%]/g,"\\$&")}($|[^a-z])`).test(t):t.includes(x); })) return k; }
+  return ""; }
+function imGuessUnit(k,h){ const t=imNorm(h);
+  if(k==="ql"&&/kg\/h|kg\/ h|moisture|tai am|g\/h/.test(t)) return /(^|[^k])g\/h/.test(t)?"gh":"kgh";
+  if(k==="qs"||k==="ql"||k==="qsMin"){ if(/btu/.test(t)) return "btu"; if(/kw/.test(t)) return "kw"; if(/\(w\)|\bw\b|\[w\]|watt/.test(t)) return "w"; return "kw"; }
+  if(k==="flow"&&/l\/s/.test(t)) return "ls";
+  return ""; }
+/* pick the header row: the row (or pair of rows) whose cells name the most fields */
+function imHeader(rows){
+  let best={i:-1,score:0,heads:[]};
+  for(let i=0;i<Math.min(rows.length,25);i++){
+    const r=rows[i]||[], up=rows[i-1]||[];
+    for(const two of [false,true]){ if(two&&i===0) continue;
+      const heads=r.map((c,j)=>((two?(up[j]||"")+" ":"")+(c||"")).trim());
+      const f=new Set(heads.map(imGuessField).filter(Boolean)); const num=r.filter(c=>isFinite(imNum(c))&&!/[a-z]/i.test(String(c))).length;
+      const score=f.size*2-num-(two?0.5:0);
+      if(f.size>=2&&score>best.score) best={i,score,heads}; }
+  }
+  return best;
+}
+function imSetTable(rows,src){
+  rows=(rows||[]).map(r=>(r||[]).map(c=>String(c==null?"":c).trim())).filter(r=>r.some(Boolean));
+  const H=imHeader(rows), w=Math.max(0,...rows.map(r=>r.length));
+  const heads=Array.from({length:w},(_,j)=>H.i>=0&&H.heads[j]?H.heads[j]:`Column ${j+1}`);
+  const used=new Set();
+  IMP.tbl={src,heads,data:rows.slice(H.i+1),all:rows,hi:H.i};
+  IMP.map=heads.map(h=>{ const k=H.i>=0?imGuessField(h):""; if(!k||used.has(k)) return ""; used.add(k); return k; });
+  IMP.unit={}; IMP.map.forEach((k,j)=>{ if(k) IMP.unit[j]=imGuessUnit(k,heads[j]); });
+  if(H.i<0&&w>=2){ /* no header: the first text column is the Room ID, the next text column the name */
+    const d=rows.slice(0,10); const isTxt=j=>d.filter(r=>r[j]&&!isFinite(imNum(r[j]))).length>=d.length/2;
+    if(isTxt(0)||d.every(r=>r[0])) IMP.map[0]="id"; if(w>1&&isTxt(1)) IMP.map[1]="name"; }
+}
+/* table + mapping → room records (values as text, ready to edit) */
+function imRooms(latTo){
+  const T=IMP.tbl; if(!T) return [];
+  const idx={}; IMP.map.forEach((k,j)=>{ if(k&&idx[k]==null) idx[k]=j; });
+  const out=[];
+  T.data.forEach(r=>{
+    const g=k=>idx[k]!=null?String(r[idx[k]]||"").trim():"";
+    const id=g("id"); if(!id) return;
+    if(/^(total|tong|sum|grand)/i.test(imNorm(id))) return;
+    const rec={on:true};
+    IMP.F.forEach(f=>{ let v=g(f.k);
+      if(!f.txt&&v!==""){ let x=imNum(v); const u=IMP.unit[idx[f.k]];
+        if(isFinite(x)){ if(u==="w") x/=1000; else if(u==="btu") x*=0.00029307107;
+          if(f.k==="ql"){ const kgh=u==="kgh"||u==="gh"; if(u==="gh") x/=1000; if(kgh&&latTo==="kw") x=x*2501/3600; else if(!kgh&&latTo==="kgh") x=x*3600/2501; }
+          if(f.k==="flow"&&u==="ls") x*=3.6;
+          v=String(Math.round(x*1000)/1000); } else v=""; }
+      rec[f.k]=v; });
+    /* "22 ± 2 / 50 ± 5" in one cell */
+    if(rec.db&&rec.db.includes("/")&&!rec.rh){ const [a,b]=rec.db.split("/"); rec.db=a.trim(); rec.rh=(b||"").trim(); }
+    rec.db=rec.db.replace(/°\s*c/ig,"").trim(); rec.rh=rec.rh.replace(/%\s*(rh)?/ig,"").trim();
+    out.push(rec); });
+  return out;
+}
+
+/* ---------- the dialog ---------- */
+const IM_COMMON=GEN_COMMON.filter(id=>!["qs","ql","qsMin","area","height","flow"].includes(id));
+function openImport(){
+  let dlg=$("impDlg"); if(dlg) dlg.remove();
+  dlg=document.createElement("dialog"); dlg.id="impDlg"; dlg.className="dlg xwide";
+  const lbl=id=>{ const l=document.querySelector(`label[for="${id}"]`); return l?l.textContent.trim():id; };
+  const unit=id=>{ const u=$(id).parentElement.querySelector(".u"); return u&&u.id!=="qlUnit"?u.textContent:""; };
+  const fld=id=>{ const el=$(id), mode=el.closest("[data-mode]");
+    const ctl=el.tagName==="SELECT"?`<select id="i_${id}">${[...el.options].map(o=>`<option value="${esc(o.value)}"${o.value===el.value?" selected":""}>${esc(o.textContent)}</option>`).join("")}</select>`
+      :`<input id="i_${id}" type="number" step="any" value="${esc(el.value)}">${unit(id)?`<span class="u">${esc(unit(id))}</span>`:""}`;
+    return `<div class="field"${mode?` data-gmode="${mode.dataset.mode}"`:""}><label for="i_${id}">${esc(lbl(id))}</label><div class="inp">${ctl}</div></div>`; };
+  dlg.innerHTML=`<form method="dialog" class="dlg-body">
+    <h2>Import rooms &amp; auto generate cases</h2>
+    <p class="note">1) Paste a room list (cells copied from Excel, text, or a screenshot), or open an Excel / CSV / PDF / image file. 2) Check the columns and each room — <span class="im-bad-t">red</span> cells are missing and must be filled (or untick the room). 3) Press Generate: each ticked room gets one case per corner of its set point band (plus the set point itself, if ticked), as “⚙ Auto generate cases” does for one room.</p>
+    <div class="im-src">
+      <div class="im-paste" id="im_paste" tabindex="0" contenteditable="true" data-ph="Click here and paste (Ctrl+V): Excel cells, text from a PDF, or a screenshot of a room schedule"></div>
+      <div class="im-side">
+        <label class="btn" for="im_file">📂 Open file…</label><input id="im_file" type="file" hidden accept=".xlsx,.xlsm,.csv,.txt,.tsv,.pdf,.png,.jpg,.jpeg,.bmp,.webp,image/*,application/pdf">
+        <small>.xlsx · .csv · .txt · .pdf · .png / .jpg<br>PDF and image reading load a free library from the internet the first time (pdf.js, Tesseract OCR). OCR is approximate: check every number.</small>
+        <div class="field" style="margin:0"><label for="im_lang">OCR text</label><div class="inp"><select id="im_lang"><option value="eng">English</option><option value="eng+vie">English + Vietnamese</option></select></div></div>
+        <button class="btn ghost" type="button" id="im_blank">+ Empty list (type rooms)</button>
+      </div>
+    </div>
+    <p class="note" id="im_status"></p>
+    <div id="im_mapw" class="hidden">
+      <h3>Columns found <span class="note" id="im_srcName"></span> <select id="im_sheet" class="hidden"></select></h3>
+      <div class="tbl-wrap im-map"><table class="sum" id="im_map"></table></div>
+    </div>
+    <div id="im_roomsw" class="hidden">
+      <h3>Rooms <span class="note" id="im_cnt"></span></h3>
+      <div class="gen-grid">
+        <div class="field"><label for="im_lat">Latent load entered as</label><div class="inp"><select id="im_lat"><option value="kw"${latMode==="kw"?" selected":""}>kW latent</option><option value="kgh"${latMode==="kgh"?" selected":""}>kg/h moisture</option></select></div></div>
+        <div class="field"><label for="im_mode">Rooms already in the summary</label><div class="inp"><select id="im_mode"><option value="replace">Replace their cases (1, 2, 3 …)</option><option value="append">Keep them, number on</option></select></div></div>
+        <label class="field" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="im_nom" checked> <span>Also add the set point (centre of the band) as the design case</span></label>
+      </div>
+      <div class="tbl-wrap im-rooms"><table class="sum" id="im_rooms"></table></div>
+      <div class="btns" style="margin-top:4px"><button class="btn ghost sm" type="button" id="im_add">+ Add room</button><button class="btn ghost sm" type="button" id="im_all">Tick all complete</button><button class="btn ghost sm" type="button" id="im_none">Untick all</button></div>
+      <h3>Common data for every room</h3>
+      <p class="note">Used for every case; an empty ACH or ΔT cell in the room list also takes the value here.</p>
+      <div class="gen-grid">${IM_COMMON.map(fld).join("")}</div>
+    </div>
+    <p class="err hidden" id="im_err"></p>
+    <div class="btns" style="justify-content:flex-end;margin-top:6px">
+      <button class="btn ghost" value="cancel" type="submit">Close</button>
+      <button class="btn primary" id="im_go" type="button" disabled>Generate</button>
+    </div></form>`;
+  document.body.appendChild(dlg);
+  const I=id=>dlg.querySelector("#im_"+id), C=id=>dlg.querySelector("#i_"+id);
+  const status=(t,bad)=>{ I("status").textContent=t||""; I("status").classList.toggle("im-bad-t",!!bad); };
+  let sheets=null;
+  const flowMode=()=>C("flowMode").value;
+  const cols=()=>IMP.F.filter(f=>!f.mode||f.mode===flowMode()||(f.k==="area"||f.k==="height"));
+  const missing=r=>{ const fm=flowMode(), m=[];
+    IMP.F.forEach(f=>{ const v=String(r[f.k]||"").trim();
+      const need=f.req||(f.mode===fm&&!f.fb)||((f.k==="area"||f.k==="height")&&fm==="ach");
+      if(!need) return;
+      if(!v){ m.push(f.k); return; }
+      if(f.k==="db"||f.k==="rh"){ const b=spBand(v); if(!b||(f.k==="rh"&&(b[0]<=0||b[1]>=100))) m.push(f.k); return; }
+      if(f.k!=="id"&&f.k!=="name"&&!isFinite(imNum(v))) m.push(f.k); });
+    return m; };
+  const exist=id=>SUMMARY.rows.filter(x=>(x.id||"")===id).length;
+  const drawMap=()=>{ const T=IMP.tbl; if(!T){ I("mapw").classList.add("hidden"); return; }
+    I("mapw").classList.remove("hidden"); I("srcName").textContent=`— ${T.src}, ${T.data.length} data row${T.data.length===1?"":"s"}${T.hi>=0?`, header on row ${T.hi+1}`:", no header row found: set the columns"}`;
+    const opts=k=>`<option value="">— ignore —</option>`+IMP.F.map(f=>`<option value="${f.k}"${f.k===k?" selected":""}>${esc(f.h.replace(" (kW)",""))}</option>`).join("");
+    const uopt=(j,k)=>{ const u=IMP.unit[j]||"", L=k==="ql"?[["kw","kW"],["w","W"],["btu","BTU/h"],["kgh","kg/h"],["gh","g/h"]]:k==="qs"||k==="qsMin"?[["kw","kW"],["w","W"],["btu","BTU/h"]]:k==="flow"?[["","m³/h"],["ls","L/s"]]:null;
+      return L?`<select data-u="${j}">${L.map(([v,t])=>`<option value="${v}"${v===u?" selected":""}>${t}</option>`).join("")}</select>`:""; };
+    const prev=T.data.slice(0,3);
+    I("map").innerHTML=`<thead><tr>${T.heads.map(h=>`<th>${esc(h||"–")}</th>`).join("")}</tr><tr>${T.heads.map((h,j)=>`<th class="im-mapc${IMP.map[j]?" on":""}"><select data-m="${j}">${opts(IMP.map[j])}</select>${uopt(j,IMP.map[j])}</th>`).join("")}</tr></thead>
+      <tbody>${prev.map(r=>`<tr>${T.heads.map((h,j)=>`<td>${esc(r[j]||"")}</td>`).join("")}</tr>`).join("")}${T.data.length>3?`<tr><td colspan="${T.heads.length}" class="note">… ${T.data.length-3} more</td></tr>`:""}</tbody>`; };
+  const drawRooms=()=>{ const show=IMP.rows.length>0||IMP.tbl; I("roomsw").classList.toggle("hidden",!show);
+    dlg.querySelectorAll("[data-gmode]").forEach(e=>e.classList.toggle("hidden",!e.dataset.gmode.split(" ").includes(flowMode())));
+    const cs=cols(), lat=I("lat").value==="kw"?"kW":"kg/h";
+    const fb=k=>k==="ach"||k==="dt"?C(k).value:"";
+    I("rooms").innerHTML=`<thead><tr><th>✓</th>${cs.map(f=>`<th>${esc(f.k==="ql"?`Latent (${lat})`:f.h)}${f.req||(f.mode===flowMode()&&!f.fb)||((f.k==="area"||f.k==="height")&&flowMode()==="ach")?" *":""}</th>`).join("")}<th>Status</th><th></th></tr></thead>
+      <tbody>${IMP.rows.map((r,i)=>{ const m=missing(r), ex=exist(String(r.id||"").trim());
+        return `<tr class="${r.on?"":"im-off"}${m.length?" im-badrow":""}"><td><input type="checkbox" data-on="${i}"${r.on?" checked":""}></td>${cs.map(f=>`<td class="${m.includes(f.k)?"im-bad":""}"><input data-r="${i}" data-k="${f.k}" value="${esc(r[f.k]||"")}" placeholder="${esc(fb(f.k)||f.ph||"")}" ${f.txt?"":'inputmode="decimal"'} size="${f.k==="name"?14:f.txt?8:6}"></td>`).join("")}
+          <td class="im-st">${m.length?`<span class="im-bad-t">Missing: ${m.map(k=>IMP.F.find(f=>f.k===k).h.replace(/ \(.*\)$/,"")).join(", ")}</span>`:`<span class="im-ok-t">Ready</span>`}${ex?` <small>${I("mode").value==="replace"?"replaces":"keeps"} ${ex} case${ex>1?"s":""}</small>`:""}</td>
+          <td><button class="btn ghost sm" type="button" data-del="${i}" title="Remove this room">✕</button></td></tr>`; }).join("")||`<tr><td colspan="${cs.length+3}" class="note">No rooms read yet. Check the columns above (Room ID must be set) or add rooms by hand.</td></tr>`}</tbody>`;
+    const on=IMP.rows.filter(r=>r.on), bad=on.filter(r=>missing(r).length);
+    I("cnt").textContent=`— ${IMP.rows.length} room${IMP.rows.length===1?"":"s"}, ${on.length} ticked${bad.length?`, ${bad.length} ticked with missing data`:""}`;
+    I("go").disabled=!on.length; I("go").textContent=on.length?`Generate ${on.length} room${on.length>1?"s":""}`:"Generate"; };
+  const fromTable=()=>{ IMP.rows=imRooms(I("lat").value); drawMap(); drawRooms(); };
+  const load=(rows,src)=>{ imSetTable(rows,src); I("err").classList.add("hidden");
+    if(!IMP.tbl.data.length&&!IMP.tbl.heads.length){ status("Nothing readable was found.",true); return; }
+    status(""); fromTable(); };
+  const useSheets=(list,src)=>{ sheets=list.filter(s=>s.rows.some(r=>r.some(c=>String(c).trim())));
+    if(!sheets.length){ status("No data found in the file.",true); return; }
+    /* start on the sheet / page whose header names the most fields */
+    let bi=0, bs=-1e9; sheets.forEach((s,i)=>{ const h=imHeader(s.rows); if(h.score>bs){ bs=h.score; bi=i; } });
+    I("sheet").innerHTML=sheets.map((s,i)=>`<option value="${i}"${i===bi?" selected":""}>${esc(s.name)}</option>`).join(""); I("sheet").classList.toggle("hidden",sheets.length<2);
+    load(sheets[bi].rows,`${src}${sheets.length>1?` · ${sheets[bi].name}`:""}`); };
+  const busy=async(fn)=>{ try{ await fn(); }catch(e){ status(e.message||String(e),true); } };
+  const readFile=f=>busy(async()=>{ const nm=f.name||"pasted", ext=(nm.split(".").pop()||"").toLowerCase();
+    status(`Reading ${nm}…`);
+    if(/^image\//.test(f.type)||["png","jpg","jpeg","bmp","webp","gif"].includes(ext)){ const rows=await imOcr(f,status); useSheets([{name:"Image",rows}],nm+" (OCR – check the numbers)"); return; }
+    if(f.type==="application/pdf"||ext==="pdf"){ useSheets(await imPdf(await f.arrayBuffer(),status),nm); return; }
+    if(["xlsx","xlsm"].includes(ext)){ useSheets(await imXlsx(await f.arrayBuffer()),nm); return; }
+    if(ext==="xls") throw new Error("Old .xls format: save it as .xlsx, or copy the cells and paste them here.");
+    const txt=await f.text(); useSheets([{name:"Text",rows:imSplitText(txt)}],nm); });
+  I("file").addEventListener("change",e=>{ const f=e.target.files[0]; if(f) readFile(f); e.target.value=""; });
+  const P=I("paste");
+  P.addEventListener("paste",e=>{ e.preventDefault(); const cd=e.clipboardData; if(!cd) return;
+    const img=[...cd.items].find(it=>it.kind==="file"&&/^image\//.test(it.type));
+    if(img){ readFile(img.getAsFile()); P.textContent="🖼 Image pasted"; return; }
+    const fileIt=[...cd.items].find(it=>it.kind==="file"); if(fileIt){ readFile(fileIt.getAsFile()); return; }
+    const t=cd.getData("text/plain"); if(t&&t.trim()){ P.textContent=`📋 ${t.split("\n").filter(x=>x.trim()).length} lines pasted`; useSheets([{name:"Pasted",rows:imSplitText(t)}],"pasted text"); }
+    else{ const h=cd.getData("text/html"); if(h){ const d=new DOMParser().parseFromString(h,"text/html"); const rows=[...d.querySelectorAll("tr")].map(tr=>[...tr.children].map(td=>td.textContent.trim())); if(rows.length) useSheets([{name:"Pasted",rows}],"pasted table"); } } });
+  P.addEventListener("dragover",e=>{ e.preventDefault(); P.classList.add("drag"); });
+  P.addEventListener("dragleave",()=>P.classList.remove("drag"));
+  P.addEventListener("drop",e=>{ e.preventDefault(); P.classList.remove("drag"); const f=e.dataTransfer.files[0]; if(f) readFile(f); });
+  P.addEventListener("keydown",e=>{ if(!(e.ctrlKey||e.metaKey)) e.preventDefault(); });
+  I("sheet").addEventListener("change",()=>{ const s=sheets[+I("sheet").value]; if(s) load(s.rows,`${IMP.tbl?IMP.tbl.src.split(" · ")[0]:""} · ${s.name}`); });
+  I("blank").addEventListener("click",()=>{ IMP.tbl=null; IMP.rows=[{on:true}]; drawMap(); drawRooms(); });
+  I("add").addEventListener("click",()=>{ IMP.rows.push({on:true}); drawRooms(); });
+  I("all").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=!missing(r).length); drawRooms(); });
+  I("none").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=false); drawRooms(); });
+  dlg.addEventListener("change",e=>{ const t=e.target;
+    if(t.dataset.m!=null){ const j=+t.dataset.m, k=t.value; if(k) IMP.map.forEach((x,i)=>{ if(x===k&&i!==j) IMP.map[i]=""; }); IMP.map[j]=k; IMP.unit[j]=k?imGuessUnit(k,IMP.tbl.heads[j]):""; fromTable(); return; }
+    if(t.dataset.u!=null){ IMP.unit[+t.dataset.u]=t.value; fromTable(); return; }
+    if(t.dataset.on!=null){ IMP.rows[+t.dataset.on].on=t.checked; drawRooms(); return; }
+    if(t.id==="im_lat"){ const to=t.value; IMP.rows.forEach(r=>{ const x=imNum(r.ql); if(isFinite(x)) r.ql=String(Math.round((to==="kw"?x*2501/3600:x*3600/2501)*1000)/1000); }); drawRooms(); return; }
+    if(t.id==="i_flowMode"||t.id==="im_mode"||t.id==="i_ach"||t.id==="i_dt"){ drawRooms(); } });
+  dlg.addEventListener("input",e=>{ const t=e.target; if(t.dataset.r==null) return;
+    const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value;
+    const m=missing(r), td=t.closest("td"); td.classList.toggle("im-bad",m.includes(t.dataset.k));
+    const tr=t.closest("tr"); tr.classList.toggle("im-badrow",m.length>0);
+    tr.querySelector(".im-st").innerHTML=m.length?`<span class="im-bad-t">Missing: ${m.map(k=>IMP.F.find(f=>f.k===k).h.replace(/ \(.*\)$/,"")).join(", ")}</span>`:`<span class="im-ok-t">Ready</span>`;
+    const on=IMP.rows.filter(x=>x.on), bad=on.filter(x=>missing(x).length);
+    I("cnt").textContent=`— ${IMP.rows.length} room${IMP.rows.length===1?"":"s"}, ${on.length} ticked${bad.length?`, ${bad.length} ticked with missing data`:""}`; });
+  dlg.addEventListener("click",e=>{ const b=e.target.closest("[data-del]"); if(!b) return; IMP.rows.splice(+b.dataset.del,1); drawRooms(); });
+  I("go").addEventListener("click",()=>{
+    const on=IMP.rows.filter(r=>r.on), bad=on.filter(r=>missing(r).length), err=I("err");
+    if(bad.length){ err.textContent=`${bad.length} ticked room${bad.length>1?"s have":" has"} missing data (red): ${bad.map(r=>r.id||"(no ID)").join(", ")}. Fill the red cells or untick ${bad.length>1?"them":"it"}.`; err.classList.remove("hidden"); return; }
+    const ids=on.map(r=>String(r.id).trim()), dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
+    if(dup.length){ err.textContent=`Room ID used twice: ${[...new Set(dup)].join(", ")}.`; err.classList.remove("hidden"); return; }
+    err.classList.add("hidden");
+    const base={}; IM_COMMON.forEach(id=>base[id]=C(id).value); const lat=I("lat").value, mode=I("mode").value, nom=I("nom").checked;
+    let n=0, cases=0, fail=0; const errs=[];
+    on.forEach(r=>{ const id=String(r.id).trim(), db=spBand(r.db), rh=spBand(r.rh);
+      const common=Object.assign({},base,{qs:r.qs,ql:r.ql,qsMin:r.qsMin||"",area:r.area||"0",height:r.height||"0",flow:r.flow||"0"});
+      if(r.ach) common.ach=r.ach; if(r.dt) common.dt=r.dt;
+      const ex=SUMMARY.rows.filter(x=>(x.id||"")===id), start=mode==="append"?Math.max(0,...ex.map(x=>parseInt(x.equip)||0))+1:1;
+      const o={id,name:String(r.name||"").trim(),db,rh,mode,start,ex:ex.length,combos:genCombos(db,rh,nom)};
+      const res=generateCases(o,common,lat);
+      if(res.err) errs.push(`${id}: ${res.err}`); else { n++; cases+=res.n; fail+=res.bad; r.on=false; r.done=true; } });
+    if(errs.length){ err.innerHTML=`Generated ${n} room${n===1?"":"s"}; not generated:<br>${errs.map(esc).join("<br>")}`; err.classList.remove("hidden"); drawRooms(); }
+    else { dlg.close(); showView("summary"); try{ history.replaceState(null,"","#summary"); }catch(e){} }
+    toast(`Generated ${cases} case${cases===1?"":"s"} for ${n} room${n===1?"":"s"}${fail?` (${fail} case${fail>1?"s":""} with a failed check)`:""}`,!!errs.length);
+  });
+  IMP.tbl=null; IMP.rows=[]; drawMap(); drawRooms();
+  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
+  setTimeout(()=>P.focus(),50);
+}
+document.querySelectorAll("[data-imp]").forEach(b=>b.addEventListener("click",openImport));
+
+/* ---------- Compare cases: pick cases (any rooms) and criteria, side by side ---------- */
+const CMP_KEY="hvac-dewpoint-cmp-v1";
+const CMP_CRIT=[ /* better: -1 = lower is better, 1 = higher is better, 0 = no ranking */
+  {k:"t",h:"Room DB (°C)",d:1,b:0},{k:"rh",h:"Room RH (%)",d:0,b:0},{k:"td",h:"Room dew point (°C)",d:1,b:0},
+  {k:"qs",h:"Sensible load (kW)",d:1,b:0},{k:"ql",h:"Latent load (kW)",d:2,b:0},{k:"mw",h:"Moisture load (kg/h)",d:2,b:0},{k:"shr",h:"RSHR",d:2,b:0},
+  {k:"flow",h:"Supply airflow (m³/h)",d:0,b:-1},{k:"ach",h:"ACH (1/h)",d:1,b:0},{k:"Ts",h:"Supply air temp. (°C)",d:1,b:0},{k:"tdS",h:"Supply dew point (°C)",d:1,b:1},
+  {k:"Tc",h:"Coil leaving (°C)",d:1,b:1},{k:"adp",h:"ADP on RSHR line (°C)",d:1,b:1},{k:"qCoil",h:"Coil load (kW)",d:1,b:-1},
+  {k:"reheat",h:"Reheat, design (kW)",d:1,b:-1},{k:"reheatN",h:"Reheat, night (kW)",d:1,b:-1},{k:"reheatMax",h:"Reheat, selected (kW)",d:1,b:-1},
+  {k:"energy",h:"Coil + reheat (kW)",d:1,b:-1,f:r=>(isFinite(r.qCoil)?r.qCoil:0)+(isFinite(r.reheatMax)?r.reheatMax:isFinite(r.reheat)?r.reheat:0)},
+  {k:"gov",h:"Governing load",txt:1},{k:"rhAct",h:"Room RH reached (%)",d:0,b:0},{k:"surf",h:"Cold surfaces needing action",txt:1},
+  {k:"nNotes",h:"Number of notes / fails",d:0,b:-1,f:r=>(r.fails||[]).length*10+(r.warns||[]).length,show:r=>`${(r.fails||[]).length} fail · ${(r.warns||[]).length} note`},
+  {k:"result",h:"Result",txt:1},{k:"recTxt",h:"Recommended",txt:1},{k:"notes",h:"Notes",txt:1}];
+const CMP_DEF=["t","rh","flow","Ts","Tc","qCoil","reheatMax","energy","result","recTxt"];
+function openCompare(){
+  const rows=SUMMARY.rows; if(!rows.length){ toast("No cases in the summary yet",true); return; }
+  let st={}; try{ st=JSON.parse(localStorage.getItem(CMP_KEY)||"{}")||{}; }catch(e){}
+  const key=r=>SUMMARY.keyOf(r);
+  let selC=new Set((st.c||[]).filter(k=>rows.some(r=>key(r)===k)));
+  if(!selC.size){ const rid=$("roomId").value.trim(); rows.filter(r=>(r.id||"")===(rows.some(x=>(x.id||"")===rid)?rid:(rows[0].id||""))).forEach(r=>selC.add(key(r))); }
+  let selK=new Set(st.k&&st.k.length?st.k:CMP_DEF), diff=!!st.d;
+  const keep=()=>{ try{ localStorage.setItem(CMP_KEY,JSON.stringify({c:[...selC],k:[...selK],d:diff})); }catch(e){} };
+  let dlg=$("cmpDlg"); if(dlg) dlg.remove();
+  dlg=document.createElement("dialog"); dlg.id="cmpDlg"; dlg.className="dlg xwide";
+  const groups=[]; rows.forEach(r=>{ const id=r.id||"—"; let g=groups.find(x=>x.id===id); if(!g){ g={id,name:r.name||"",rs:[]}; groups.push(g); } g.rs.push(r); });
+  dlg.innerHTML=`<form method="dialog" class="dlg-body">
+    <h2>Compare cases</h2>
+    <p class="note">Tick the cases (from any rooms) and the criteria. ★ marks the best value among the cases of the same room, where lower or higher is clearly better (lower airflow and loads, warmer coil / ADP / supply dew point, fewer notes); the choice is kept in this browser. “Copy table” pastes into Excel.</p>
+    <div class="cmp-pick">
+      <div><h3>Cases <button class="btn ghost sm" type="button" data-all="c">All</button> <button class="btn ghost sm" type="button" data-none="c">None</button></h3>
+        <div class="cmp-list">${groups.map(g=>`<div class="cmp-g"><label class="cmp-gh"><input type="checkbox" data-room="${esc(g.id)}"> <b>${esc(g.id)}</b> ${esc(g.name)}</label>${g.rs.map(r=>`<label><input type="checkbox" data-c="${esc(key(r))}"${selC.has(key(r))?" checked":""}> case ${esc(r.equip||"–")} · ${fmt(r.t)} °C / ${fmt(r.rh,0)} %${r.rec?" ✓":""}${r.result==="Fail"?' <span class="im-bad-t">Fail</span>':""}</label>`).join("")}</div>`).join("")}</div></div>
+      <div><h3>Criteria <button class="btn ghost sm" type="button" data-all="k">All</button> <button class="btn ghost sm" type="button" data-none="k">None</button></h3>
+        <div class="cmp-list cmp-k">${CMP_CRIT.map(c=>`<label><input type="checkbox" data-k="${c.k}"${selK.has(c.k)?" checked":""}> ${esc(c.h)}</label>`).join("")}</div>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.85rem"><input type="checkbox" id="cmp_diff"${diff?" checked":""}> Show the difference to the first case</label></div>
+    </div>
+    <div class="tbl-wrap cmp-out" id="cmp_out"></div>
+    <div class="btns" style="justify-content:flex-end;margin-top:6px">
+      <button class="btn" type="button" id="cmp_copy">Copy table</button>
+      <button class="btn ghost" value="cancel" type="submit">Close</button>
+    </div></form>`;
+  document.body.appendChild(dlg);
+  const val=(c,r)=>c.f?c.f(r):r[c.k];
+  let lastTsv="";
+  const draw=()=>{
+    dlg.querySelectorAll("[data-room]").forEach(b=>{ const bx=[...dlg.querySelectorAll("[data-c]")].filter(x=>x.closest(".cmp-g")===b.closest(".cmp-g")); b.checked=bx.every(x=>x.checked); b.indeterminate=!b.checked&&bx.some(x=>x.checked); });
+    const cs=rows.filter(r=>selC.has(key(r))), ks=CMP_CRIT.filter(c=>selK.has(c.k));
+    if(!cs.length||!ks.length){ $("cmp_out").innerHTML=`<p class="note" style="padding:12px">Tick at least one case and one criterion.</p>`; lastTsv=""; return; }
+    const head=cs.map(r=>`${r.id||"—"} · case ${r.equip||"–"}`);
+    const tsv=[["Criterion",...head].join("\t")];
+    const body=ks.map(c=>{
+      const vs=cs.map(r=>val(c,r));
+      /* ★ only among the cases of the same room (comparing different rooms has no "best") */
+      const bestOf=i=>{ if(c.txt||!c.b) return null; const id=cs[i].id||"", nums=cs.map((r,j)=>(r.id||"")===id?vs[j]:NaN).filter(v=>typeof v==="number"&&isFinite(v));
+        return nums.length>1&&Math.max(...nums)-Math.min(...nums)>1e-9?(c.b<0?Math.min(...nums):Math.max(...nums)):null; };
+      const cell=(v,r,i)=>{ if(c.show) return c.show(r); if(c.txt) return v==null||v===""?"–":String(v);
+        let t=fmt(v,c.d); if(diff&&i>0&&isFinite(v)&&isFinite(vs[0])){ const dd=v-vs[0]; if(Math.abs(dd)>=0.5*10**-c.d) t+=` (${dd>0?"+":"−"}${fmt(Math.abs(dd),c.d)})`; } return t; };
+      tsv.push([c.h,...cs.map((r,i)=>cell(vs[i],r,i))].join("\t"));
+      return `<tr><th>${esc(c.h)}</th>${cs.map((r,i)=>{ const v=vs[i], best=bestOf(i), b=best!=null&&isFinite(v)&&Math.abs(v-best)<1e-9;
+        return `<td class="${c.txt?"t":"r"}${b?" cmp-best":""}${c.k==="result"&&v==="Fail"?" im-bad":""}">${esc(cell(v,r,i))}${b?" ★":""}</td>`; }).join("")}</tr>`; }).join("");
+    lastTsv=tsv.join("\n");
+    $("cmp_out").innerHTML=`<table class="sum cmp-t"><thead><tr><th>Criterion</th>${cs.map(r=>`<th>${esc(r.id||"—")}<br><small>case ${esc(r.equip||"–")}${r.rec?" ✓":""}</small></th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`; };
+  draw();
+  dlg.addEventListener("change",e=>{ const t=e.target;
+    if(t.dataset.c!=null) t.checked?selC.add(t.dataset.c):selC.delete(t.dataset.c);
+    else if(t.dataset.k!=null) t.checked?selK.add(t.dataset.k):selK.delete(t.dataset.k);
+    else if(t.dataset.room!=null){ t.closest(".cmp-g").querySelectorAll("[data-c]").forEach(x=>{ x.checked=t.checked; t.checked?selC.add(x.dataset.c):selC.delete(x.dataset.c); }); }
+    else if(t.id==="cmp_diff") diff=t.checked;
+    keep(); draw(); });
+  dlg.addEventListener("click",e=>{ const b=e.target.closest("[data-all],[data-none]"); if(!b) return;
+    const g=b.dataset.all||b.dataset.none, on=!!b.dataset.all;
+    dlg.querySelectorAll(g==="c"?"[data-c]":"[data-k]").forEach(x=>{ x.checked=on; const S=g==="c"?selC:selK, v=g==="c"?x.dataset.c:x.dataset.k; on?S.add(v):S.delete(v); });
+    keep(); draw(); });
+  dlg.querySelector("#cmp_copy").addEventListener("click",()=>{ if(!lastTsv) return;
+    (navigator.clipboard?navigator.clipboard.writeText(lastTsv):Promise.reject()).then(()=>toast("Table copied – paste it into Excel"),()=>toast("Copy failed",true)); });
+  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
+}
+document.querySelectorAll("[data-cmp]").forEach(b=>b.addEventListener("click",openCompare));
+
 
 /* ---------- Main ---------- */
 function update(){
