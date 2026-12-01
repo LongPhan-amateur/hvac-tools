@@ -275,20 +275,37 @@ tr.gov td{background:var(--accent-soft)}
 textarea.paste{width:100%;min-height:120px;font-family:var(--font-num);font-size:.8rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
 .tag{display:inline-block;font-size:.72rem;padding:1px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
 .pbody h1{font-size:1.2rem}
+#printReport{display:none}
 @media print{
-  @page{size:A4 landscape;margin:10mm}
-  body{background:#fff;font-size:11px}
-  .noprint,header.top .row,.tabs,aside.panel,.toolbar,.legendx,footer{display:none!important}
-  .layout{display:block}
-  .panel{border:0;padding:0}
-  .view{display:none!important}
-  .view.printme{display:block!important}
-  .view.printme+.view.printme{break-before:page}
-  .tbl-wrap.ed{max-height:none;overflow:visible;border:0}
-  table.ed td input,table.ed td select{border:0!important;background:none!important;padding:0;appearance:none;-webkit-appearance:none}
-  table.ed th:last-child,table.ed td:last-child{display:none}
-  .print-head{display:block!important}
+  @page{size:A4 portrait;margin:12mm 11mm 14mm}
+  html,body{background:#fff!important}
+  body>*:not(#printReport){display:none!important}
+  #printReport{display:block!important;color:#111;font:8.6pt/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.rp h1{font-size:14pt;margin:0 0 2px;font-weight:700}
+.rp h2{font-size:10.5pt;margin:12px 0 5px;font-weight:700;border-bottom:1.5px solid #1c5a85;padding-bottom:2px;color:#1c5a85}
+.rp .sub{color:#555;margin:0 0 8px}
+.rp table{width:100%;border-collapse:collapse;margin:0}
+.rp th,.rp td{border:0.6pt solid #b9c2ca;padding:2.5px 5px;vertical-align:top}
+.rp th{background:#e8eef3;font-weight:700;text-align:left;text-transform:none;letter-spacing:0;font-size:8pt;color:#222;white-space:nowrap}
+.rp td{font-size:8.4pt;color:#111}
+.rp .nw{white-space:nowrap}
+.rp .two>div>table{height:100%}
+.rp td.n,.rp th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp td.c,.rp th.c{text-align:center}
+.rp tr.tot td{font-weight:700;background:#f3f6f8}
+.rp tr.big td{font-weight:700;background:#dce9f3;font-size:9.5pt}
+.rp tr.gov td{background:#eaf3fa;font-weight:700}
+.rp thead{display:table-header-group}
+.rp tr{break-inside:avoid}
+.rp .keep{break-inside:avoid}
+.rp .pb{break-before:page}
+.rp .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.rp .meta td:first-child{color:#444;width:32%;white-space:nowrap}.rp .kv td:first-child{color:#333}
+.rp .warn{color:#9a5b00}.rp .bad{color:#b02a2a}.rp .okc{color:#2c7a3f}
+.rp .foot{margin-top:10px;color:#666;font-size:7.5pt}
+.rp .ov{background:#fff2cc}
+.rp ul{margin:0;padding-left:14px}
 .print-head{display:none;margin-bottom:8px}
 .dlg.dwg{max-width:none;width:96vw;height:93vh;max-height:none}
 .dwg-wrap{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 250px;height:100%}
@@ -332,7 +349,6 @@ table.dres tbody tr{cursor:pointer}
     </div>
   </header>
 
-  <div class="print-head" id="printHead"></div>
 
   <div class="layout">
     <aside class="panel" aria-label="Project">
@@ -516,6 +532,7 @@ table.dres tbody tr{cursor:pointer}
   <footer><span>Chilled water system volume &amp; buffer tank · pipe ID per ASME B36.10M / B36.19M, EN 10255, ASTM B88</span><span>Data is kept in this browser; use Save project for a file copy.</span></footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div id="printReport" class="rp"></div>
 <dialog class="dlg dwg" id="dwgDlg"><div class="dwg-wrap">
  <div class="dwg-top"><h2>Import pipes from a drawing</h2>
   <button class="btn primary" id="dwgFileB" type="button">📂 Open DXF / PDF / image</button><input type="file" id="dwgFile" accept=".dxf,.pdf,.png,.jpg,.jpeg,.bmp,.webp,.dwg" hidden>
@@ -1268,9 +1285,38 @@ function buildXlsx(){const B=Book();const all=s=>({l:s,r:s,t:s,b:s});const T='th
  pd.set(4,1,'DN',sH);pd.set(4,2,'NPS',sH);ks.forEach((k,i)=>{pd.set(4,3+i,MATS[k].name,sH);pd.cols[3+i]=18;});pd.rh[4]=42;
  SIZES.forEach(([dn,n],j)=>{pd.set(5+j,1,'DN'+dn,sC);pd.set(5+j,2,n,sC);ks.forEach((k,i)=>{const x=MATS[k].tbl[dn];pd.set(5+j,3+i,x?+x.id.toFixed(2):'–',x?sN1:sC);});});
  return B.blob();}
-$('#xPdf').onclick=()=>{const t=totals();$('#printHead').innerHTML=`<h1>Chilled water system volume</h1><p class="note">${esc(S.meta.project||'')}${S.meta.system?' · '+esc(S.meta.system):''}${S.meta.date?' · '+esc(S.meta.date):''}${S.meta.by?' · '+esc(S.meta.by):''}</p>`;
- renderPipes();renderEquip();renderSummary();renderBuffer();$$('.view').forEach(v=>v.classList.toggle('printme',['view-summary','view-pipes','view-equip','view-buffer'].includes(v.id)));
- setTimeout(()=>{window.print();$$('.view').forEach(v=>v.classList.remove('printme'));show(cur);},60);toast('Choose “Save as PDF” in the print dialog');};
+function buildReport(){const t=totals(),m=S.meta,R=bufCalc(),b=S.buf;const n=(x,d=0)=>f(x,d);
+ const meta=`<table class="meta"><tbody><tr><td>Project</td><td>${esc(m.project||'')}</td></tr><tr><td>System</td><td>${esc(m.system||'')}</td></tr><tr><td>Prepared by</td><td>${esc(m.by||'')}</td></tr><tr><td>Date</td><td>${esc(m.date||'')}</td></tr><tr><td>Fluid / density</td><td>${esc(m.fluid||'')} · ${n(num(m.rho),3)} kg/L</td></tr></tbody></table>`;
+ const kv=`<table class="kv"><thead><tr><th>Item</th><th class="n">Value</th></tr></thead><tbody>
+  <tr><td>Pipe volume (${n(t.len,1)} m of pipe)</td><td class="n">${n(t.P)} L</td></tr>
+  <tr><td>Equipment volume (${S.equip.filter(e=>e.incl!==false).length} items)</td><td class="n">${n(t.E)} L</td></tr>
+  <tr><td>Allowance fittings / valves / unknown ${n(t.a*100,1)} %</td><td class="n">${n(t.A)} L</td></tr>
+  <tr class="big"><td>System volume</td><td class="n">${n(t.T)} L = ${n(t.T/1000,2)} m³</td></tr>
+  <tr><td>Mass of water ≈</td><td class="n">${n(t.mass/1000,2)} t</td></tr></tbody></table>`;
+ const G=grpTable(),tot=t.P+t.E||1;
+ const grp=`<table><thead><tr><th>Group / area</th><th class="n">Pipes (L)</th><th class="n">Equip. (L)</th><th class="n">Total (L)</th><th class="n">%</th></tr></thead><tbody>${[...G].map(([g,o])=>`<tr><td>${esc(g)}</td><td class="n">${n(o.p)}</td><td class="n">${n(o.e)}</td><td class="n">${n(o.p+o.e)}</td><td class="n">${n((o.p+o.e)/tot*100,1)}</td></tr>`).join('')}
+  <tr class="tot"><td>Sub-total</td><td class="n">${n(t.P)}</td><td class="n">${n(t.E)}</td><td class="n">${n(t.P+t.E)}</td><td class="n">100</td></tr></tbody></table>`;
+ const Z=sizeTable();const siz=`<table><thead><tr><th>Pipe</th><th>DN</th><th class="n">ID (mm)</th><th class="n">L/m</th><th class="n">Length (m)</th><th class="n">Volume (L)</th></tr></thead><tbody>${Z.map(([k,o])=>`<tr><td class="nw">${esc(MATS[o.mat].short)}${o.mat==='CUST'?'':''}</td><td class="nw">${o.dn?'DN'+o.dn+' · '+esc(NPS[o.dn]||''):''}</td><td class="n">${n(o.id,1)}</td><td class="n">${n(lpm(o.id),2)}</td><td class="n">${n(o.len,1)}</td><td class="n">${n(o.v)}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="4">Total</td><td class="n">${n(t.len,1)}</td><td class="n">${n(t.P)}</td></tr></tbody></table>`;
+ const d=R.rows[(+b.kDesign||1)-1]||{};const meth=[b.useA?`A · ${n(num(b.ratio),1)} L/kW`:'',b.useB?`B · run time ${n(num(b.tRun),1)} min, ${n(num(b.loadPct))} % unloaded, ΔT ${n(num(b.dTb),1)} K`:'',b.useC?`C · flow × ${n(num(b.tC),1)} min × ${n(num(b.coef),2)}`:''].filter(Boolean).join(' · ');
+ const buf=`<table><thead><tr><th>Chillers running</th><th class="n">Capacity (kW)</th>${b.useA?'<th class="n">A · rule (L)</th>':''}${b.useB?'<th class="n">B · run time (L)</th>':''}${b.useC?'<th class="n">C · flow×time (L)</th>':''}<th class="n">Required (L)</th><th class="n">Existing (L)</th><th class="n">Buffer × SF (L)</th></tr></thead><tbody>${R.rows.map(r=>`<tr${r.k===+b.kDesign?' class="gov"':''}><td class="nw">${r.k}${r.k===+b.kDesign?' (design case)':''}</td><td class="n">${n(r.capRun)}</td>${b.useA?`<td class="n">${n(r.A)}</td>`:''}${b.useB?`<td class="n">${n(r.B)}</td>`:''}${b.useC?`<td class="n">${n(r.C)}</td>`:''}<td class="n">${n(r.req)}</td><td class="n">${n(R.exist)}</td><td class="n">${n(r.need)}</td></tr>`).join('')}</tbody></table>
+  <p class="sub" style="margin-top:4px">${n(num(b.cap))} kW × ${n(num(b.nDuty))} duty + ${n(num(b.nStby))} standby · CHW ${n(num(b.tin),1)}/${n(num(b.tout),1)} °C · flow ${n(R.flow,1)} m³/h per chiller · methods: ${esc(meth||'none')} · SF ${n(num(b.sf),2)}.
+  ${ok(d.need)?(d.need<=0?'<b class="okc">No buffer tank needed for the design case.</b>':`<b>Buffer tank needed: ${n(d.need)} L</b>`):''}${ok(num(b.selTank))&&num(b.selTank)>0?` · selected ${n(num(b.nTank)||1)} × ${n(num(b.selTank))} L ${num(b.selTank)*(num(b.nTank)||1)>=d.need?'<span class="okc">≥ needed</span>':'<span class="bad">&lt; needed</span>'}`:''}</p>`;
+ const bad=S.runs.filter(r=>runCalc(r).chk!=='OK').length,ovn=S.runs.filter(r=>ok(r.idOv)).length,neq=S.equip.filter(e=>!ok(num(e.vol))).length;
+ const chk=[bad?`<li class="bad">${bad} pipe row(s) not counted (missing size, ID or length).</li>`:'',ovn?`<li class="warn">${ovn} pipe row(s) use a typed ID (highlighted in the pipe list).</li>`:'',neq?`<li class="bad">${neq} equipment row(s) without volume.</li>`:'',t.a<0.03?'<li class="warn">Allowance below 3 %.</li>':''].filter(Boolean).join('');
+ const runs=`<table><thead><tr><th class="c">#</th><th>Group / area</th><th>Pipe run</th><th>Pipe</th><th>DN</th><th class="n">ID (mm)</th><th class="n">L (m)</th><th class="n">Qty</th><th class="n">L/m</th><th class="n">Volume (L)</th><th>Note</th></tr></thead><tbody>${S.runs.map((r,i)=>{const c=runCalc(r);return `<tr><td class="c">${i+1}</td><td>${esc(r.grp)}</td><td>${esc(r.desc)}</td><td class="nw">${esc(MATS[r.mat].short)}</td><td class="nw">${r.dn?'DN'+r.dn:''}</td><td class="n${ok(r.idOv)?' ov':''}">${n(c.id,1)}</td><td class="n">${n(num(r.len),1)}</td><td class="n">${n(num(r.qty))}</td><td class="n">${n(c.lpm,2)}</td><td class="n">${c.chk==='OK'?n(c.v,1):`<span class="bad">${esc(c.chk)}</span>`}</td><td>${esc(r.note)}</td></tr>`;}).join('')}
+  <tr class="tot"><td></td><td colspan="5">Total pipes</td><td class="n">${n(t.len,1)}</td><td></td><td></td><td class="n">${n(t.P,1)}</td><td></td></tr></tbody></table>`;
+ const eq=S.equip.length?`<table><thead><tr><th class="c">#</th><th>Group / area</th><th>Tag</th><th>Equipment type</th><th class="n">Qty</th><th class="n">Vol. each (L)</th><th class="n">Total (L)</th><th>Data source</th><th>Note</th></tr></thead><tbody>${S.equip.map((e,i)=>`<tr${e.incl===false?' style="color:#888"':''}><td class="c">${i+1}</td><td>${esc(e.grp)}</td><td>${esc(e.tag)}</td><td>${esc(e.type)}</td><td class="n">${n(num(e.qty))}</td><td class="n">${n(num(e.vol),1)}</td><td class="n">${n(eqCalc(e),1)}</td><td>${esc(e.src)}</td><td>${esc(e.note)}${e.incl===false?' (not counted)':''}</td></tr>`).join('')}
+  <tr class="tot"><td></td><td colspan="5">Total equipment counted</td><td class="n">${n(t.E,1)}</td><td colspan="2"></td></tr></tbody></table>`:'<p class="sub">No equipment entered.</p>';
+ const head=`<h1>Chilled water system volume &amp; buffer tank</h1><p class="sub">${esc(m.project||'')}${m.system?' · '+esc(m.system):''}${m.date?' · '+esc(m.date):''}</p>`;
+ return `${head}<div class="two keep"><div>${meta}</div><div>${kv}</div></div>
+  <div class="keep"><h2>1. Volume by group</h2>${grp}</div><div class="keep"><h2>2. Pipes by size</h2>${siz}</div>
+  <div class="keep"><h2>3. Buffer tank</h2>${buf}</div>
+  ${chk?`<div class="keep"><h2>Checks</h2><ul>${chk}</ul></div>`:''}
+  <p class="foot">V = π/4 · ID² · L · qty. Pipe ID per ASME B36.10M / B36.19M, EN 10255, ASTM B88 or as typed. Static water inventory; does not replace the expansion vessel calculation.</p>
+  <div class="pb"><h2>4. Pipe runs</h2>${runs}</div>
+  <div><h2>5. Equipment</h2>${eq}</div>`;}
+$('#xPdf').onclick=()=>{$('#printReport').innerHTML=buildReport();const old=document.title;document.title=fname('').replace(/\s+$/,'');setTimeout(()=>{window.print();document.title=old;},50);};
 $('#xCopy').onclick=()=>{const t=totals();const L=[['Item','Value','Unit'],['Pipe volume',t.P.toFixed(1),'L'],['Equipment volume',t.E.toFixed(1),'L'],['Allowance '+(t.a*100)+' %',t.A.toFixed(1),'L'],['System volume',t.T.toFixed(1),'L'],['System volume',(t.T/1000).toFixed(3),'m³'],['Mass',(t.mass/1000).toFixed(3),'t'],[],['Group','Pipes (L)','Equipment (L)','Total (L)']];
  for(const [g,o] of grpTable())L.push([g,o.p.toFixed(1),o.e.toFixed(1),(o.p+o.e).toFixed(1)]);navigator.clipboard.writeText(L.map(r=>r.join('\t')).join('\n')).then(()=>toast('Copied – paste into Excel'),()=>toast('Copy failed',true));};
 
