@@ -317,7 +317,7 @@ textarea.paste{width:100%;min-height:120px;font-family:var(--font-num);font-size
 .dwg-main canvas{display:block;cursor:crosshair}
 .dwg-res{overflow:auto;border-top:1px solid var(--line);padding:8px 14px}
 .dwg-res .bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
-.lylist{display:grid;gap:2px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.lylist{display:grid;gap:2px;max-height:260px;min-height:120px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
 .lylist .chk{font-size:.8rem;gap:5px}
 .lyn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lyc{color:var(--muted);font-family:var(--font-num);font-size:.74rem;white-space:nowrap}
@@ -822,7 +822,7 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 const NPSNUM={};SIZES.forEach(([dn,n])=>{const s=n.replace('"','');const m=s.match(/^(\d+)(?:-(\d)\/(\d))?$|^(\d)\/(\d)$/);const v=m[4]?+m[4]/+m[5]:+m[1]+(m[2]?+m[2]/+m[3]:0);NPSNUM[v.toFixed(3)]=dn;});
 const ODS=[...ASME_OD.map((o,i)=>[o,SIZES[i][0]]),...EN_OD.map((o,i)=>[o,SIZES[i][0]]),[21,15],[27,20],[34,25],[42,32],[48,40],[60,50],[76,65],[89,80],[114,100],[140,125],[165,150],[168,150],[219,200],[273,250],[324,300]];
 function dnOf(v){if(!ok(v))return null;if(SIZES.some(s=>s[0]===v))return v;let best=null,bd=2.6;for(const [o,dn] of ODS){const d=Math.abs(o-v);if(d<bd){bd=d;best=dn;}}return best;}
-function parseSize(s0){const t=String(s0).replace(/[″”“]/g,'"').replace(/''/g,'"').replace(/[⌀ΦφøØ]/g,'Ø').replace(/%%c/gi,'Ø');let m;
+function parseSize(s0){const t=String(s0).replace(/\bD\s?N\s*[-.]?\s*([0-9OoIl|]{2,3})(?![0-9OoIl|])/gi,(m,d)=>'DN'+d.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1')).replace(/[″”“]/g,'"').replace(/''/g,'"').replace(/[⌀ΦφøØ]/g,'Ø').replace(/%%c/gi,'Ø');let m;
  if((m=t.match(/\bDN\s*[-.]?\s*(\d{2,3})(?!\d)/i)))return dnOf(+m[1]);
  if((m=t.match(/Ø\s*(\d{2,3}(?:[.,]\d+)?)(?!\d)/)))return dnOf(Math.round(num(m[1])*10)/10);
  if((m=t.match(/(?<![\d.,])(\d{2,3})\s*Ø/)))return dnOf(+m[1]);
@@ -863,7 +863,7 @@ function dxfPipeVec(D){const segs=[],texts=[],leaders=[];const bext={};
   const w=Math.max(...lines.map(l=>l.length))*H*0.62;const [ha,va,isM]=al||[0,0,false];const bh=isM?lines.length*H*1.45:H;
   const dx=ha===1?-w/2:ha===2?-w:0;const yb=isM?(va===0?-bh:va===1?-bh/2:0):(va===3?-H:va===2?-H/2:0);const cx=dx+w/2,cy=yb+bh/2;
   const cs=Math.cos(ang),sn=Math.sin(ang);const c=[p[0]+cx*cs-cy*sn,p[1]+cx*sn+cy*cs];const ex=Math.abs(w/2*cs)+Math.abs(bh/2*sn),ey=Math.abs(w/2*sn)+Math.abs(bh/2*cs);
-  texts.push({s,x:c[0],y:-c[1],h:H,ly,bb:[c[0]-ex,-c[1]-ey,c[0]+ex,-c[1]+ey]});};
+  texts.push({s,x:c[0],y:-c[1],h:H,ly,vert:Math.abs(Math.sin(ang))>0.7,bb:[c[0]-ex,-c[1]-ey,c[0]+ex,-c[1]+ey]});};
  const walk=(list,T,lyO,depth,sym)=>{for(let k=0;k<list.length;k++){const e=list[k],g=e.g;const gv=c=>{const x=g.find(q=>q[0]===c);return x?x[1]:null;};const gn=(c,d=0)=>{const v=gv(c);return v==null?d:+v;};
   let ly=(gv(8)||'0').trim();if(ly==='0'&&lyO)ly=lyO;
   switch(e.t){
@@ -891,7 +891,7 @@ function dxfPipeVec(D){const segs=[],texts=[],leaders=[];const bext={};
 let W=null;const DW={};
 const dwgPal=['#1f77b4','#e6550d','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#17becf','#bcbd22','#3182bd','#fd8d3c','#31a354','#de2d26','#756bb1','#636363','#e7298a','#66a61e','#a6761d','#1b9e77'];
 const dnColor=dn=>{const i=SIZES.findIndex(s=>s[0]===dn);return i<0?'#d62728':dwgPal[i%dwgPal.length];};
-function dwgOpt(kind){return {tol:0.05,rad:1.5,sym:1.0,skipSym:true,dbl:false,dblOff:0.6,useL:true,scale:100,unit:'mm',dscale:1,bg:true,showLbl:true};}
+function dwgOpt(kind){return {ocrRot:true,nts:false,bridge:true,gap:0.5,tol:0.05,rad:1.5,sym:1.0,skipSym:true,dbl:false,dblOff:0.6,useL:true,scale:100,unit:'mm',dscale:1,bg:true,showLbl:true};}
 const prog=t=>{const e=$('#dwgProg');if(e)e.textContent=t||'';};
 function setLabels(texts){for(const t of texts){t.dn=parseSize(t.s);t.L=parseLenTxt(t.s);t.ax=t.x;t.ay=t.y;t.sr=bothSR(t.s);}
  if(W&&W.leaders){for(const t of texts){if(t.dn==null&&t.L==null)continue;const pad=t.h*1.5;let best=null,bd=1e300;for(const l of W.leaders){if(l.bx<t.bb[0]-pad||l.bx>t.bb[2]+pad||l.by<t.bb[1]-pad||l.by>t.bb[3]+pad)continue;const d=Math.hypot(l.bx-t.x,l.by-t.y);if(d<bd){bd=d;best=l;}}if(best){t.ax=best.ax;t.ay=best.ay;t.lead=true;}}}}
@@ -905,8 +905,17 @@ function layerStats(){const L={};for(const s of W.segs){const o=L[s.ly]||(L[s.ly
 function dSeg(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy;let t=l2?((px-x1)*dx+(py-y1)*dy)/l2:0;t=Math.max(0,Math.min(1,t));const x=x1+t*dx,y=y1+t*dy;return {d:Math.hypot(px-x,py-y),t,x,y};}
 function autoLayers(){const L=Object.values(W.layers);const re=/chw|cws|cwr|hws|hwr|pipe|piping|[oố]ng|nuoc|n[ưu][ớo]c|chill|cool|cond|water|p-|m-p|lanh|lạnh/i;const bad=/dim|text|anno|grid|axis|tr[uụ]c|title|khung|frame|border|wall|t[ưu][ờo]ng|arch|kt|hatch|furn|door|window|c[ửu]a|col|c[oộ]t|beam|d[aầ]m|elec|đi[eệ]n|duct|[oố]ng gi[oó]|gi[oó]|sprink|fire/i;
  let sel=L.filter(l=>l.n!=='✎ Traced'&&re.test(l.n)&&!bad.test(l.n));
- if(!sel.length){const mx=Math.max(0,...L.map(l=>l.lbl));if(mx>0)sel=L.filter(l=>l.lbl>=Math.max(1,mx*0.25)&&!bad.test(l.n));}
+ const styleOnly=W.kind==='pdf'&&L.length&&L.every(l=>/^#[0-9a-f]{6}/i.test(l.n)||l.n==='✎ Traced');
+ if(!sel.length&&!styleOnly){const mx=Math.max(0,...L.map(l=>l.lbl));if(mx>0)sel=L.filter(l=>l.lbl>=Math.max(1,mx*0.25)&&!bad.test(l.n));}
+ if(!sel.length&&W.kind==='pdf'){const hsat=n=>{const m=n.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);if(!m)return 0;const c=[1,2,3].map(i=>parseInt(m[i],16)/255);const mx=Math.max(...c),mn=Math.min(...c);return mx?((mx-mn)/mx)*(mx>0.15?1:0):0;};
+  const lng={};for(const q of W.segs){const d=Math.hypot(q.x2-q.x1,q.y2-q.y1);if(d>=15)lng[q.ly]=(lng[q.ly]||0)+d;}
+  const cand=L.filter(l=>/^#/.test(l.n)&&!/dashed/.test(l.n)&&hsat(l.n)>0.35&&l.segs>=2&&l.len>=150&&(lng[l.n]||0)>=0.6*l.len);
+  /* per colour keep only the thickest width */const best={};for(const l of cand){const c=l.n.slice(0,7),w=parseFloat(l.n.split('·')[1])||0;if(!best[c]||w>best[c].w)best[c]={w,l};}sel=Object.values(best).map(x=>x.l);
+  /* labels counted only against the candidate pipe colours */const cs=new Set(sel.map(l=>l.n)),u=mPerU(),R2=ok(u)?num(W.opt.rad)/u:50;const cnt={};const segs=W.segs.filter(q=>cs.has(q.ly));
+  for(const t of W.texts){if(t.dn==null)continue;let best=null,bd=R2;for(const q of segs){if(Math.max(q.x1,q.x2)<t.ax-bd||Math.min(q.x1,q.x2)>t.ax+bd||Math.max(q.y1,q.y2)<t.ay-bd||Math.min(q.y1,q.y2)>t.ay+bd)continue;const d=dSeg(t.ax,t.ay,q.x1,q.y1,q.x2,q.y2).d;if(d<bd){bd=d;best=q.ly;}}if(best)cnt[best]=(cnt[best]||0)+1;}
+  if(Object.keys(cnt).length)sel=sel.filter(l=>cnt[l.n]>0);W.autoSel=true;}
  W.sel=new Set(sel.map(l=>l.n));W.sel.add('✎ Traced');}
+function detectNTS(){if(!W)return;const all=W.texts.map(t=>t.s).join(' \n ');const nts=/\bN\.?T\.?S\b|not to scale|kh[oô]ng theo t[yỷỉ] l[eệ]|schem|s[ơo] [đd][ồo] nguy[eê]n l[yý]|riser diagram/i.test(all);if(nts&&!W.opt.nts){W.opt.nts=true;W.ntsAuto=true;}}
 function mPerU(){if(!W)return NaN;if(ok(W.calib))return W.calib;if(W.kind==='pdf')return 25.4/72/1000*(num(W.opt.scale)||100);if(W.kind==='dxf'){const u=Object.values(UNITS).find(x=>x[0]===W.opt.unit)||UNITS[4];return u[1]*(num(W.opt.dscale)||1);}return NaN;}
 
 /* --- open files --- */
@@ -926,10 +935,10 @@ const hex2=n=>('0'+Math.round(n).toString(16)).slice(-2);
 async function loadPdfPage(n){prog('Reading page '+n+'…');const page=await W.doc.getPage(n);const vp=page.getViewport({scale:1});W.page=n;W.ov={};W.traced=[];
  const tc=await page.getTextContent();const items=[];for(const it of tc.items){if(!it.str||!it.str.trim())continue;const tr=it.transform;const p=vp.convertToViewportPoint(tr[4],tr[5]);const h=Math.hypot(tr[2],tr[3])||8;const ang=Math.atan2(tr[1],tr[0]);const w=it.width||it.str.length*h*0.5;items.push({s:it.str,x0:p[0],y:p[1],h,w,ang});}
  const lines=[];items.sort((a,b)=>a.y-b.y||a.x0-b.x0);for(const it of items){const l=lines.find(L=>Math.abs(L.ang-it.ang)<0.05&&Math.abs(L.y-it.y)<it.h*0.35&&it.x0-L.x1<it.h*0.9&&it.x0-L.x1>-it.h*0.6);if(l&&Math.abs(it.ang)<0.05){l.s+=(it.x0-l.x1>it.h*0.15?' ':'')+it.s;l.x1=it.x0+it.w;}else lines.push({s:it.s,x0:it.x0,x1:it.x0+it.w,y:it.y,h:it.h,ang:it.ang});}
- W.texts=lines.map(l=>{const c=Math.cos(-l.ang),s=Math.sin(-l.ang),w=l.x1-l.x0;const pts=[[0,0],[w,0],[w,-l.h],[0,-l.h]].map(q=>[l.x0+q[0]*c-q[1]*s,l.y+q[0]*s+q[1]*c]);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];return {s:l.s.trim(),x:(bb[0]+bb[2])/2,y:(bb[1]+bb[3])/2,h:l.h,bb,ly:'PDF text'};});
- const all=W.texts.map(t=>t.s).join(' ');const sm=all.match(/(?:scale|tỷ lệ|tỉ lệ|ty le|ti le|tl)\s*[:=]?\s*1\s*[:/]\s*(\d{1,5})/i);W.opt.scale=sm?+sm[1]:(W.opt.scale||100);W.scaleFound=!!sm;
+ W.texts=lines.map(l=>{const c=Math.cos(-l.ang),s=Math.sin(-l.ang),w=l.x1-l.x0;const pts=[[0,0],[w,0],[w,-l.h],[0,-l.h]].map(q=>[l.x0+q[0]*c-q[1]*s,l.y+q[0]*s+q[1]*c]);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];return {s:l.s.trim(),x:(bb[0]+bb[2])/2,y:(bb[1]+bb[3])/2,h:l.h,bb,ly:'PDF text',vert:Math.abs(Math.sin(l.ang))>0.7};});
+ const all=W.texts.map(t=>t.s).join(' ');const sm=all.match(/(?:scale|tỷ lệ|tỉ lệ|ty le|ti le|tl)\s*[:=]?\s*1\s*[:/]\s*(\d{1,5})/i);W.opt.scale=sm?+sm[1]:(W.opt.scale||100);W.scaleFound=!!sm;detectNTS();
  prog('Reading vector paths…');const segs=[];try{const ol=await page.getOperatorList();const O=pdfjsLib.OPS;let ctm=[1,0,0,1,0,0];const st=[];const VT=vp.transform;
-  let gs={col:'#000000',lw:1,dash:false};const gst=[];const mc=[];let pend=[];
+  let gs={col:'#000000',lw:1,dash:false};const gst=[];const mc=[];let pend=[];let bad=0;
   const ocName=()=>{for(let q=mc.length-1;q>=0;q--)if(mc[q])return mc[q];return null;};
   const colOf=a=>{if(!a)return '#000000';if(typeof a[0]==='string')return a[0];if(a.length>=3)return '#'+hex2(a[0])+hex2(a[1])+hex2(a[2]);return '#000000';};
   const commit=()=>{if(!pend.length)return;const det=Math.sqrt(Math.abs(ctm[0]*ctm[3]-ctm[1]*ctm[2]))||1;const oc=ocName();const ly=oc||(gs.col.toLowerCase()+' · '+(Math.round(gs.lw*det*20)/20).toFixed(2)+' pt'+(gs.dash?' · dashed':''));for(const s of pend){s.ly=ly;segs.push(s);}pend=[];};
@@ -940,28 +949,42 @@ async function loadPdfPage(n){prog('Reading page '+n+'…');const page=await W.d
    else if(fn===O.setStrokeRGBColor)gs.col=colOf(ar);else if(fn===O.setLineWidth)gs.lw=ar[0];else if(fn===O.setDash)gs.dash=!!(ar&&ar[0]&&ar[0].length);
    else if(fn===O.beginMarkedContentProps){let name=null;try{const [tag,pr]=ar;if(tag==='OC'&&pr){const id=pr.id||(pr.ids&&pr.ids[0]);if(id){const g=W.occ&&W.occ.getGroup(id);name=g&&g.name?g.name:null;}}}catch(e){}mc.push(name);}
    else if(fn===O.beginMarkedContent)mc.push(null);else if(fn===O.endMarkedContent)mc.pop();
-   else if(fn===O.constructPath){const ops=ar[0],cs=ar[1];let ci=0,cur=null,start=null;const T=mul(VT,ctm);
+   else if(fn===O.constructPath){try{const ops=ar[0],cs=ar[1];let ci=0,cur=null,start=null;const T=mul(VT,ctm);
     const lt=(x,y)=>{const p=ap(T,x,y);if(cur&&segs.length+pend.length<300000)pend.push({x1:cur[0],y1:cur[1],x2:p[0],y2:p[1],sym:0});cur=p;};
-    for(const op of ops){if(op===O.moveTo){cur=ap(T,cs[ci],cs[ci+1]);start=cur;ci+=2;}else if(op===O.lineTo){lt(cs[ci],cs[ci+1]);ci+=2;}
+    for(const op of ops){if(op===O.moveTo){cur=ap(T,cs[ci],cs[ci+1]);start=cur;ci+=2;}else if(op===O.lineTo){if(!cur){cur=ap(T,cs[ci],cs[ci+1]);start=cur;}else lt(cs[ci],cs[ci+1]);ci+=2;}
      else if(op===O.curveTo||op===O.curveTo2||op===O.curveTo3){let c1,c2,e;const T1=x=>x;if(op===O.curveTo){c1=[cs[ci],cs[ci+1]];c2=[cs[ci+2],cs[ci+3]];e=[cs[ci+4],cs[ci+5]];ci+=6;}else if(op===O.curveTo2){c2=[cs[ci],cs[ci+1]];e=[cs[ci+2],cs[ci+3]];ci+=4;c1=null;}else{c1=[cs[ci],cs[ci+1]];e=[cs[ci+2],cs[ci+3]];c2=e;ci+=4;}
-      /* sample in user space: need current point in user space -> invert is costly; sample using device points */const p0=cur,P1=c1?ap(T,c1[0],c1[1]):p0,P2=ap(T,c2[0],c2[1]),P3=ap(T,e[0],e[1]);for(let q=1;q<=6;q++){const t=q/6,a=(1-t)**3,b=3*(1-t)**2*t,c=3*(1-t)*t*t,d=t**3;const x=a*p0[0]+b*P1[0]+c*P2[0]+d*P3[0],y=a*p0[1]+b*P1[1]+c*P2[1]+d*P3[1];if(cur&&segs.length+pend.length<300000)pend.push({x1:cur[0],y1:cur[1],x2:x,y2:y,sym:0});cur=[x,y];}}
+      /* sample in user space: need current point in user space -> invert is costly; sample using device points */const P3=ap(T,e[0],e[1]);if(!cur){cur=P3;start=start||P3;continue;}const p0=cur,P1=c1?ap(T,c1[0],c1[1]):p0,P2=ap(T,c2[0],c2[1]);for(let q=1;q<=6;q++){const t=q/6,a=(1-t)**3,b=3*(1-t)**2*t,c=3*(1-t)*t*t,d=t**3;const x=a*p0[0]+b*P1[0]+c*P2[0]+d*P3[0],y=a*p0[1]+b*P1[1]+c*P2[1]+d*P3[1];if(cur&&segs.length+pend.length<300000)pend.push({x1:cur[0],y1:cur[1],x2:x,y2:y,sym:0});cur=[x,y];}}
      else if(op===O.closePath){if(cur&&start&&(cur[0]!==start[0]||cur[1]!==start[1]))pend.push({x1:cur[0],y1:cur[1],x2:start[0],y2:start[1],sym:0});cur=start;}
-     else if(op===O.rectangle){const x=cs[ci],y=cs[ci+1],w=cs[ci+2],h=cs[ci+3];ci+=4;const q=[ap(T,x,y),ap(T,x+w,y),ap(T,x+w,y+h),ap(T,x,y+h)];for(let z=0;z<4;z++){const a=q[z],b=q[(z+1)%4];pend.push({x1:a[0],y1:a[1],x2:b[0],y2:b[1],sym:0});}cur=q[0];start=q[0];}}}
+     else if(op===O.rectangle){const x=cs[ci],y=cs[ci+1],w=cs[ci+2],h=cs[ci+3];ci+=4;const q=[ap(T,x,y),ap(T,x+w,y),ap(T,x+w,y+h),ap(T,x,y+h)];for(let z=0;z<4;z++){const a=q[z],b=q[(z+1)%4];pend.push({x1:a[0],y1:a[1],x2:b[0],y2:b[1],sym:0});}cur=q[0];start=q[0];}}}catch(e){bad++;}}
    else if(fn===O.stroke||fn===O.closeStroke||fn===O.fillStroke||fn===O.eoFillStroke||fn===O.closeFillStroke||fn===O.closeEOFillStroke)commit();
    else if(fn===O.fill||fn===O.eoFill||fn===O.endPath)pend=[];}}catch(e){console.warn(e);}
  W.segs=segs;W.bounds=[0,0,vp.width,vp.height];
  prog('Rendering page…');const rs=Math.min(5,3600/Math.max(vp.width,vp.height));const v2=page.getViewport({scale:rs});const c=document.createElement('canvas');c.width=Math.round(v2.width);c.height=Math.round(v2.height);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:cx,viewport:v2}).promise;W.raster={c,rs};
- prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();if(W.texts.length<3)toast('Almost no text on this page (SHX fonts are drawn as lines) – use “Run OCR” to read the pipe sizes.');}
+ prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();if(W.texts.length<3){toast('No text layer on this page (text is drawn as lines) – reading the pipe sizes with OCR…');runOCR();}}
 async function openImg(file){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Cannot open image'));i.src=url;});
  const k=Math.min(1,4000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
  W={kind:'img',file:file.name,segs:[],texts:[],leaders:[],bounds:[0,0,c.width,c.height],raster:{c,rs:1},opt:dwgOpt('img'),traced:[],ov:{},calib:NaN};layerStats();autoLayers();afterLoad();runOCR();}
-async function runOCR(){if(!W||!W.raster)return;try{if(!window.Tesseract){prog('Loading OCR engine (first time only)…');await loadScript(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js');}
-  prog('OCR: starting…');const wk=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status)prog('OCR: '+m.status+(m.progress?' '+Math.round(m.progress*100)+' %':''));}});
-  await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});const {data}=await wk.recognize(W.raster.c);await wk.terminate();
-  const rs=W.raster.rs;const out=[];for(const ln of (data.lines||[])){const s=(ln.text||'').replace(/\s+/g,' ').trim();if(!s||ln.confidence<30)continue;const b=ln.bbox;out.push({s,x:(b.x0+b.x1)/2/rs,y:(b.y0+b.y1)/2/rs,h:(b.y1-b.y0)/rs,bb:[b.x0/rs,b.y0/rs,b.x1/rs,b.y1/rs],ly:'OCR'});}
-  setLabels(out);W.texts=W.texts.filter(t=>t.ly!=='OCR').concat(out);const n=out.filter(t=>t.dn!=null).length;prog(`OCR: ${out.length} text lines, ${n} pipe sizes.`);layerStats();analyse();renderDwg();
+async function runOCR(){if(!W||!W.raster)return;let wk=null;try{if(!window.Tesseract){prog('Loading OCR engine (first time only)…');await loadScript(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js');}
+  prog('OCR: starting…');wk=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status&&DW.tileTxt)prog('OCR '+DW.tileTxt+': '+m.status+(m.progress?' '+Math.round(m.progress*100)+' %':''));}});
+  await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});const out=[];
+  const take=(data,ox,oy,k)=>{for(const ln of (data.lines||[])){const s=(ln.text||'').replace(/\s+/g,' ').trim();if(!s||ln.confidence<30)continue;const bb=ln.bbox;const t={vert:false,s,x:(ox+(bb.x0+bb.x1)/2)/k,y:(oy+(bb.y0+bb.y1)/2)/k,h:(bb.y1-bb.y0)/k,bb:[(ox+bb.x0)/k,(oy+bb.y0)/k,(ox+bb.x1)/k,(oy+bb.y1)/k],ly:'OCR'};
+    if(out.some(q=>q.s===t.s&&Math.abs(q.x-t.x)<t.h*2&&Math.abs(q.y-t.y)<t.h))continue;out.push(t);}};
+  if(W.kind==='pdf'&&W.doc){/* high-resolution tiles so small schematic text can be read */const page=await W.doc.getPage(W.page);const v1=page.getViewport({scale:1});const k=Math.min(4,Math.sqrt(70e6/(v1.width*v1.height)));const vp=page.getViewport({scale:k});
+   const T=2400,ov=160;const nx=Math.ceil((vp.width-ov)/(T-ov)),ny=Math.ceil((vp.height-ov)/(T-ov));let n=0;
+   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){n++;DW.tileTxt=`tile ${n}/${nx*ny}`;const x0=Math.round(i*(T-ov)),y0=Math.round(j*(T-ov));const w=Math.min(T,Math.ceil(vp.width-x0)),h=Math.min(T,Math.ceil(vp.height-y0));if(w<40||h<40)continue;
+    const c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);await page.render({canvasContext:cx,viewport:vp,transform:[1,0,0,1,-x0,-y0]}).promise;
+    const {data}=await wk.recognize(c);take(data,x0,y0,k);
+    if(W.opt.ocrRot){/* vertical text (risers): rotate the tile 90° clockwise and read again */const rc=document.createElement('canvas');rc.width=h;rc.height=w;const rx=rc.getContext('2d');rx.translate(h,0);rx.rotate(Math.PI/2);rx.drawImage(c,0,0);DW.tileTxt=`tile ${n}/${nx*ny} (vertical text)`;
+     const r2=(await wk.recognize(rc)).data;const conv={lines:(r2.lines||[]).filter(l=>{const z=(l.text||'').trim();return parseSize(z)!=null||parseLenTxt(z)!=null||/\bNTS\b/i.test(z);}).map(l=>({text:l.text,confidence:l.confidence,bbox:{x0:l.bbox.y0,x1:l.bbox.y1,y0:h-l.bbox.x1,y1:h-l.bbox.x0}}))};
+     for(const l of conv.lines){const bb=l.bbox;const t={s:(l.text||'').replace(/\s+/g,' ').trim(),x:(x0+(bb.x0+bb.x1)/2)/k,y:(y0+(bb.y0+bb.y1)/2)/k,h:(bb.x1-bb.x0)/k,bb:[(x0+bb.x0)/k,(y0+bb.y0)/k,(x0+bb.x1)/k,(y0+bb.y1)/k],ly:'OCR',rot:true,vert:true};if(l.confidence<30||out.some(q=>q.s===t.s&&Math.abs(q.x-t.x)<t.h*1.5&&Math.abs(q.y-t.y)<t.h*3))continue;out.push(t);}
+     rc.width=rc.height=0;}
+    c.width=c.height=0;}}
+  else{DW.tileTxt='image';const {data}=await wk.recognize(W.raster.c);take(data,0,0,W.raster.rs);}
+  await wk.terminate();wk=null;DW.tileTxt='';
+  setLabels(out);W.texts=W.texts.filter(t=>t.ly!=='OCR').concat(out);detectNTS();const nS=out.filter(t=>t.dn!=null).length;prog(`OCR: ${out.length} text lines, ${nS} pipe sizes.`);layerStats();
+  if(![...W.sel].some(x=>x!=='✎ Traced')||W.autoSel)autoLayers();renderDwgSide();analyse();renderDwg();
   if(W.kind==='img'&&!ok(mPerU()))toast('OCR done. Now 📏 Calibrate on a known dimension, then ✎ Trace the pipes.');}
- catch(e){prog('OCR failed: '+e.message);}}
+ catch(e){prog('OCR failed: '+e.message);if(wk)try{await wk.terminate();}catch(x){}}}
 
 /* --- analysis: graph of pipe lines, runs, sizes --- */
 function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){renderRes();return;}const O=W.opt;const tol=Math.max(1e-9,num(O.tol)/u),R=num(O.rad)/u,symMax=num(O.sym)/u;
@@ -979,6 +1002,11 @@ function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){rend
  /* dedupe identical edges (overlapping duplicates) */
  {const seen=new Set();edges=edges.filter(e=>{const k=e.a<e.b?e.a+'-'+e.b:e.b+'-'+e.a;if(seen.has(k))return false;seen.add(k);return true;});}
  const deg=new Array(nodes.length).fill(0);edges.forEach(e=>{deg[e.a]++;deg[e.b]++;});
+ /* bridge in-line gaps (valves, strainers, symbols drawn on another layer) */
+ if(O.bridge&&num(O.gap)>0){const G=num(O.gap)/u;const adj=nodes.map(()=>[]);edges.forEach((e,k)=>{adj[e.a].push(k);adj[e.b].push(k);});const ends=[];const gm=new Map();
+  nodes.forEach((n,id)=>{if(deg[id]!==1)return;const e=edges[adj[id][0]];const o=nodes[e.a===id?e.b:e.a];const l=Math.hypot(n.x-o.x,n.y-o.y)||1;const en={id,x:n.x,y:n.y,ly:n.ly,dx:(n.x-o.x)/l,dy:(n.y-o.y)/l};ends.push(en);const kk=n.ly+'|'+Math.floor(n.x/G)+'|'+Math.floor(n.y/G);(gm.get(kk)||gm.set(kk,[]).get(kk)).push(en);});
+  const pairs=[];for(const A of ends){const i=Math.floor(A.x/G),j=Math.floor(A.y/G);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const B of gm.get(A.ly+'|'+(i+a)+'|'+(j+b))||[]){if(B.id<=A.id)continue;const d=Math.hypot(B.x-A.x,B.y-A.y);if(d>G||d<1e-9)continue;const vx=(B.x-A.x)/d,vy=(B.y-A.y)/d;if(A.dx*vx+A.dy*vy<0.985||-(B.dx*vx+B.dy*vy)<0.985)continue;pairs.push([d,A.id,B.id]);}}
+  pairs.sort((p,q)=>p[0]-q[0]);const used=new Set();for(const [d,a,b] of pairs){if(used.has(a)||used.has(b))continue;used.add(a);used.add(b);edges.push({a,b,ly:nodes[a].ly,w:1,gap:true});deg[a]++;deg[b]++;}}
  /* T-junctions: dangling end on another edge's interior */
  {const C=Math.max(tol*20,R);const g=new Map();edges.forEach((e,k)=>{const A=nodes[e.a],B=nodes[e.b];const i0=Math.floor(Math.min(A.x,B.x)/C),i1=Math.floor(Math.max(A.x,B.x)/C),j0=Math.floor(Math.min(A.y,B.y)/C),j1=Math.floor(Math.max(A.y,B.y)/C);if((i1-i0+1)*(j1-j0+1)>5000)return;for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const kk=i+','+j;(g.get(kk)||g.set(kk,[]).get(kk)).push(k);}});
   const splits=new Map();nodes.forEach((n,id)=>{if(deg[id]!==1)return;const i=Math.floor(n.x/C),j=Math.floor(n.y/C);let best=null;for(const k of g.get(i+','+j)||[]){const e=edges[k];if(e.ly!==n.ly||e.a===id||e.b===id)continue;const A=nodes[e.a],B=nodes[e.b];const r=dSeg(n.x,n.y,A.x,A.y,B.x,B.y);if(r.d<=tol&&r.t>1e-4&&r.t<1-1e-4&&(!best||r.d<best.r.d))best={k,r};}
@@ -993,8 +1021,8 @@ function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){rend
  edges.forEach((e,k)=>{if(!used[k])walkRun(e.a,k);});
  /* spatial index of run segments */
  const C2=Math.max(R,tol*10);const rg=new Map();runs.forEach(r=>{for(let q=0;q+1<r.pts.length;q++){const A=r.pts[q],B=r.pts[q+1];const i0=Math.floor(Math.min(A[0],B[0])/C2),i1=Math.floor(Math.max(A[0],B[0])/C2),j0=Math.floor(Math.min(A[1],B[1])/C2),j1=Math.floor(Math.max(A[1],B[1])/C2);if((i1-i0+1)*(j1-j0+1)>5000)continue;for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const kk=i+','+j;(rg.get(kk)||rg.set(kk,[]).get(kk)).push([r.id,q]);}}});
- const near=(x,y)=>{const i=Math.floor(x/C2),j=Math.floor(y/C2);const out=new Map();for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const [rid,q] of rg.get((i+a)+','+(j+b))||[]){const r=runs[rid];const A=r.pts[q],B=r.pts[q+1];const d=dSeg(x,y,A[0],A[1],B[0],B[1]);if(d.d>R)continue;const s=r.cum[q]+d.t*(r.cum[q+1]-r.cum[q]);const o=out.get(rid);if(!o||d.d<o.d)out.set(rid,{rid,d:d.d,s,x:d.x,y:d.y});}return [...out.values()].sort((p,q)=>p.d-q.d);};
- const lab=[];for(const t of W.texts){if(t.dn==null&&t.L==null)continue;const c=near(t.ax,t.ay);t.hit=null;if(!c.length)continue;let tg=[c[0]];if(t.sr){const by=new Map();for(const x of c)if(!by.has(runs[x.rid].ly))by.set(runs[x.rid].ly,x);tg=[...by.values()];}
+ const near=(x,y,vt)=>{const i=Math.floor(x/C2),j=Math.floor(y/C2);const out=new Map();for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const [rid,q] of rg.get((i+a)+','+(j+b))||[]){const r=runs[rid];const A=r.pts[q],B=r.pts[q+1];const d=dSeg(x,y,A[0],A[1],B[0],B[1]);if(d.d>R)continue;const sv=Math.abs(B[1]-A[1])>Math.abs(B[0]-A[0]);const sc=d.d+(vt!=null&&sv!==vt?R*0.7:0);const s=r.cum[q]+d.t*(r.cum[q+1]-r.cum[q]);const o=out.get(rid);if(!o||sc<o.d)out.set(rid,{rid,d:sc,s,x:d.x,y:d.y});}return [...out.values()].sort((p,q)=>p.d-q.d);};
+ const lab=[];for(const t of W.texts){if(t.dn==null&&t.L==null)continue;const c=near(t.ax,t.ay,t.lead?null:(t.vert!=null?t.vert:null));t.hit=null;if(!c.length)continue;let tg=[c[0]];if(t.sr){const by=new Map();for(const x of c)if(!by.has(runs[x.rid].ly))by.set(runs[x.rid].ly,x);tg=[...by.values()];}
   t.hit=tg.map(x=>[x.x,x.y]);for(const x of tg){if(t.dn!=null)runs[x.rid].labs.push({s:x.s,dn:t.dn,t});if(t.L!=null)runs[x.rid].Ls.push({s:x.s,L:t.L});}lab.push(t);}
  /* pieces */
  for(const r of runs){const L=r.labs.slice().sort((p,q)=>p.s-q.s);r.pcs=[];if(!L.length){r.pcs.push({s0:0,s1:r.len,dn:null,src:'none'});continue;}
@@ -1002,8 +1030,8 @@ function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){rend
  /* inference through connected runs */
  const ends=new Map();const dirAt=(r,atStart)=>{const p=r.pts;if(atStart){const a=p[0],b=p[1];const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];}const a=p[p.length-1],b=p[p.length-2];const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
  runs.forEach(r=>{const a=r.ns[0],b=r.ns[r.ns.length-1];(ends.get(a)||ends.set(a,[]).get(a)).push({r,st:true});if(b!==a)(ends.get(b)||ends.set(b,[]).get(b)).push({r,st:false});});
- for(let it=0;it<200;it++){let ch=0;for(const r of runs){if(r.pcs.length!==1||r.pcs[0].dn!=null)continue;let best=null;
-   for(const st of [true,false]){const nid=st?r.ns[0]:r.ns[r.ns.length-1];const d0=dirAt(r,st);for(const o of ends.get(nid)||[]){if(o.r===r)continue;const pc=o.st?o.r.pcs[0]:o.r.pcs[o.r.pcs.length-1];if(pc.dn==null)continue;const d1=dirAt(o.r,o.st);const col=-(d0[0]*d1[0]+d0[1]*d1[1]);const sc=col>0.94?2:1;if(!best||sc>best.sc||(sc===best.sc&&pc.dn<best.dn))best={sc,dn:pc.dn};}}
+ for(const phase of [1,2])for(let it=0;it<200;it++){let ch=0;for(const r of runs){if(r.pcs.length!==1||r.pcs[0].dn!=null)continue;let best=null;
+   for(const st of [true,false]){const nid=st?r.ns[0]:r.ns[r.ns.length-1];const d0=dirAt(r,st);for(const o of ends.get(nid)||[]){if(o.r===r)continue;const pc=o.st?o.r.pcs[0]:o.r.pcs[o.r.pcs.length-1];if(pc.dn==null)continue;const d1=dirAt(o.r,o.st);const col=-(d0[0]*d1[0]+d0[1]*d1[1]);const sc=col>0.94?2:1;if(phase===1&&sc<2)continue;if(!best||sc>best.sc||(sc===best.sc&&pc.dn>best.dn))best={sc,dn:pc.dn};}}
    if(best){r.pcs[0].dn=best.dn;r.pcs[0].src='inferred';ch++;}}if(!ch)break;}
  /* lengths, overrides */
  const pieces=[];for(const r of runs){
@@ -1024,6 +1052,8 @@ function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class=
  const scaleHtml=W.kind==='pdf'?`<div class="field"><label>Scale 1 :</label><div class="inp"><input data-o="scale" type="number" step="1" value="${esc(O.scale)}"></div></div><p class="note">${W.scaleFound?'Scale found in the drawing text.':'No scale text found – check, or 📏 calibrate.'}</p>`:
   W.kind==='dxf'?`<div class="grid2"><div class="field"><label>Drawing unit</label><div class="inp"><select data-o="unit">${['mm','cm','m','in','ft'].map(x=>`<option${x===O.unit?' selected':''}>${x}</option>`).join('')}</select></div></div><div class="field"><label>× factor</label><div class="inp"><input data-o="dscale" type="number" step="0.1" value="${esc(O.dscale)}"></div></div></div>`:'';
  $('#dwgSide').innerHTML=`<div class="note"><b>${esc(W.file)}</b>${W.kind==='pdf'&&W.np>1?` · page <select id="dwgPage">${Array.from({length:W.np},(_,i)=>`<option${i+1===W.page?' selected':''}>${i+1}</option>`).join('')}</select> / ${W.np}`:''}</div>
+ ${O.nts?'<div class="note" style="background:var(--warn-bg);color:var(--warn);padding:6px 8px;border-radius:8px"><b>Schematic / not to scale.</b> Sizes can be read, but drawn lengths are not real – rows are added with the length left empty (enter lengths from the plans), unless you untick below.</div>':''}
+ <label class="chk"><input type="checkbox" data-o="nts"${O.nts?' checked':''}> Schematic / NTS – don’t use drawn lengths${W.ntsAuto?' (found in drawing)':''}</label>
  <h3>Scale</h3>${scaleHtml}<p class="note">${ok(W.calib)?'<span class="pill ok">Calibrated</span> ':''}1 drawing unit = ${ok(u)?(u>=0.01?f(u,4):u.toExponential(3))+' m':'<b style="color:var(--bad)">not set – 📏 calibrate</b>'}${ok(W.calib)?' <button class="btn ghost" id="dwgUncal" type="button">reset</button>':''}</p>
  <h3>Pipe layers <span class="note">(${W.sel.size>0?[...W.sel].filter(x=>x!=='✎ Traced').length:0} ticked)</span></h3>
  <div class="btns"><button class="btn ghost" id="dwgLAll" type="button">All</button><button class="btn ghost" id="dwgLNone" type="button">None</button><button class="btn ghost" id="dwgLAuto" type="button">Auto</button></div>
@@ -1032,14 +1062,16 @@ function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class=
  <div class="grid2"><div class="field"><label>Join gap</label><div class="inp"><input data-o="tol" type="number" step="0.01" value="${esc(O.tol)}"><span class="u">m</span></div></div>
  <div class="field"><label>Label distance</label><div class="inp"><input data-o="rad" type="number" step="0.1" value="${esc(O.rad)}"><span class="u">m</span></div></div></div>
  <label class="chk"><input type="checkbox" data-o="skipSym"${O.skipSym?' checked':''}> Ignore symbols (blocks) smaller than <input data-o="sym" type="number" step="0.1" value="${esc(O.sym)}" style="width:52px"> m</label>
+ <label class="chk"><input type="checkbox" data-o="bridge"${O.bridge?' checked':''}> Join in-line gaps (valves, symbols) ≤ <input data-o="gap" type="number" step="0.1" value="${esc(O.gap)}" style="width:52px"> m</label>
  <label class="chk"><input type="checkbox" data-o="useL"${O.useL?' checked':''}> Use “L = …” length text on the run (schematics)</label>
  <label class="chk"><input type="checkbox" data-o="dbl"${O.dbl?' checked':''}> Double-line pipes: count parallel pairs ≤ <input data-o="dblOff" type="number" step="0.05" value="${esc(O.dblOff)}" style="width:52px"> m apart once</label>
  <label class="chk"><input type="checkbox" data-o="bg"${O.bg?' checked':''}> Show drawing</label>
+ ${W.kind==='pdf'?`<label class="chk"><input type="checkbox" data-o="ocrRot"${O.ocrRot?' checked':''}> OCR also reads vertical text (slower)</label>`:''}
  ${W.kind!=='dxf'?'<button class="btn" id="dwgOCR" type="button">🔤 Run OCR (read sizes from the image)</button>':''}
  <p class="note" id="dwgLblNote"></p>`;
- const so=(k,v)=>{W.opt[k]=v;if(k==='scale'||k==='unit'||k==='dscale')W.calib=W.calib;clearTimeout(DW.t);DW.t=setTimeout(()=>{if(['scale','unit','dscale'].includes(k))renderDwgSide();analyse();renderDwg();},250);};
+ const so=(k,v)=>{W.opt[k]=v;if(k==='nts'){renderDwgSide();renderRes();return;}if(k==='scale'||k==='unit'||k==='dscale')W.calib=W.calib;clearTimeout(DW.t);DW.t=setTimeout(()=>{if(['scale','unit','dscale'].includes(k))renderDwgSide();analyse();renderDwg();},250);};
  $$('#dwgSide [data-o]').forEach(el=>el.addEventListener(el.type==='checkbox'?'change':'input',e=>so(el.dataset.o,el.type==='checkbox'?el.checked:(el.tagName==='SELECT'?el.value:num(el.value)))));
- $$('#dwgSide [data-ly]').forEach(el=>el.onchange=()=>{el.checked?W.sel.add(el.dataset.ly):W.sel.delete(el.dataset.ly);analyse();renderDwg();});
+ $$('#dwgSide [data-ly]').forEach(el=>el.onchange=()=>{W.autoSel=false;el.checked?W.sel.add(el.dataset.ly):W.sel.delete(el.dataset.ly);analyse();renderDwg();});
  $('#dwgLAll')&&($('#dwgLAll').onclick=()=>{Object.keys(W.layers).forEach(n=>W.sel.add(n));renderDwgSide();analyse();renderDwg();});
  $('#dwgLNone')&&($('#dwgLNone').onclick=()=>{W.sel=new Set(['✎ Traced']);renderDwgSide();analyse();renderDwg();});
  $('#dwgLAuto')&&($('#dwgLAuto').onclick=()=>{autoLayers();renderDwgSide();analyse();renderDwg();});
@@ -1054,7 +1086,7 @@ function dwgRows(){if(!W||!W.res)return [];const mode=$('#dwgMode').value;const 
 function renderRes(){lblNote();const box=$('#dwgRes');if(!box)return;if(!W){box.innerHTML='';$('#dwgApply').disabled=true;return;}
  if(!W.res){box.innerHTML=`<p class="err">Set the scale first (📏 Calibrate: click two points of a known dimension).</p>`;$('#dwgApply').disabled=true;return;}
  const rows=dwgRows();DW.rows=rows;DW.skip=DW.skip||new Set();const tot=rows.reduce((a,r)=>a+r.len,0),none=rows.reduce((a,r)=>a+r.none,0),inf=rows.reduce((a,r)=>a+r.inf,0);
- box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>System / layer</th><th>DN</th><th class="r">Length (m)</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.ly||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${f(r.len,2)}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
+ box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>System / layer</th><th>DN</th><th class="r">${W.opt.nts?'Drawn length (not to scale)':'Length (m)'}</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.ly||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${f(r.len,2)}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td></td><td colspan="2">Total ${rows.length} rows</td><td class="v">${f(tot,2)}</td><td></td><td></td><td class="v">${f(inf,1)}</td><td></td><td class="note">${none?f(none,1)+' m without size':''}</td></tr></tfoot></table>`;
  $('#dwgApply').disabled=!rows.length;$('#dwgSum').textContent=rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers';
  $$('#dwgRes [data-sk]').forEach(cb=>cb.onchange=()=>{cb.checked?DW.skip.delete(cb.dataset.sk):DW.skip.add(cb.dataset.sk);});
@@ -1116,7 +1148,7 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
  window.addEventListener('resize',()=>{if($('#dwgDlg').open&&W){sizeCv();renderDwg();}});
  $('#dwgApply').onclick=()=>{if(!W||!W.res)return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;let n=0;
   for(const r of rows){let mat=mat0;if(r.dn&&mat!=='CUST'&&!MATS[mat].tbl[r.dn])mat=MATS.CS40.tbl[r.dn]?'CS40':'CUST';const note=[`from ${W.file}${W.kind==='pdf'&&W.np>1?' p.'+W.page:''}`,`${r.n} piece${r.n>1?'s':''}`];if(r.inf)note.push(f(r.inf,1)+' m size inferred');if(r.ed)note.push(f(r.ed,1)+' m edited');if(r.dn==null)note.push('size not found – check');if(r.lt)note.push('length from L text');
-   S.runs.push({id:uid(),grp,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.ly+' · run '+(r.run+1):r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});n++;}
+   if(W.opt.nts&&!r.lt)note.push('schematic (NTS) – enter length from plan');S.runs.push({id:uid(),grp,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.ly+' · run '+(r.run+1):r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:(W.opt.nts&&!r.lt)?'':Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});n++;}
   save();renderPipes();renderSide();$('#dwgDlg').close();show('pipes');toast(`${n} pipe rows added from ${W.file} – please check them`);};}
 $('#pDwg').onclick=dwgDialog;
 $('#dwgMat').innerHTML=Object.entries(MATS).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('');
