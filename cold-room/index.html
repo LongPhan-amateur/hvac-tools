@@ -150,7 +150,7 @@ table.sch td.ov{background:#fff7d6}
 .lay label{display:flex;gap:4px;align-items:center}
 dialog{border:1px solid var(--ln);border-radius:10px;padding:14px 16px;max-width:760px;width:94vw}
 dialog::backdrop{background:rgba(10,20,30,.35)}
-.toast{position:fixed;right:16px;bottom:16px;background:#12283f;color:#fff;padding:8px 14px;border-radius:6px;opacity:0;transition:.3s;z-index:99;max-width:440px;pointer-events:none}
+.toast{position:fixed;right:16px;bottom:64px;background:#12283f;color:#fff;padding:8px 14px;border-radius:6px;opacity:0;transition:.3s;z-index:99;max-width:440px;pointer-events:none}
 .toast.on{opacity:.95}
 .prog{font-size:12px;color:var(--ac)}
 .method{max-width:1050px}
@@ -159,6 +159,11 @@ dialog::backdrop{background:rgba(10,20,30,.35)}
 code{background:#eef2f7;padding:0 3px;border-radius:3px}
 .eq{background:#f6f8fb;border-left:3px solid var(--ac);padding:4px 10px;margin:4px 0;font-family:Cambria,Georgia,serif;font-size:14px}
 #print{display:none}
+.totop{position:fixed;right:18px;bottom:18px;z-index:50;background:#12283f;color:#fff;border-color:#12283f;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none}
+.totop.on{display:block}
+.totop:hover{background:#0b6bcb;color:#fff}
+table.sch td.qe{background:#e8f1fb;font-weight:700;cursor:text}
+@media print{.totop{display:none!important}}
 @media print{
  body{background:#fff}
  header,nav,main,.toast,dialog{display:none!important}
@@ -302,6 +307,7 @@ code{background:#eef2f7;padding:0 3px;border-radius:3px}
 
 <dialog id="dlg"><form method="dialog" id="dlgF"><div id="dlgB"></div><div class="bar" style="justify-content:flex-end;margin-top:12px"><button value="cancel">Cancel</button><button value="ok" class="pri" id="dlgOk">OK</button></div></form></dialog>
 <div class="toast" id="toast"></div>
+<button class="totop" id="toTop" title="Back to top">↑ Back to top</button>
 <div id="print"></div>
 <input type="file" id="fProj" accept=".json" hidden>
 <script>
@@ -598,13 +604,13 @@ function renderForm(){const r=curRoom();const box=$('#form');const sy=window.scr
    <b class="sm" style="margin-left:14px">Direct flow</b>${F('Velocity (m/s)',I('direct.V',r.direct.V,'0','Negative pressure / wind: 0.3–1.5 m/s typical'))}${F('Opening (m²)',I('direct.A',r.direct.A,'0'))}${F('Open fraction Dt',I('direct.Dt',r.direct.Dt,'0'))}${F('Air from',SEL('direct.to',r.direct.to,doorOpts(r)),'w2')}<span class="hint">${O('direct.q',3)} kW</span></div>`,'seg.inf.t');
  /* 5 equipment */
  h+=sec('5','eq','Equipment – evaporator fans, defrost, reheat & evaporator selection','  Ch.24 Eq.21–22, Ch.14',`<div class="fr">${F('Coil TD (K)',IP('eq.td',r.eq.td,'TD','Room air − saturated suction. ASHRAE Ch.14: 4–6 K at 90 % RH, 6–7 K at 80 %, 7–9 K at 75 %, low temperature < 8 K'))}${F('SST (°C)',`<div style="padding:4px 0"><b>${O('SST',1)}</b></div>`)}${F('Coil air Δt (K)',IP('eq.dTa',r.eq.dTa,'dTa','Air temperature drop through the coil (sets the airflow)'))}
-   ${F('No. of evaporators',I('eq.nEv',r.eq.nEv,'1'))}${F('Discharge',SEL('eq.disch',r.eq.disch||'single',[['single','Single (1-way)'],['dual','Dual (2-way)']]),'w2')}</div>
+   ${F('No. of evaporators',I('eq.nEv',r.eq.nEv,'1','Capacity, airflow and defrost per unit are divided automatically'))}${F('Discharge',SEL('eq.disch',r.eq.disch||'single',[['single','Single (1-way)'],['dual','Dual (2-way)']]),'w2')}</div>
   <div class="fr" style="margin-top:6px">${F('Fan power',SEL('eq.fanMode',r.eq.fanMode,[['est','Estimate: airflow × SFP'],['kw','Enter kW (manufacturer)']]),'w2')}${r.eq.fanMode==='kw'?F('Fan input, all units (kW)',I('eq.fanKW',r.eq.fanKW)):F('Fan input (kW)',`<div style="padding:4px 0">${O('fanKW',2)} <span class="hint">(${fmt(num(S.site.sfp),3)} W per m³/h)</span></div>`)}${F('Fans run (h/day)',I('eq.fanH',r.eq.fanH,'24'))}<span class="hint">→ ${O('seg.eq.fan',3)} kW avg</span></div>
   <div class="fr" style="margin-top:6px">${F('Defrost load',SEL('eq.defM',r.eq.defM,[['auto','ASHRAE Eq.21 (from latent load)'],['elec','Heater energy (kW × cycles × time)'],['none','None']]),'w3')}${F('Defrost type',SEL('eq.defT',r.eq.defT,Object.entries(DEFT).map(([k,v])=>[k,v[0]+(isFinite(v[1])?` (η ${v[1]})`:'')])),'w2')}
    ${r.eq.defM==='auto'?F('Defrost efficiency η',IP('eq.eta',r.eq.eta,'eta')):''}${r.eq.defM==='elec'?F('Heater kW (all units)',IP('eq.hKW',r.eq.hKW,'heater'))+F('Defrosts/day',I('eq.nDef',r.eq.nDef))+F('Duration (min)',I('eq.dur',r.eq.dur))+F('Fraction to room',I('eq.frac',r.eq.frac,'0.5')):''}
    <span class="hint">${O('qDef',3)} kW avg${r.eq.defM==='auto'?` · F<sub>sub</sub> ${O('Fsub',3)}`:''} · frost ≈ ${O('frostKg',1)} kg/day</span></div>
   <div class="fr" style="margin-top:6px">${F('Reheat (kW)',I('eq.reheat',r.eq.reheat,'0','Humidity-control reheat'))}${F('Hours/day',I('eq.reheatH',r.eq.reheatH,'24'))}</div>
-  <div class="fr" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--ln)"><b class="sm" style="width:100%">Selected evaporator (for the schedule – empty = calculated)</b>
+  <div class="fr" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--ln)"><b class="sm" style="width:100%">Selected evaporator (for the schedule – empty = calculated; changing the number of evaporators recalculates the per-unit values)</b>
    ${F('Code',IP('eq.evCode',r.eq.evCode,'evCode'),'w2')}${F('Capacity / unit (kW)',IP('eq.capSel',r.eq.capSel,'capU'))}${F('Airflow / unit (m³/h)',IP('eq.flowSel',r.eq.flowSel,'flowU'))}${F('Fans / unit',IP('eq.nFan',r.eq.nFan,'nFan'))}${F('Electric defrost / unit (kW)',IP('eq.defKW',r.eq.defKW,'defU'))}${F('Drip tray heater (kW)',IP('eq.drip',r.eq.drip,'drip'))}${F('Air throw (m)',IP('eq.throw',r.eq.throw,'throw'))}</div>`,'seg.eq.t');
  box.innerHTML=h;updateOutputs();window.scrollTo(0,sy);}
 
@@ -691,6 +697,7 @@ function readVal(el){if(el.type==='checkbox')return el.checked;if(el.tagName==='
 $('#form').addEventListener('input',e=>{const el=e.target;if(!el.dataset.p||el.tagName==='SELECT'||el.type==='checkbox')return;const r=curRoom();if(!r)return;setP(r,el.dataset.p,readVal(el));calcAll();updateOutputs();renderAside();saveSoon();});
 $('#form').addEventListener('change',e=>{const el=e.target;if(!el.dataset.p)return;const r=curRoom();if(!r)return;const p=el.dataset.p;setP(r,p,readVal(el));
  if(p==='floor')S.curFloor=r.floor;
+ if(p==='eq.nEv'){['capSel','flowSel','nFan','defKW','evCode'].forEach(x=>r.eq[x]='');clearRowOv(r.uid);}
  if(p==='type'){/* nothing else: use the button to apply defaults */}
  if(/^prod\.\d+\.pid$/.test(p)){const row=getP(r,p.replace(/\.pid$/,''));['tf','c1','c2','hif'].forEach(k=>row[k]='');}
  commit(el.tagName==='SELECT'||el.type==='checkbox');});
@@ -806,8 +813,9 @@ function sysCalc(s){const rs=s.rooms.map(u=>S.rooms.find(r=>r.uid===u)).filter(B
  const COP=eta*(Te+273.15)/(Tc-Te);const P=Q/COP;const THR=Q+P;const dtc=num(st.dtCond)||9;const cflow=THR/(1.15*1.006*dtc)*3600;const cfan=THR*0.03;
  const nComp=isFinite(num(s.nComp))?num(s.nComp):(s.type==='rack'?(Q<15?1:Q<40?2:3):1);
  const refr=s.refr||(Te<=-10?'R404A':'R134A');const r0=rs[0]||{};const fl=floorById(r0.floor)||{};
- const code=s.code||(SYS[s.type].pre?`${SYS[s.type].pre}.${rs[0]?ri2(rs[0]):'00'}-001`:'');const ccode=s.ccode||`CU.${rs[0]?ri2(rs[0]):'00'}-001`;
- return {rs,Rs,Q,Qsel,Te,Tc,COP,P,THR,cflow,cfan,nComp,refr,code,ccode,lv:fl.label||'',area:rs.map(r=>r.name||r.no).join(' + '),tOut:isFinite(num(s.tOut))?num(s.tOut):num(st.tOut),rhOut:isFinite(num(s.rhOut))?num(s.rhOut):num(st.rhOut)};}
+ const qty=Math.max(1,Math.round(num(s.qty))||1),cqty=Math.max(1,Math.round(num(s.cqty))||1);const rg=n=>n>1?'~'+String(n).padStart(3,'0'):'';
+ const code=s.code||(SYS[s.type].pre&&s.type!=='mono'?`${SYS[s.type].pre}.${rs[0]?ri2(rs[0]):'00'}-001${rg(qty)}`:'');const ccode=s.ccode||`CU.${rs[0]?ri2(rs[0]):'00'}-001${rg(cqty)}`;
+  return {qty,cqty,rs,Rs,Q,Qsel,Te,Tc,COP,P,THR,cflow,cfan,nComp,refr,code,ccode,lv:fl.label||'',area:rs.map(r=>r.name||r.no).join(' + '),tOut:isFinite(num(s.tOut))?num(s.tOut):num(st.tOut),rhOut:isFinite(num(s.rhOut))?num(s.rhOut):num(st.rhOut)};}
 async function addSystem(edit,pre){const s=edit||{type:'cdu',rooms:pre||[],per:true};const inSys=new Set(S.systems.filter(x=>x!==edit).flatMap(x=>x.rooms));
  const o=await ask(`<h3>${edit?'Edit system':'Add system to the schedule'}</h3>
  <div class="sysc">${Object.entries(SYS).map(([k,v])=>`<label><input type="radio" name="type" value="${k}" ${s.type===k?'checked':''} hidden>${ICON[k]}<span><b>${v.n}</b><br><span class="hint">${v.d}</span></span></label>`).join('')}</div>
@@ -822,10 +830,13 @@ async function addSystem(edit,pre){const s=edit||{type:'cdu',rooms:pre||[],per:t
   <label class="f">Code (empty = auto)<input name="code" value="${esc(s.code??'')}"></label>
   <label class="f">Condenser code (rack)<input name="ccode" value="${esc(s.ccode??'')}" placeholder="CU.xx-001"></label>
   <label class="f">Compressors (rack)<input name="nComp" value="${esc(s.nComp??'')}" placeholder="auto"></label>
-  <label class="f" title="Load diversity for a shared unit (ASHRAE Ch.24)">Diversity factor<input name="div" value="${esc(s.div??'')}" placeholder="1.0"></label></div>`,edit?'Save':'Add to schedule');
- if(!o)return;const rooms=o.rooms||[];if(!rooms.length)return toast('Tick at least one room');const base={type:o.type,refr:o.refr,tCond:num(o.tCond),tOut:num(o.tOut),rhOut:num(o.rhOut),code:o.code.trim(),ccode:o.ccode.trim(),nComp:num(o.nComp),div:num(o.div)};
- for(const k of ['tCond','tOut','rhOut','nComp','div'])if(!isFinite(base[k]))base[k]='';
- if(edit){Object.assign(edit,base,{rooms});}
+  <label class="f" title="Load diversity for a shared unit (ASHRAE Ch.24)">Diversity factor<input name="div" value="${esc(s.div??'')}" placeholder="1.0"></label>
+  <label class="f" title="Condensing units / compressor racks / monoblocks for this system – the capacity is divided between them">No. of outdoor units (CDU / rack / monoblock)<input name="qty" value="${esc(s.qty??'')}" placeholder="1"></label>
+  <label class="f" title="Remote condensers of a compressor rack – the heat rejection is divided between them">No. of condensers (rack)<input name="cqty" value="${esc(s.cqty??'')}" placeholder="1"></label>
+  <span class="hint" style="grid-column:span 2;align-self:end">Evaporators per room: set in tab 1 (section 5) or type the Q'ty in the evaporator schedule – the capacity per unit is divided automatically.</span></div>`,edit?'Save':'Add to schedule');
+ if(!o)return;const rooms=o.rooms||[];if(!rooms.length)return toast('Tick at least one room');const base={type:o.type,refr:o.refr,tCond:num(o.tCond),tOut:num(o.tOut),rhOut:num(o.rhOut),code:o.code.trim(),ccode:o.ccode.trim(),nComp:num(o.nComp),div:num(o.div),qty:num(o.qty),cqty:num(o.cqty)};
+ for(const k of ['tCond','tOut','rhOut','nComp','div','qty','cqty'])if(!isFinite(base[k]))base[k]='';
+ if(edit){if(String(edit.qty)!==String(base.qty)||String(edit.cqty)!==String(base.cqty))clearRowOv(edit.id);Object.assign(edit,base,{rooms});}
  else if(o.per&&o.type!=='rack'){rooms.forEach(u=>S.systems.push(Object.assign({id:uid()},base,{rooms:[u],code:rooms.length>1?'':base.code})));}
  else S.systems.push(Object.assign({id:uid()},base,{rooms}));
  S.systems.forEach(x=>{if(x!==edit)x.rooms=x.rooms.filter(u=>!(rooms.includes(u)&&false));});save();showView('sch');toast(edit?'System updated':'Added to the schedule');}
@@ -854,25 +865,31 @@ function schData(){const T={evap:[],cdu:[],rack:[],cu:[],mono:[]};const done=new
    T.evap.push({key:r.uid,room:r,area:r.name||r.no,lv:fl.label,code:e.code,qty:e.n,t:fmt(R.T,0)+(r.type==='blast'||r.type==='frozen'?' ± 2':R.T>=10?' ± 3':' ± 2'),rh:R.ncRH?'NC':fmt(R.RH,0),
     type:r.eq.disch==='dual'?'EVAPORATOR DUAL DISCHARGE\nDÀN BAY HƠI 2 HƯỚNG THỔI':'EVAPORATOR SINGLE DISCHARGE\nDÀN BAY HƠI 1 HƯỚNG THỔI',cap:f1(e.capU),flow:thou(e.flowU),thr:'>'+fmt(e.thr,0),fq:e.nFan,fkw:fmt(Math.max(0.05,e.kwFan),2),fv:e.kwFan>=1.5?'380/3/50':'220/1/50',
     dkw:e.defU>0?fmt(e.defU,2):'----',dv:e.defU>0?'380/3/50':'----',drip:e.drip>0?fmt(e.drip,2):'----',te:fmt(R.SST,0),tc:fmt(c.Tc,0),snd:'< 60 dBA',ref:c.refr,rem:SSREM});});
-  if(s.type==='cdu')T.cdu.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.code,qty:1,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(Math.max(c.Q,0)),flow:thou(Math.ceil(c.cflow/10)*10),cq:1,ckw:f1(c.P+c.cfan),cv:'380/3/50',te:fmt(c.Te,0),tc:fmt(c.Tc,0),ref:c.refr,vsd:'INCLUDED, 1 SET',panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});
-  if(s.type==='rack'){T.rack.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.code,qty:1,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(c.Q),flow:'----',cq:c.nComp,ckw:f1(c.P/c.nComp),cv:'380/3/50',te:fmt(c.Te,0),tc:fmt(c.Tc,0),ref:c.refr,vsd:'INCLUDED, 1 SET',panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});
-   const nf=Math.max(1,Math.ceil(c.cflow/18000));T.cu.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.ccode,qty:1,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(c.THR),flow:thou(Math.ceil(c.cflow/10)*10),fq:nf,fkw:f2(c.cfan/nf),fv:'380/3/50',tc:fmt(c.Tc,0),ref:c.refr,panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});}
-  if(s.type==='mono')c.rs.forEach((r,i)=>{const R=c.Rs[i],e=evapOf(r,R);const fl=floorById(r.floor)||{};const cop=(num(S.site.eta)||0.45)*(R.SST+273.15)/(c.Tc-R.SST);const P=e.capU/cop+R.fanKW+e.capU*0.03;
-   T.mono.push({key:s.id+r.uid,sys:s,area:r.name||r.no,lv:fl.label,code:s.code||`MB.${ri2(r)}-001`,qty:1,t:fmt(R.T,0),rh:R.ncRH?'NC':fmt(R.RH,0),type:'PACKAGED MONOBLOCK\nMÁY NGUYÊN KHỐI',cap:f1(e.capU),flow:thou(e.flowU),pkw:f1(P),cv:P>3?'380/3/50':'220/1/50',dkw:e.defU>0?fmt(e.defU,2):'----',te:fmt(R.SST,0),tc:fmt(c.Tc,0),ref:c.refr,snd:'< 75 dBA',rem:''});});}
+  if(s.type==='cdu')T.cdu.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.code,qty:c.qty,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(Math.max(c.Q,0)/c.qty),flow:thou(Math.ceil(c.cflow/c.qty/10)*10),cq:1,ckw:f1((c.P+c.cfan)/c.qty),cv:'380/3/50',te:fmt(c.Te,0),tc:fmt(c.Tc,0),ref:c.refr,vsd:'INCLUDED, 1 SET',panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});
+  if(s.type==='rack'){T.rack.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.code,qty:c.qty,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(c.Q/c.qty),flow:'----',cq:c.nComp,ckw:f1(c.P/c.qty/c.nComp),cv:'380/3/50',te:fmt(c.Te,0),tc:fmt(c.Tc,0),ref:c.refr,vsd:'INCLUDED, 1 SET',panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});
+   const nf=Math.max(1,Math.ceil(c.cflow/c.cqty/18000));T.cu.push({key:s.id,sys:s,area:c.area,lv:c.lv,code:c.ccode,qty:c.cqty,to:fmt(c.tOut,0),rho:fmt(c.rhOut,0),type:AC,cap:f1(c.THR/c.cqty),flow:thou(Math.ceil(c.cflow/c.cqty/10)*10),fq:nf,fkw:f2(c.cfan/c.cqty/nf),fv:'380/3/50',tc:fmt(c.Tc,0),ref:c.refr,panel:'INCLUDED',snd:'< 75 dBA',rem:OUTREM});}
+  if(s.type==='mono')c.rs.forEach((r,i)=>{const R=c.Rs[i],e=evapOf(r,R);const fl=floorById(r.floor)||{};const cop=(num(S.site.eta)||0.45)*(R.SST+273.15)/(c.Tc-R.SST);const mq=c.qty,mcap=ceil1(R.des/mq);const P=mcap/cop+R.fanKW/mq+mcap*0.03;
+   T.mono.push({key:s.id+r.uid,sys:s,area:r.name||r.no,lv:fl.label,code:s.code||`MB.${ri2(r)}-001${mq>1?'~'+String(mq).padStart(3,'0'):''}`,qty:mq,t:fmt(R.T,0),rh:R.ncRH?'NC':fmt(R.RH,0),type:'PACKAGED MONOBLOCK\nMÁY NGUYÊN KHỐI',cap:f1(mcap),flow:thou(Math.ceil(R.flow/mq/10)*10),pkw:f1(P),cv:P>3?'380/3/50':'220/1/50',dkw:R.frost&&r.eq.defT==='elec'?fmt(estDef(r,mcap,R.SST),2):'----',te:fmt(R.SST,0),tc:fmt(c.Tc,0),ref:c.refr,snd:'< 75 dBA',rem:''});});}
  T.evap.sort((a,b)=>S.rooms.indexOf(a.room)-S.rooms.indexOf(b.room));for(const k in T)T[k].forEach((x,i)=>x.no=i+1);return T;}
 const TABLES=[['evap','EVAPORATOR SCHEDULE','BẢNG THỐNG KÊ DÀN BAY HƠI',EVC],['cdu','CONDENSING UNIT SCHEDULE','BẢNG THỐNG KÊ CỤM MÁY NÉN DÀN NGƯNG',CDC],['rack','COMPRESSOR RACK SCHEDULE','BẢNG THỐNG KÊ CỤM MÁY NÉN',RKC],['cu','CONDENSER SCHEDULE','BẢNG THỐNG KÊ DÀN NGƯNG',CUC],['mono','PACKAGED UNIT SCHEDULE','BẢNG THỐNG KÊ MÁY LẠNH NGUYÊN KHỐI',MBC]];
+const QK={evap:['qty'],cdu:['qty'],rack:['qty','cq'],cu:['qty'],mono:['qty']};
+function clearRowOv(key){const o=S.schOv||{};for(const k of Object.keys(o)){const p=k.split('|');if(p[1]===key||p[1].startsWith(key))delete o[k];}}
 function ovGet(t,row,k){const o=(S.schOv||{})[t+'|'+row.key+'|'+k];return o==null?null:o;}
 function headRows(cols,bil){let r1='',r2='';for(let i=0;i<cols.length;){const g=cols[i][4];if(g){let j=i;while(j<cols.length&&cols[j][4]===g)j++;const [ge,gv]=g.split('|');r1+=`<th colspan="${j-i}">${esc(ge)}${bil&&gv?'<br>'+esc(gv):''}</th>`;for(let k=i;k<j;k++)r2+=`<th>${esc(cols[k][1])}${bil&&cols[k][2]?'<br>'+esc(cols[k][2]):''}${cols[k][3]?'<br>'+esc(cols[k][3]):''}</th>`;i=j;}
   else{r1+=`<th rowspan="2">${esc(cols[i][1])}${bil&&cols[i][2]?'<br>'+esc(cols[i][2]):''}${cols[i][3]?'<br>'+esc(cols[i][3]):''}</th>`;i++;}}return `<tr>${r1}</tr><tr>${r2}</tr>`;}
 function renderSch(){const bil=$('#optBil').checked;
- $('#sysList').innerHTML=S.systems.length?`<table class="ed"><thead><tr><th>#</th><th>System type</th><th>Code</th><th>Rooms served</th><th>Required kW</th><th>Selected evap. kW</th><th>SST °C</th><th>Tc °C</th><th>Refrigerant</th><th>Compressor kW (est.)</th><th>Heat rejection kW</th><th></th></tr></thead><tbody>${S.systems.map((s,i)=>{const c=sysCalc(s);return `<tr><td class="c">${i+1}</td><td>${ICON[s.type].replace('width="44" height="34"','width="30" height="22"')} ${esc(SYS[s.type].n)}</td><td>${esc(c.code||'–')}${s.type==='rack'?' / '+esc(c.ccode):''}</td><td>${c.rs.map(r=>esc((r.no||'')+' '+(r.name||''))).join('<br>')}</td><td class="o">${fmt(c.Q,2)}</td><td class="o">${fmt(c.Qsel,1)}${c.Qsel<c.Q-0.01?' <span style="color:var(--bad)" title="selected evaporators below the required load">⚠</span>':''}</td><td class="o">${fmt(c.Te,1)}</td><td class="o">${fmt(c.Tc,0)}</td><td>${esc(c.refr)}</td><td class="o">${s.type==='evap'?'–':fmt(c.P,2)}</td><td class="o">${s.type==='evap'?'–':fmt(c.THR,2)}</td><td><button class="sm" data-se="${s.id}">Edit</button> <button class="sm dng" data-sd="${s.id}">✕</button></td></tr>`;}).join('')}</tbody></table>`:'<p class="mu">No system yet. Press <b>+ Add system to schedule</b>, choose the system type and tick the rooms. Rows are generated from the room calculations and follow them when the loads change.</p>';
+ $('#sysList').innerHTML=S.systems.length?`<table class="ed"><thead><tr><th>#</th><th>System type</th><th>Code</th><th>Outdoor units</th><th>Rooms served</th><th>Required kW</th><th>Selected evap. kW</th><th>SST °C</th><th>Tc °C</th><th>Refrigerant</th><th>Compressor kW (est.)</th><th>Heat rejection kW</th><th></th></tr></thead><tbody>${S.systems.map((s,i)=>{const c=sysCalc(s);return `<tr><td class="c">${i+1}</td><td>${ICON[s.type].replace('width="44" height="34"','width="30" height="22"')} ${esc(SYS[s.type].n)}</td><td>${esc(c.code||'–')}${s.type==='rack'?' / '+esc(c.ccode):''}</td><td class="c">${s.type==='evap'?'–':s.type==='rack'?c.qty+' rack × '+c.nComp+' comp. + '+c.cqty+' cond.':c.qty+' × '+fmt(c.Q/c.qty,2)+' kW'}</td><td>${c.rs.map(r=>esc((r.no||'')+' '+(r.name||''))).join('<br>')}</td><td class="o">${fmt(c.Q,2)}</td><td class="o">${fmt(c.Qsel,1)}${c.Qsel<c.Q-0.01?' <span style="color:var(--bad)" title="selected evaporators below the required load">⚠</span>':''}</td><td class="o">${fmt(c.Te,1)}</td><td class="o">${fmt(c.Tc,0)}</td><td>${esc(c.refr)}</td><td class="o">${s.type==='evap'?'–':fmt(c.P,2)}</td><td class="o">${s.type==='evap'?'–':fmt(c.THR,2)}</td><td><button class="sm" data-se="${s.id}">Edit</button> <button class="sm dng" data-sd="${s.id}">✕</button></td></tr>`;}).join('')}</tbody></table>`:'<p class="mu">No system yet. Press <b>+ Add system to schedule</b>, choose the system type and tick the rooms. Rows are generated from the room calculations and follow them when the loads change.</p>';
  const D=schData();let h='';
- for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<div class="card"><div class="schT">${en}${bil?' / '+vi:''}</div><div class="wrap"><table class="sch" data-t="${k}"><thead>${headRows(cols,bil)}</thead><tbody>${D[k].map(row=>`<tr>${cols.map(c=>{const ov=ovGet(k,row,c[0]);const v=ov??row[c[0]];return `<td contenteditable="${c[0]==='no'?'false':'true'}" data-k="${c[0]}" data-row="${esc(row.key)}" class="${ov!=null?'ov':''} ${c[0]==='rem'||c[0]==='type'||c[0]==='area'?'l':''}" style="white-space:pre-line">${esc(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;}
+ for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<div class="card"><div class="schT">${en}${bil?' / '+vi:''}</div><div class="wrap"><table class="sch" data-t="${k}"><thead>${headRows(cols,bil)}</thead><tbody>${D[k].map(row=>`<tr>${cols.map(c=>{const ov=ovGet(k,row,c[0]);const v=ov??row[c[0]];return `<td contenteditable="${c[0]==='no'?'false':'true'}" data-k="${c[0]}" data-row="${esc(row.key)}" title="${QK[k]&&QK[k].includes(c[0])?'Quantity – changing it divides the capacity, airflow and power per unit':''}" class="${ov!=null?'ov':''} ${QK[k]&&QK[k].includes(c[0])?'qe':''} ${c[0]==='rem'||c[0]==='type'||c[0]==='area'?'l':''}" style="white-space:pre-line">${esc(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;}
  h+=`<div class="card sm"><b>NOTE / GHI CHÚ:</b><br>- PIPE SIZE MUST BE INSTALLED IN COMPLIANCE WITH BRAND NAME OF CONDENSING &amp; COOLING CAPACITY.${bil?'<br>- KÍCH THƯỚC ỐNG PHẢI ĐƯỢC LẮP ĐẶT PHÙ HỢP VỚI NHÀ CUNG CẤP MÁY VÀ CÔNG SUẤT.':''}<br>- DDC CONTROLLER OF CONDENSING UNIT MUST CONTROL FOR COOLING LOAD, HIGH, LOW, OIL PRESSURE PROTECTION.${bil?'<br>- BỘ ĐIỀU KHIỂN CỦA CỤM MÁY NÉN DÀN NGƯNG PHẢI ĐIỀU KHIỂN ĐƯỢC TẢI LẠNH, TỰ ĐỘNG BẢO VỆ ÁP SUẤT CAO, THẤP, DẦU.':''}<br><span class="mu">Estimates: compressor power from COP = ${fmt(num(S.site.eta),2)} × Carnot; heat rejection = capacity + compressor power; condenser airflow at Δt ${fmt(num(S.site.dtCond),0)} K; fan, defrost and drip-tray powers are estimates – replace them with the selected manufacturer data.</span></div>`;
  $('#schOut').innerHTML=h;}
 $('#optBil').onchange=renderSch;
 $('#sysList').addEventListener('click',e=>{const ed=e.target.closest('[data-se]');if(ed){addSystem(S.systems.find(s=>s.id===ed.dataset.se));return;}const d=e.target.closest('[data-sd]');if(d){S.systems=S.systems.filter(s=>s.id!==d.dataset.sd);save();renderSch();}});
 $('#schOut').addEventListener('focusout',e=>{const td=e.target.closest('td[contenteditable="true"]');if(!td)return;const t=td.closest('table').dataset.t;const D=schData();const row=D[t].find(x=>x.key===td.dataset.row);if(!row)return;const k=td.dataset.k;const v=td.innerText.trim();S.schOv=S.schOv||{};const key=t+'|'+row.key+'|'+k;
+ if(QK[t]&&QK[t].includes(k)){const n=Math.round(num(v));if(!(n>=1)){renderSch();return toast('Quantity must be 1 or more');}
+  if(t==='evap'){const r=row.room;r.eq.nEv=n;['capSel','flowSel','nFan','defKW','evCode'].forEach(x=>r.eq[x]='');}
+  else if(t==='cu')row.sys.cqty=n;else if(t==='rack'&&k==='cq')row.sys.nComp=n;else row.sys.qty=n;
+  clearRowOv(row.key);calcAll();save();renderSch();if(curRoom())renderForm();return toast('Quantity '+n+' – capacity per unit recalculated');}
  if(!v||v===String(row[k]).trim())delete S.schOv[key];else S.schOv[key]=v;save();renderSch();});
 $('#schOut').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.isContentEditable){e.preventDefault();e.target.blur();}});
 
@@ -989,6 +1006,25 @@ function renderMethod(){$('#v-met').innerHTML=`<div class="card"><h2 style="marg
 <p>η<sub>d</sub> = 0.2 electric / hot gas, 0.3 water (Cole 1989); applied only when the coil runs below 0 °C (SST &lt; 0). Alternatively the heater energy: kW × defrosts/day × duration × fraction released to the room / 24.</p>
 <h3>Capacity</h3><p>Segments 1–4 are multiplied by the safety factor (individually, as Ch.24 recommends; default 10 %), defrost by its own factor. The average load × 24 / compressor run time gives the <b>daily-energy basis</b>; the <b>pull-down basis</b> adds the product and packaging load at its pull-down rate to the other loads ÷ run time. The design capacity is the larger of the two.</p>
 <h3>Evaporator selection & schedule</h3><p>Coil TD (room − SST), ASHRAE Ch.14: 4–6 K for ~90 % RH, 6–7 K for ~80 %, 7–9 K for ~75 %; workrooms and packaged products up to 14–17 K; below −4 °C suction keep TD &lt; 8 K. Defaults: 5 / 6.5 / 8 / 10 K by RH, 8 K for freezers, 6 K below −30 °C. In the schedule, capacity per unit = design ÷ number of units (rounded up), electric defrost ≈ 0.5 × capacity (0.18 below −30 °C SST) and drip-tray heater 0.25 kW per unit are estimates; compressor power from COP = η·T<sub>e</sub>/(T<sub>c</sub> − T<sub>e</sub>) with η = ${fmt(num(S.site.eta),2)}; heat rejection = capacity + compressor power; condenser airflow at Δt ${fmt(num(S.site.dtCond),0)} K. Replace estimates with the selected manufacturer data (typing in a schedule cell overrides it – yellow).</p>
+<h3>Electrical power – equipment schedule estimates</h3>
+<p>The schedule gives preliminary electrical data for coordination with the electrical design. Every value below is an estimate; replace it with the selected manufacturer data (type over the cell – yellow).</p>
+<table class="g" style="width:100%"><thead><tr><th>Item</th><th>Formula</th><th>Default</th></tr></thead><tbody>
+<tr><td>Coil airflow (room)</td><td>V̇ = Q<sub>design</sub> · SHR / (ρ · c<sub>p</sub> · Δt<sub>air</sub>) · 3600 &nbsp; m³/h</td><td>Δt<sub>air</sub> = 0.4·TD, ≥ 2 K</td></tr>
+<tr><td>Evaporator fan input (room)</td><td>P<sub>fan</sub> = V̇ · SFP / 1000 &nbsp; kW (or the manufacturer kW entered in section 5)</td><td>SFP = ${fmt(num(S.site.sfp),3)} W per m³/h</td></tr>
+<tr><td>Per evaporator</td><td>Q<sub>unit</sub> = Q<sub>design</sub> / n<sub>evap</sub> (rounded up 0.1 kW); V̇<sub>unit</sub> = V̇ / n<sub>evap</sub></td><td>n<sub>evap</sub> from section 5 or the Q'ty cell</td></tr>
+<tr><td>Fans per evaporator, kW per fan</td><td>n<sub>fan</sub> = ⌈V̇<sub>unit</sub> / V̇<sub>per fan</sub>⌉ &nbsp; P<sub>per fan</sub> = P<sub>fan</sub> / (n<sub>evap</sub> · n<sub>fan</sub>)</td><td>V̇<sub>per fan</sub> = ${thou(num(S.site.fanFlow))} m³/h; ≥ 1.5 kW → 380/3/50, else 220/1/50</td></tr>
+<tr><td>Electric defrost heater per evaporator</td><td>P<sub>def</sub> = k · Q<sub>unit</sub>, rounded up to 0.25 kW, ≥ 1 kW (only electric defrost and SST &lt; 0 °C)</td><td>k = 0.5; 0.18 when SST &lt; −30 °C; 380/3/50</td></tr>
+<tr><td>Coil drip-tray heater</td><td>P<sub>drip</sub> per evaporator when SST &lt; 0 °C</td><td>0.25 kW</td></tr>
+<tr><td>Defrost heat into the room (load)</td><td>Eq.21–22, or P<sub>def,total</sub> · defrosts/day · minutes/60 · fraction to room / 24</td><td>4 × 30 min, fraction 0.5</td></tr>
+<tr><td>Compressor COP</td><td>COP = η · (T<sub>e</sub> + 273.15) / (T<sub>c</sub> − T<sub>e</sub>) &nbsp; (T<sub>e</sub> = lowest SST of the rooms on the system)</td><td>η = ${fmt(num(S.site.eta),2)}, T<sub>c</sub> = ${fmt(num(S.site.tCond),0)} °C</td></tr>
+<tr><td>Compressor input</td><td>P<sub>comp</sub> = Q<sub>sys</sub> / COP &nbsp; (Q<sub>sys</sub> = Σ Q<sub>design</sub> × diversity)</td><td>diversity 1.0</td></tr>
+<tr><td>Heat rejection</td><td>THR = Q<sub>sys</sub> + P<sub>comp</sub></td><td></td></tr>
+<tr><td>Condenser airflow and fans</td><td>V̇<sub>cond</sub> = THR / (1.15 · 1.006 · Δt<sub>cond</sub>) · 3600; P<sub>cond fan</sub> = 0.03 · THR; n<sub>fan</sub> = ⌈V̇<sub>cond</sub> / 18 000⌉</td><td>Δt<sub>cond</sub> = ${fmt(num(S.site.dtCond),0)} K</td></tr>
+<tr><td>Condensing unit (CDU), per unit</td><td>Q<sub>CDU</sub> = Q<sub>sys</sub> / n<sub>CDU</sub>; compressor + fan kW/set = (P<sub>comp</sub> + P<sub>cond fan</sub>) / n<sub>CDU</sub>; airflow / n<sub>CDU</sub></td><td>n<sub>CDU</sub> = Q'ty (Edit or schedule cell)</td></tr>
+<tr><td>Compressor rack</td><td>Q<sub>rack</sub> = Q<sub>sys</sub> / n<sub>rack</sub>; kW per compressor = P<sub>comp</sub> / (n<sub>rack</sub> · n<sub>comp</sub>)</td><td>n<sub>comp</sub> = 1 (&lt; 15 kW), 2 (&lt; 40 kW), 3</td></tr>
+<tr><td>Remote condenser</td><td>THR<sub>unit</sub> = THR / n<sub>cond</sub>; airflow and fan kW divided by n<sub>cond</sub></td><td>n<sub>cond</sub> = 1</td></tr>
+<tr><td>Packaged monoblock, per unit</td><td>Q<sub>unit</sub> = Q<sub>design</sub> / n; P = Q<sub>unit</sub>/COP + P<sub>fan</sub>/n + 0.03·Q<sub>unit</sub></td><td>&gt; 3 kW → 380/3/50</td></tr></tbody></table>
+<p><b>Example</b> – Q<sub>sys</sub> = 10 kW, SST −28 °C, T<sub>c</sub> 45 °C, η 0.45: COP = 0.45 × 245.15 / 73 = 1.51; P<sub>comp</sub> = 10 / 1.51 = 6.62 kW; THR = 16.62 kW; condenser fans 0.03 × 16.62 = 0.50 kW; airflow 16.62 / (1.15 × 1.006 × 9) × 3600 ≈ 5 750 m³/h. With 2 condensing units: 5.0 kW cooling, (6.62 + 0.50) / 2 = 3.6 kW and ≈ 2 870 m³/h per unit.</p>
 <h3>Import layout</h3><p>The layout reader is the one of the BOD app: DXF (closed polylines / hatches + room tags, or the area between wall lines), vector PDF (scale from “1:n” or calibration) and images (OCR, calibration). Room no, name, area, L × W (smallest rectangle around the room) and height (tag “H=3.5”) are read; the room type is chosen from the name (cấp đông → blast freezer, trữ đông → frozen storage, kho mát → cooler, đệm / xuất nhập → ante room, đóng gói / sản xuất → processing room). Re-importing matches rooms by number, name or position and keeps their load data.</p>
 <h3>Limits</h3><ul><li>Floor heat gain uses a steady ground / sub-floor temperature, not the Chuangchid–Krarti slab method (Eq.4).</li><li>Packaging moisture sorption (Eq.12–13) is not included.</li><li>Product load assumes uniform loading (Eq.9); for non-uniform loading see Ch.28.</li><li>Schedule powers are estimates for coordination; final values come from the selected equipment.</li></ul></div>`;}
 
@@ -1008,6 +1044,11 @@ function example(){const f=S.floors[0];const PI=re=>String(PRODS.findIndex(x=>re
  b.doors[0].to='room:'+d.uid;c.doors[0].to='room:'+d.uid;a.doors[0].to='room:'+d.uid;d.doors[0].to='amb';d.surf[0].adj='out';d.surf[0].sun='light';d.surf[0].ori='S';
  S.site.project='Example cold store';S.cur=a.uid;calcAll();S.systems.push({id:uid(),type:'rack',rooms:[a.uid],refr:'',tCond:'',tOut:'',rhOut:'',code:'',ccode:'',nComp:'',div:''});
  [b,c,d].forEach(r=>S.systems.push({id:uid(),type:'cdu',rooms:[r.uid],refr:'',tCond:'',tOut:'',rhOut:'',code:'',ccode:'',nComp:'',div:''}));}
+
+/* ====================== back to top ====================== */
+const tt=$('#toTop');const ttUpd=()=>{const sc=window.scrollY>300||[...document.querySelectorAll('.lay3>aside,.lay3>.res,.side,.tw')].some(e=>e.offsetParent&&e.scrollTop>300);tt.classList.toggle('on',sc);};
+window.addEventListener('scroll',ttUpd,{passive:true});document.addEventListener('scroll',ttUpd,{capture:true,passive:true});
+tt.onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});document.querySelectorAll('.lay3>aside,.lay3>.res,.side,.tw').forEach(e=>{if(e.scrollTop)e.scrollTo({top:0,behavior:'smooth'});});};
 
 /* ====================== init ====================== */
 S=load()||blank();
