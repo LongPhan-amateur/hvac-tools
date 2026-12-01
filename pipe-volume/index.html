@@ -307,6 +307,15 @@ textarea.paste{width:100%;min-height:120px;font-family:var(--font-num);font-size
 .rp .ov{background:#fff2cc}
 .rp ul{margin:0;padding-left:14px}
 .print-head{display:none;margin-bottom:8px}
+.pf-imp{border:0;background:none;cursor:pointer;padding:0 2px;font-size:.85rem}
+#dwgSel{max-height:calc(100% - 20px);overflow:auto;width:340px!important}
+#dwgSel table{width:100%;border-collapse:collapse;font-size:.8rem}
+#dwgSel td,#dwgSel th{padding:2px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+#dwgSel td input[type=number]{width:72px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;font-family:var(--font-num);text-align:right;background:var(--surface);color:var(--ink)}
+#dwgSel .field input[type=text]{width:100%}
+.est-res{background:var(--accent-soft);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.est-res b{font-family:var(--font-num)}
+table.ed td input.est{background:var(--accent-soft)}
 .dlg.dwg{max-width:none;width:96vw;height:93vh;max-height:none}
 .dwg-wrap{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 250px;height:100%}
 .dwg-top{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -396,11 +405,12 @@ table.dres tbody tr{cursor:pointer}
           <button class="btn" id="pSizes" type="button">⚙ Size list</button>
           <button class="btn" id="pImp" type="button">⇪ Import (Excel / paste)</button>
           <button class="btn" id="pDwg" type="button">📐 Import drawing (DXF / PDF / image)</button>
+          <button class="btn" id="pDwgEd" type="button" hidden>✎ Edit drawing import</button>
           <button class="btn" id="pSort" type="button">↕ Sort by group</button>
           <span class="sp"></span>
           <label class="chk">Default pipe <select id="pDefMat" class="btn" style="padding:5px 6px"></select></label>
         </div>
-        <div class="tbl-wrap ed"><table class="ed" id="tPipes"></table></div>
+        <div class="fbar hidden" id="fbar-pipes"></div><div class="tbl-wrap ed"><table class="ed" id="tPipes"></table></div>
         <div class="legendx"><span><i style="background:var(--surface)"></i>ID grey = from pipe schedule</span><span><i style="background:var(--warn-bg)"></i>ID typed = overrides the schedule (clear it to go back)</span><span><i style="background:var(--bad-bg)"></i>missing data</span><span>Click a row number to select (Shift/Ctrl for several). Enter moves down.</span></div>
       </section>
 
@@ -410,10 +420,11 @@ table.dres tbody tr{cursor:pointer}
           <button class="btn primary" id="eAdd" type="button">+ Add equipment</button>
           <button class="btn" id="eDup" type="button">⧉ Duplicate</button>
           <button class="btn" id="eDel" type="button">Delete</button>
+          <button class="btn" id="eEst" type="button">⚙ Estimate volume</button>
           <button class="btn" id="eImp" type="button">⇪ Import (Excel / paste)</button>
           <button class="btn" id="eSort" type="button">↕ Sort by group</button>
         </div>
-        <div class="tbl-wrap ed"><table class="ed" id="tEquip"></table></div>
+        <div class="fbar hidden" id="fbar-equip"></div><div class="tbl-wrap ed"><table class="ed" id="tEquip"></table></div>
         <p class="note" style="margin-top:8px">Use manufacturer data (submittals, coil schedule, tank datasheet). Untick “In total” for items that should not be counted. Equipment typed as <b>Buffer tank</b> is left out of the “existing volume” in tab 4, because that is what the tab sizes.</p>
       </section>
 
@@ -515,6 +526,8 @@ table.dres tbody tr{cursor:pointer}
           <li>Custom: type the ID for the row (PPR, HDPE, pre-insulated pipe…).</li>
         </ul>
         <p><b>Equipment.</b> Volume each × quantity (chiller evaporator, pump casing, AHU/FCU coils, plate heat exchanger, buffer tank…), from manufacturer data.</p>
+        <p><b>Estimates (⚙ Estimate volume).</b> For early stages only: chiller evaporator ≈ 0.2–0.4 L/kW and condenser ≈ 0.25–0.45 L/kW (shell &amp; tube); cooling coil = face area (airflow ÷ face velocity, or capacity ÷ Δh ÷ 1.2) × rows × water per m² per row (≈ 2.7 / 3.8 / 5.1 L for 3/8" / 1/2" / 5/8" tubes); plate heat exchanger ≈ 0.03–0.08 L/kW per side; pumps, strainers, separators as an equivalent length of pipe; tanks from inside dimensions. Estimated rows are tinted until a value is typed over them.</p>
+        <p><b>Drawing import.</b> Click a pipe (Shift/Ctrl for several, or “+ connected, same size”) to give the pieces a section name, rename the system/layer, change the size or type the real length of each piece. Rows are grouped by section + system + size. The drawing and the edits are kept in this browser, so “✎ Edit drawing import” (or 📐 on an imported row) reopens it; applying again replaces the rows of that import.</p>
         <p><b>System volume.</b> <span class="eq">V_sys = (ΣV_pipe + ΣV_equipment) · (1 + allowance %)</span> Mass ≈ V · density (water ≈ 1 kg/L). This is the static water inventory; it does not replace the expansion vessel calculation by temperature and pressure.</p>
         <p><b>Do not count twice.</b> Pipes inside a pump group should be entered once — either as pipe runs or inside the group — and pump casings once in Equipment.</p>
         <h2>Buffer tank</h2>
@@ -539,10 +552,10 @@ table.dres tbody tr{cursor:pointer}
   <span class="seg2 btns" id="dwgTools"><button class="btn" data-tool="sel" aria-pressed="true" type="button">🖐 Select / pan</button><button class="btn" data-tool="cal" type="button">📏 Calibrate</button><button class="btn" data-tool="trace" type="button">✎ Trace pipe</button><button class="btn ghost" id="dwgUndoTr" type="button">↶ last trace</button><button class="btn ghost" id="dwgFit" type="button">⤢ Fit</button></span>
   <span class="note" id="dwgProg"></span><span style="flex:1"></span><button class="btn" id="dwgClose" type="button">Close</button></div>
  <div class="dwg-side" id="dwgSide"></div>
- <div class="dwg-main"><canvas id="dwgCv"></canvas><div id="dwgSel" hidden></div><div class="dwg-hint" id="dwgHint">Drag = pan · wheel = zoom · click a pipe to check / change its size</div></div>
+ <div class="dwg-main"><canvas id="dwgCv"></canvas><div id="dwgSel" hidden></div><div class="dwg-hint" id="dwgHint">Drag = pan · wheel = zoom · click a pipe (Shift/Ctrl = several) to name the section, set size and length</div></div>
  <div class="dwg-res"><div class="bar2"><b>Result</b><span class="note" id="dwgSum"></span><span style="flex:1"></span>
-  <label class="chk">Rows per <select id="dwgMode" class="btn" style="padding:4px 6px"><option value="ly">layer + size</option><option value="size">size</option><option value="run">run (detailed)</option></select></label>
-  <label class="chk">Group <input id="dwgGrp" type="text" placeholder="file name" style="width:150px" class="btn"></label>
+  <label class="chk">Rows per <select id="dwgMode" class="btn" style="padding:4px 6px"><option value="sec">section + size</option><option value="ly">layer + size</option><option value="size">size</option><option value="run">run (detailed)</option></select></label>
+  <label class="chk">Group (if no section) <input id="dwgGrp" type="text" placeholder="file name" style="width:150px" class="btn"></label>
   <label class="chk">Pipe <select id="dwgMat" class="btn" style="padding:4px 6px"></select></label>
   <button class="btn primary" id="dwgApply" type="button" disabled>+ Add ticked rows to Pipe runs</button></div>
   <div id="dwgRes"></div>
@@ -635,8 +648,28 @@ function dnOptions(m,cur){const t=MATS[m]?MATS[m].tbl:{};let o=`<option value=""
 function groups(){return [...new Set([...S.runs.map(r=>r.grp),...S.equip.map(e=>e.grp)].filter(Boolean))];}
 function grpList(){return `<datalist id="dlGrp">${groups().map(g=>`<option value="${esc(g)}">`).join('')}</datalist><datalist id="dlType">${EQTYPES.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`;}
 
-function renderPipes(){const head=`<thead><tr><th class="w-no">#</th><th class="w-grp">Area / group</th><th class="w-desc">Pipe run / description</th><th class="w-mat">Pipe</th><th class="w-dn">DN</th><th class="w-id r">ID (mm)</th><th class="w-n r">Length per run (m)</th><th class="w-q r">Qty</th><th class="r w-c" style="width:70px">L/m</th><th class="r w-c">Volume (L)</th><th class="r w-c">Volume (m³)</th><th class="w-note">Note</th><th class="w-chk">Check</th></tr></thead>`;
- const body=S.runs.map((r,i)=>pipeRow(r,i)).join('');
+/* --- column filters (▾ on headers) --- */
+const FKEY='hvac-pipevol-filter';let FILT;try{FILT=JSON.parse(localStorage.getItem(FKEY))||{};}catch(e){FILT={};}
+const FCOLS={pipes:{grp:['Area / group',r=>r.grp||'(blank)'],desc:['Pipe run',r=>r.desc||'(blank)'],mat:['Pipe',r=>MATS[r.mat]?MATS[r.mat].short:String(r.mat)]},equip:{grp:['Area / group',e=>e.grp||'(blank)'],type:['Equipment type',e=>e.type||'(blank)']}};
+const fpass=(kind,o)=>{const F=FILT[kind]||{};for(const k in F){if(F[k]&&FCOLS[kind][k]&&!F[k].includes(FCOLS[kind][k][1](o)))return false;}return true;};
+const fbtn=(kind,k)=>`<button type="button" class="fbtn${FILT[kind]&&FILT[kind][k]?' on':''}" data-fk="${kind}|${k}" title="Filter / choose">▾</button>`;
+function fsave(){try{localStorage.setItem(FKEY,JSON.stringify(FILT));}catch(e){}}
+function fbarRender(kind){const el=$('#fbar-'+kind);const F=FILT[kind]||{};const act=Object.entries(F).filter(([k,v])=>v);const L=kind==='pipes'?S.runs:S.equip;
+ if(!act.length){el.className='fbar hidden';el.innerHTML='';return;}el.className='fbar';
+ el.innerHTML=`<b>Filter:</b> ${act.map(([k,v])=>`${esc(FCOLS[kind][k][0])} = ${esc(v.slice(0,4).join(', '))}${v.length>4?' …(+'+(v.length-4)+')':''}`).join(' · ')} · showing ${L.filter(o=>fpass(kind,o)).length} of ${L.length} rows <button class="btn" type="button" data-fclr>Clear filter</button>`;
+ el.querySelector('[data-fclr]').onclick=()=>{FILT[kind]={};fsave();kind==='pipes'?renderPipes():renderEquip();};}
+function openFilter(kind,k,btn){$$('.fpop').forEach(x=>x.remove());const L=kind==='pipes'?S.runs:S.equip;const fn=FCOLS[kind][k][1];const cnt=new Map();for(const o of L){const v=fn(o);cnt.set(v,(cnt.get(v)||0)+1);}
+ const vals=[...cnt.keys()].sort((a,b)=>a.localeCompare(b));const cur=(FILT[kind]||{})[k];const on=new Set(cur||vals);
+ const pop=document.createElement('div');pop.className='fpop';pop.innerHTML=`<b>${esc(FCOLS[kind][k][0])}</b><input type="search" placeholder="Search…"><div class="fb" style="justify-content:flex-start;margin:0 0 4px"><button class="btn ghost" data-a="all" type="button">All</button><button class="btn ghost" data-a="none" type="button">None</button></div><div class="fl">${vals.map(v=>`<label data-v="${esc(v)}"><input type="checkbox"${on.has(v)?' checked':''}> <span>${esc(v)}</span><small>${cnt.get(v)}</small></label>`).join('')}</div><div class="fb"><button class="btn" data-a="x" type="button">Cancel</button><button class="btn primary" data-a="ok" type="button">Apply</button></div>`;
+ document.body.appendChild(pop);const r=btn.getBoundingClientRect();pop.style.left=Math.min(window.innerWidth-260,r.left)+'px';pop.style.top=(r.bottom+4)+'px';
+ const q=pop.querySelector('input[type=search]');q.focus();q.oninput=()=>{const t=q.value.toLowerCase();pop.querySelectorAll('.fl label').forEach(l=>l.hidden=!l.dataset.v.toLowerCase().includes(t));};
+ pop.querySelector('[data-a=all]').onclick=()=>pop.querySelectorAll('.fl label:not([hidden]) input').forEach(c=>c.checked=true);
+ pop.querySelector('[data-a=none]').onclick=()=>pop.querySelectorAll('.fl label:not([hidden]) input').forEach(c=>c.checked=false);
+ pop.querySelector('[data-a=x]').onclick=()=>pop.remove();
+ pop.querySelector('[data-a=ok]').onclick=()=>{const chosen=[...pop.querySelectorAll('.fl label')].filter(l=>l.querySelector('input').checked).map(l=>l.dataset.v);FILT[kind]=FILT[kind]||{};FILT[kind][k]=chosen.length===vals.length?null:chosen;fsave();pop.remove();kind==='pipes'?renderPipes():renderEquip();};
+ setTimeout(()=>{const off=e=>{if(!pop.contains(e.target)&&e.target!==btn){pop.remove();document.removeEventListener('mousedown',off);}};document.addEventListener('mousedown',off);},0);}
+function renderPipes(){const head=`<thead><tr><th class="w-no">#</th><th class="w-grp">Area / group${fbtn('pipes','grp')}</th><th class="w-desc">Pipe run / description${fbtn('pipes','desc')}</th><th class="w-mat">Pipe${fbtn('pipes','mat')}</th><th class="w-dn">DN</th><th class="w-id r">ID (mm)</th><th class="w-n r">Length per run (m)</th><th class="w-q r">Qty</th><th class="r w-c" style="width:70px">L/m</th><th class="r w-c">Volume (L)</th><th class="r w-c">Volume (m³)</th><th class="w-note">Note</th><th class="w-chk">Check</th></tr></thead>`;
+ const body=S.runs.map((r,i)=>fpass('pipes',r)?pipeRow(r,i):'').join('');fbarRender('pipes');updImpBtn();
  $('#tPipes').innerHTML=head+`<tbody>${body}</tbody><tfoot><tr id="pFoot"></tr></tfoot>`+grpList();pipeFoot();}
 function pipeRow(r,i){const c=runCalc(r);const lib=ok(c.lib)?f(c.lib,1):'';
  return `<tr data-id="${r.id}"${sel.pipes.has(r.id)?' class="sel"':''}><td class="no" data-selrow>${i+1}</td>
@@ -645,19 +678,19 @@ function pipeRow(r,i){const c=runCalc(r);const lib=ok(c.lib)?f(c.lib,1):'';
  <td><input data-k="idOv" type="number" step="0.1" value="${ok(r.idOv)?r.idOv:''}" placeholder="${lib}" class="${ok(r.idOv)?'ov':(!ok(c.lib)?'miss':'')}" title="${ok(r.idOv)?'Typed ID (schedule: '+(lib||'–')+' mm). Clear to use the schedule.':'From the pipe schedule'}"></td>
  <td><input data-k="len" type="number" step="0.1" value="${ok(num(r.len))?r.len:''}" class="${ok(num(r.len))?'':'miss'}"></td><td><input data-k="qty" type="number" step="1" value="${ok(num(r.qty))?r.qty:''}"></td>
  <td class="calc" data-c="lpm">${f(c.lpm,2)}</td><td class="calc" data-c="v">${f(c.v,1)}</td><td class="calc" data-c="m3">${f(c.v/1000,3)}</td>
- <td><input data-k="note" value="${esc(r.note)}"></td><td data-c="chk">${chkPill(c.chk)}</td></tr>`;}
+ <td><input data-k="note" value="${esc(r.note)}"></td><td data-c="chk"><span class="ck">${chkPill(c.chk)}</span>${r.imp&&S.imports&&S.imports[r.imp]?` <button type="button" class="pf-imp" data-imp="${r.imp}" title="Edit the drawing import these rows came from">📐</button>`:''}</td></tr>`;}
 const chkPill=c=>c?`<span class="pill ${c==='OK'?'ok':'bad'}">${c}</span>`:'';
-function pipeFoot(){let v=0,n=0;for(const r of S.runs){const c=runCalc(r);if(ok(c.v)){v+=c.v;n+=num(r.len)*num(r.qty);}}
- $('#pFoot').innerHTML=`<td></td><td colspan="5">Total pipes (${S.runs.length} rows)</td><td class="calc">${f(n,1)} m</td><td></td><td></td><td class="calc">${f(v,1)}</td><td class="calc">${f(v/1000,3)}</td><td colspan="2"></td>`;}
+function pipeFoot(){let v=0,n=0;const vis=S.runs.filter(r=>fpass('pipes',r));for(const r of vis){const c=runCalc(r);if(ok(c.v)){v+=c.v;n+=num(r.len)*num(r.qty);}}
+ $('#pFoot').innerHTML=`<td></td><td colspan="5">Total pipes (${vis.length<S.runs.length?vis.length+' of '+S.runs.length+' rows shown':S.runs.length+' rows'})</td><td class="calc">${f(n,1)} m</td><td></td><td></td><td class="calc">${f(v,1)}</td><td class="calc">${f(v/1000,3)}</td><td colspan="2"></td>`;}
 
-function renderEquip(){const head=`<thead><tr><th class="w-no">#</th><th class="w-grp">Area / group</th><th class="w-tag">Tag</th><th class="w-desc">Equipment type</th><th class="w-q r">Qty</th><th class="w-n r">Volume each (L)</th><th class="r w-c">Total (L)</th><th class="w-src">Data source</th><th class="w-note">Note</th><th class="w-inc">In total</th></tr></thead>`;
- $('#tEquip').innerHTML=head+`<tbody>${S.equip.map((e,i)=>eqRow(e,i)).join('')}</tbody><tfoot><tr id="eFoot"></tr></tfoot>`+grpList();eqFoot();}
+function renderEquip(){const head=`<thead><tr><th class="w-no">#</th><th class="w-grp">Area / group${fbtn('equip','grp')}</th><th class="w-tag">Tag</th><th class="w-desc">Equipment type${fbtn('equip','type')}</th><th class="w-q r">Qty</th><th class="w-n r">Volume each (L)</th><th class="r w-c">Total (L)</th><th class="w-src">Data source</th><th class="w-note">Note</th><th class="w-inc">In total</th></tr></thead>`;
+ $('#tEquip').innerHTML=head+`<tbody>${S.equip.map((e,i)=>fpass('equip',e)?eqRow(e,i):'').join('')}</tbody><tfoot><tr id="eFoot"></tr></tfoot>`+grpList();eqFoot();}
 function eqRow(e,i){const v=eqCalc(e);return `<tr data-id="${e.id}"${sel.equip.has(e.id)?' class="sel"':''}><td class="no" data-selrow>${i+1}</td>
  <td><input data-k="grp" list="dlGrp" value="${esc(e.grp)}"></td><td><input data-k="tag" value="${esc(e.tag)}"></td><td><input data-k="type" list="dlType" value="${esc(e.type)}"></td>
- <td><input data-k="qty" type="number" step="1" value="${ok(num(e.qty))?e.qty:''}"></td><td><input data-k="vol" type="number" step="1" value="${ok(num(e.vol))?e.vol:''}" class="${ok(num(e.vol))?'':'miss'}"></td>
+ <td><input data-k="qty" type="number" step="1" value="${ok(num(e.qty))?e.qty:''}"></td><td><input data-k="vol" type="number" step="1" value="${ok(num(e.vol))?e.vol:''}" class="${ok(num(e.vol))?(e.est?'est':''):'miss'}"${e.est?' title="Estimated – replace with manufacturer data"':''}></td>
  <td class="calc" data-c="v">${f(v,1)}</td><td><input data-k="src" value="${esc(e.src)}"></td><td><input data-k="note" value="${esc(e.note)}"></td>
  <td style="text-align:center"><input data-k="incl" type="checkbox"${e.incl!==false?' checked':''} style="width:auto"></td></tr>`;}
-function eqFoot(){let v=0;for(const e of S.equip){if(e.incl===false)continue;const x=eqCalc(e);if(ok(x))v+=x;}$('#eFoot').innerHTML=`<td></td><td colspan="5">Total equipment counted</td><td class="calc">${f(v,1)}</td><td colspan="3"></td>`;}
+function eqFoot(){fbarRender('equip');let v=0;const vis=S.equip.filter(e=>fpass('equip',e));for(const e of vis){if(e.incl===false)continue;const x=eqCalc(e);if(ok(x))v+=x;}$('#eFoot').innerHTML=`<td></td><td colspan="5">Total equipment counted${vis.length<S.equip.length?' ('+vis.length+' of '+S.equip.length+' rows shown)':''}</td><td class="calc">${f(v,1)}</td><td colspan="3"></td>`;}
 
 function bindTable(tblSel,kind){const T=$(tblSel);const list=()=>kind==='pipes'?S.runs:S.equip;
  const onEdit=e=>{const t=e.target,k=t.dataset.k;if(!k)return;const tr=t.closest('tr'),o=list().find(x=>x.id===tr.dataset.id);if(!o)return;
@@ -668,17 +701,17 @@ function bindTable(tblSel,kind){const T=$(tblSel);const list=()=>kind==='pipes'?
   o[k]=v;
   if(kind==='pipes'&&k==='mat'){if(o.dn&&!MATS[v].tbl[o.dn]&&v!=='CUST')o.dn=null;}
   if(kind==='pipes'&&(k==='mat'||k==='dn'||(k==='idOv'&&e.type==='change'))){const i=S.runs.indexOf(o);const nr=document.createElement('tbody');nr.innerHTML=pipeRow(o,i);tr.replaceWith(nr.firstElementChild);}
-  else if(kind==='pipes'){const c=runCalc(o);tr.querySelector('[data-c=lpm]').textContent=f(c.lpm,2);tr.querySelector('[data-c=v]').textContent=f(c.v,1);tr.querySelector('[data-c=m3]').textContent=f(c.v/1000,3);tr.querySelector('[data-c=chk]').innerHTML=chkPill(c.chk);
+  else if(kind==='pipes'){const c=runCalc(o);tr.querySelector('[data-c=lpm]').textContent=f(c.lpm,2);tr.querySelector('[data-c=v]').textContent=f(c.v,1);tr.querySelector('[data-c=m3]').textContent=f(c.v/1000,3);tr.querySelector('[data-c=chk] .ck').innerHTML=chkPill(c.chk);
    if(k==='len')t.classList.toggle('miss',!ok(num(t.value)));
    if(k==='idOv'){t.classList.toggle('ov',ok(o.idOv));}}
-  else{tr.querySelector('[data-c=v]').textContent=f(eqCalc(o),1);if(k==='vol')t.classList.toggle('miss',!ok(num(t.value)));}
+  else{tr.querySelector('[data-c=v]').textContent=f(eqCalc(o),1);if(k==='vol'){t.classList.toggle('miss',!ok(num(t.value)));if(o.est&&e.type==='change'){o.est=false;t.classList.remove('est');}}}
   kind==='pipes'?pipeFoot():eqFoot();save();renderSide();};
  T.addEventListener('input',e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')onEdit(e);});
  T.addEventListener('change',onEdit);
  T.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;e.preventDefault();const td=e.target.closest('td'),tr=td.closest('tr');const idx=[...tr.children].indexOf(td);let nx=tr.nextElementSibling;
   if(!nx){(kind==='pipes'?addPipe:addEquip)(tr.dataset.id,true);nx=$(tblSel+' tbody').lastElementChild;}
   const inp=nx&&nx.children[idx]&&nx.children[idx].querySelector('input,select');if(inp){inp.focus();inp.select&&inp.select();}});
- T.addEventListener('click',e=>{const td=e.target.closest('[data-selrow]');if(!td)return;const id=td.parentElement.dataset.id,s=sel[kind],L=list();
+ T.addEventListener('click',e=>{const fb=e.target.closest('[data-fk]');if(fb){const [kd,k]=fb.dataset.fk.split('|');openFilter(kd,k,fb);return;}const ib=e.target.closest('[data-imp]');if(ib){editImport(ib.dataset.imp);return;}const td=e.target.closest('[data-selrow]');if(!td)return;const id=td.parentElement.dataset.id,s=sel[kind],L=list();
   if(e.shiftKey&&lastSel[kind]){const a=L.findIndex(x=>x.id===lastSel[kind]),b=L.findIndex(x=>x.id===id);for(let i=Math.min(a,b);i<=Math.max(a,b);i++)s.add(L[i].id);}
   else if(e.ctrlKey||e.metaKey){s.has(id)?s.delete(id):s.add(id);}else{const only=s.size===1&&s.has(id);s.clear();if(!only)s.add(id);}
   lastSel[kind]=id;$$(tblSel+' tbody tr').forEach(tr=>tr.classList.toggle('sel',s.has(tr.dataset.id)));});}
@@ -813,7 +846,41 @@ function openImport(focus){
   catch(err){$('#impPrev').innerHTML=`<p class="err">Could not read the file: ${esc(err.message||err)}</p>`;}};
  $('#impPaste').addEventListener('input',e=>{const t=e.target.value;$('#dlg')._src=()=>$('#impPaste').dispatchEvent(new Event('input'));if(!t.trim()){show([]);return;}const p=parseGrid(tsv(t),'Pasted cells');show(p?[p]:[]);});}
 function tsv(t){const sep=t.includes('\t')?'\t':(t.split('\n')[0].split(';').length>t.split('\n')[0].split(',').length?';':',');return t.replace(/\r/g,'').split('\n').map(l=>l.split(sep).map(v=>{v=v.trim();const n=Number(v.replace(/,(?=\d{3}\b)/g,''));return v!==''&&isFinite(n)?n:v;}));}
-$('#pImp').onclick=()=>openImport('pipes');$('#eImp').onclick=()=>openImport('equip');
+$('#pImp').onclick=()=>openImport('pipes');
+/* --- equipment water volume estimates (rough, for early design) --- */
+const EST={
+ chEvap:{n:'Chiller evaporator (by capacity)',type:'Chiller evaporator',f:[['cap','Cooling capacity per unit','kW',1000],['k','Water volume ratio','L/kW',0.30]],v:x=>x.cap*x.k,txt:x=>`${f(x.cap)} kW × ${x.k} L/kW`,hint:'Shell & tube (water-cooled screw / centrifugal): about 0.2–0.4 L/kW; brazed-plate evaporators (small air-cooled units) much less, about 0.03–0.1 L/kW.'},
+ chCond:{n:'Chiller condenser (by capacity)',type:'Chiller condenser',f:[['cap','Cooling capacity per unit','kW',1000],['k','Water volume ratio','L/kW',0.35]],v:x=>x.cap*x.k,txt:x=>`${f(x.cap)} kW × ${x.k} L/kW`,hint:'Water-cooled shell & tube condenser: about 0.25–0.45 L/kW of cooling capacity.'},
+ coil:{n:'AHU / FCU cooling coil (by airflow or capacity)',type:'AHU cooling coil',f:[['air','Airflow (0 = from capacity)','m³/h',10000],['cap','Coil capacity (used if airflow = 0)','kW',0],['dh','Air enthalpy drop','kJ/kg',20],['vel','Face velocity','m/s',2.5],['rows','Rows','',6],['k','Water per m² face per row','L/(m²·row)',3.8]],
+  v:x=>{const q=x.air>0?x.air/3600:(x.cap/x.dh)/1.2;const A=q/x.vel;return A*x.rows*x.k;},txt:x=>{const q=x.air>0?x.air:(x.cap/x.dh)/1.2*3600;const A=q/3600/x.vel;return `${x.air>0?'':f(x.cap)+' kW → '}${f(q)} m³/h ÷ ${x.vel} m/s = ${f(A,2)} m² face × ${x.rows} rows × ${x.k} L/(m²·row)`;},
+  hint:'Tube water content incl. headers ≈ 2.7 (3/8" tube), 3.8 (1/2" tube), 5.1 (5/8" tube) L per m² face per row. AHU: 2.5 m/s, 6–8 rows; FCU: about 2 m/s, 2–3 rows, 3/8" tubes.'},
+ phe:{n:'Plate heat exchanger (by capacity)',type:'Plate heat exchanger',f:[['cap','Capacity','kW',1000],['k','Water per side','L/kW',0.05],['sides','Sides in this system','',1]],v:x=>x.cap*x.k*x.sides,txt:x=>`${f(x.cap)} kW × ${x.k} L/kW × ${x.sides} side`,hint:'Gasketed plate exchangers hold roughly 0.03–0.08 L/kW per side (depends on plate size and approach).'},
+ pipeEq:{n:'Pump / strainer / air separator (equivalent pipe length)',type:'Pump casing',f:[['dn','Connection DN','DN',150],['leq','Equivalent pipe length','m',1.0]],v:x=>{const id=libID('CS40',x.dn);return ok(id)?lpm(id)*x.leq:NaN;},txt:x=>`${x.leq} m of DN${x.dn} Sch 40 (${f(lpm(libID('CS40',x.dn)),2)} L/m)`,
+  hint:'Typical equivalent lengths: end-suction / in-line pump 1.0 m, split-case pump 2.0 m, Y / basket strainer 0.6 m, air & dirt separator 2.5 m, valve 0.3 m (valves are usually covered by the fittings allowance).',pre:[['Pump – end-suction / in-line',1.0,'Pump casing'],['Pump – split-case',2.0,'Pump casing'],['Strainer',0.6,'Strainer'],['Air & dirt separator',2.5,'Air separator'],['Valve',0.3,'Other']]},
+ tankCyl:{n:'Tank – cylinder (D × L)',type:'Buffer tank',f:[['d','Inside diameter','m',1.2],['l','Length / height','m',2.0]],v:x=>Math.PI/4*x.d*x.d*x.l*1000,txt:x=>`π/4 × ${x.d}² × ${x.l} m`,hint:'Use inside dimensions; dished ends add roughly 0.13·D³ m³ for a pair of 2:1 ellipsoidal heads.'},
+ tankBox:{n:'Tank – rectangular (L × W × H)',type:'Buffer tank',f:[['l','Length','m',2],['w','Width','m',1],['h','Water height','m',1]],v:x=>x.l*x.w*x.h*1000,txt:x=>`${x.l} × ${x.w} × ${x.h} m`,hint:''}};
+$('#eEst').onclick=()=>{const k0=DW.estK||'chEvap';
+ dialog(`<h2>Estimate equipment water volume</h2><p class="note">Rough figures for early design stages – replace them with manufacturer data when available. Estimated rows are tinted in the table.</p>
+ <div class="field"><label>Estimate</label><div class="inp"><select id="estK">${Object.entries(EST).map(([k,e])=>`<option value="${k}"${k===k0?' selected':''}>${esc(e.n)}</option>`).join('')}</select></div></div>
+ <div id="estIn" class="grid2"></div><p class="note" id="estHint"></p>
+ <div class="grid2"><div class="field"><label>Area / group</label><div class="inp"><input id="estG" type="text" list="dlGrpE" value="${esc(DW.estG||'')}"></div></div><div class="field"><label>Tag</label><div class="inp"><input id="estT" type="text" placeholder="e.g. CH-01/02"></div></div>
+ <div class="field"><label>Equipment type</label><div class="inp"><input id="estTy" type="text" list="dlTypeE"></div></div><div class="field"><label>Qty</label><div class="inp"><input id="estQ" type="number" step="1" min="1" value="1"></div></div></div>
+ <datalist id="dlGrpE">${groups().map(g=>`<option value="${esc(g)}">`).join('')}</datalist><datalist id="dlTypeE">${EQTYPES.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+ <div class="est-res" id="estR"></div>
+ <div class="btns"><button class="btn primary" data-ok>Add to equipment</button><button class="btn" data-cancel>Cancel</button></div>`,()=>{
+  const k=$('#estK').value,E=EST[k],x=vals(k);const V=E.v(x);if(!ok(V)||V<=0){toast('Check the inputs',true);return false;}const q=Math.max(1,num($('#estQ').value)||1);
+  S.equip.push({id:uid(),grp:$('#estG').value.trim(),tag:$('#estT').value.trim(),type:$('#estTy').value.trim()||E.type,qty:q,vol:Math.round(V*10)/10,src:'Estimate',note:E.txt(x),incl:true,est:true});DW.estK=k;DW.estG=$('#estG').value.trim();save();renderEquip();renderSide();show('equip');toast('Estimated row added');});
+ const vals=k=>{const x={};for(const [id] of EST[k].f){const el=$('#est_'+id);x[id]=el?num(el.value):0;}return x;};
+ const calc=()=>{const k=$('#estK').value,E=EST[k],x=vals(k);const V=E.v(x),q=Math.max(1,num($('#estQ').value)||1);$('#estR').innerHTML=ok(V)&&V>0?`Volume each ≈ <b>${f(V,1)} L</b> · total ${f(V*q,1)} L<br><span class="note">${esc(E.txt(x))}</span>`:'<span class="err">Enter the inputs</span>';};
+ const build=()=>{const k=$('#estK').value,E=EST[k];$('#estTy').value=E.type;
+  $('#estIn').innerHTML=(E.pre?`<div class="field" style="grid-column:1/-1"><label>Item</label><div class="inp"><select id="estPre">${E.pre.map((p,i)=>`<option value="${i}">${esc(p[0])} (${p[1]} m)</option>`).join('')}</select></div></div>`:'')+
+   E.f.map(([id,lab,u,d])=>id==='dn'?`<div class="field"><label>${esc(lab)}</label><div class="inp"><select id="est_dn">${SIZES.map(([dn,n])=>`<option value="${dn}"${dn===d?' selected':''}>DN${dn} · ${n}</option>`).join('')}</select></div></div>`
+    :`<div class="field"><label>${esc(lab)}</label><div class="inp"><input id="est_${id}" type="number" step="any" value="${d}">${u?`<span class="u">${esc(u)}</span>`:''}</div></div>`).join('');
+  if(k==='coil'){const sub=document.createElement('div');sub.className='field';sub.style.gridColumn='1/-1';sub.innerHTML=`<label>Preset</label><div class="inp"><select id="estCoil"><option value="ahu">AHU coil – 2.5 m/s, 6 rows, 1/2" tube</option><option value="fcu">FCU coil – 2.0 m/s, 3 rows, 3/8" tube</option></select></div>`;$('#estIn').prepend(sub);
+   $('#estCoil').onchange=e=>{const a=e.target.value==='ahu';$('#est_vel').value=a?2.5:2.0;$('#est_rows').value=a?6:3;$('#est_k').value=a?3.8:2.7;$('#est_air').value=a?10000:1200;$('#estTy').value=a?'AHU cooling coil':'FCU coil';calc();};}
+  if(E.pre)$('#estPre').onchange=e=>{const p=E.pre[+e.target.value];$('#est_leq').value=p[1];$('#estTy').value=p[2];calc();};
+  $('#estHint').textContent=E.hint||'';$$('#estIn input,#estIn select').forEach(el=>el.addEventListener('input',calc));$$('#estIn select').forEach(el=>el.addEventListener('change',calc));calc();};
+ $('#estK').onchange=build;$('#estQ').oninput=calc;build();};$('#eImp').onclick=()=>openImport('equip');
 
 /* ====================== Import drawing (DXF / PDF / image) ====================== */
 const CDN='https://cdn.jsdelivr.net/npm/';
@@ -919,7 +986,7 @@ function detectNTS(){if(!W)return;const all=W.texts.map(t=>t.s).join(' \n ');con
 function mPerU(){if(!W)return NaN;if(ok(W.calib))return W.calib;if(W.kind==='pdf')return 25.4/72/1000*(num(W.opt.scale)||100);if(W.kind==='dxf'){const u=Object.values(UNITS).find(x=>x[0]===W.opt.unit)||UNITS[4];return u[1]*(num(W.opt.dscale)||1);}return NaN;}
 
 /* --- open files --- */
-async function dwgOpen(file){prog('Reading '+file.name+'…');try{
+async function dwgOpen(file){DW.lastFile=file;prog('Reading '+file.name+'…');try{
  if(/\.dxf$/i.test(file.name))await openDXF(file);else if(/\.pdf$/i.test(file.name))await openPDF(file);else if(/\.(png|jpe?g|bmp|gif|webp)$/i.test(file.name))await openImg(file);
  else if(/\.dwg$/i.test(file.name))throw new Error('DWG cannot be read in the browser – in AutoCAD use SAVEAS → DXF (ASCII), or plot to PDF');else throw new Error('Unsupported file type');}
  catch(e){console.error(e);prog('');toast(e.message||String(e),true);}}
@@ -930,7 +997,7 @@ async function openDXF(file){const txt=decodeDXF(await file.arrayBuffer());if(!/
  prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();}
 async function ensurePdf(){if(!window.pdfjsLib){prog('Loading PDF reader (first time only)…');await loadScript(CDN+'pdfjs-dist@3.11.174/build/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';}}
 async function openPDF(file){await ensurePdf();const data=new Uint8Array(await file.arrayBuffer());const doc=await pdfjsLib.getDocument({data}).promise;let occ=null;try{occ=await doc.getOptionalContentConfig();}catch(e){}
- W={kind:'pdf',file:file.name,doc,occ,page:1,np:doc.numPages,opt:dwgOpt('pdf'),traced:[],ov:{},calib:NaN,leaders:[]};await loadPdfPage(1);}
+ W={kind:'pdf',file:file.name,doc,occ,page:1,np:doc.numPages,opt:dwgOpt('pdf'),traced:[],ov:{},calib:NaN,leaders:[]};await loadPdfPage(Math.min(doc.numPages,DW.restore&&DW.restore.page||1));}
 const hex2=n=>('0'+Math.round(n).toString(16)).slice(-2);
 async function loadPdfPage(n){prog('Reading page '+n+'…');const page=await W.doc.getPage(n);const vp=page.getViewport({scale:1});W.page=n;W.ov={};W.traced=[];
  const tc=await page.getTextContent();const items=[];for(const it of tc.items){if(!it.str||!it.str.trim())continue;const tr=it.transform;const p=vp.convertToViewportPoint(tr[4],tr[5]);const h=Math.hypot(tr[2],tr[3])||8;const ang=Math.atan2(tr[1],tr[0]);const w=it.width||it.str.length*h*0.5;items.push({s:it.str,x0:p[0],y:p[1],h,w,ang});}
@@ -963,7 +1030,7 @@ async function loadPdfPage(n){prog('Reading page '+n+'…');const page=await W.d
  prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();if(W.texts.length<3){toast('No text layer on this page (text is drawn as lines) – reading the pipe sizes with OCR…');runOCR();}}
 async function openImg(file){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Cannot open image'));i.src=url;});
  const k=Math.min(1,4000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
- W={kind:'img',file:file.name,segs:[],texts:[],leaders:[],bounds:[0,0,c.width,c.height],raster:{c,rs:1},opt:dwgOpt('img'),traced:[],ov:{},calib:NaN};layerStats();autoLayers();afterLoad();runOCR();}
+ W={kind:'img',file:file.name,segs:[],texts:[],leaders:[],bounds:[0,0,c.width,c.height],raster:{c,rs:1},opt:dwgOpt('img'),traced:[],ov:{},calib:NaN};layerStats();autoLayers();afterLoad();if(!W.texts.some(t=>t.ly==='OCR'))runOCR();}
 async function runOCR(){if(!W||!W.raster)return;let wk=null;try{if(!window.Tesseract){prog('Loading OCR engine (first time only)…');await loadScript(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js');}
   prog('OCR: starting…');wk=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status&&DW.tileTxt)prog('OCR '+DW.tileTxt+': '+m.status+(m.progress?' '+Math.round(m.progress*100)+' %':''));}});
   await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});const out=[];
@@ -1035,17 +1102,17 @@ function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){rend
    if(best){r.pcs[0].dn=best.dn;r.pcs[0].src='inferred';ch++;}}if(!ch)break;}
  /* lengths, overrides */
  const pieces=[];for(const r of runs){
-  r.pcs.forEach((p,i)=>{const inP=O.useL?r.Ls.filter(x=>x.s>=p.s0-1e-9&&(x.s<p.s1||i===r.pcs.length-1)):[];const Ltxt=inP.length?inP.reduce((a,b)=>a+b.L,0):null;const f0=Ltxt!=null&&p.s1>p.s0?Ltxt/((p.s1-p.s0)*u):1;const mid=subPath(r,(p.s0+p.s1)/2,(p.s0+p.s1)/2+1e-9)[0];const key=r.ly+'|'+Math.round(mid[0]*u*10)+'|'+Math.round(mid[1]*u*10);const o=W.ov[key]||{};
-   const pc={run:r,i,ly:r.ly,key,dn:o.dn!==undefined?o.dn:p.dn,src:o.dn!==undefined?'edited':p.src,auto:p.dn,len:(p.s1-p.s0)*u*f0,geo:(p.s1-p.s0)*u,lt:Ltxt!=null,off:!!o.off,s0:p.s0,s1:p.s1,pts:subPath(r,p.s0,p.s1)};
+  r.pcs.forEach((p,i)=>{const inP=O.useL?r.Ls.filter(x=>x.s>=p.s0-1e-9&&(x.s<p.s1||i===r.pcs.length-1)):[];const Ltxt=inP.length?inP.reduce((a,b)=>a+b.L,0):null;const f0=Ltxt!=null&&p.s1>p.s0?Ltxt/((p.s1-p.s0)*u):1;const mid=subPath(r,(p.s0+p.s1)/2,(p.s0+p.s1)/2+1e-9)[0];const key=r.ly+'|'+Math.round(mid[0]*u*10)+'|'+Math.round(mid[1]*u*10);const o=W.ov[key]||{};const man=o.len!=null&&ok(num(o.len))?num(o.len):null;
+   const pc={run:r,i,ly:r.ly,key,dn:o.dn!==undefined?o.dn:p.dn,src:o.dn!==undefined?'edited':p.src,auto:p.dn,sec:o.sec||'',man,len:man!=null?man:(p.s1-p.s0)*u*f0,known:man!=null||Ltxt!=null||!O.nts,geo:(p.s1-p.s0)*u,lt:Ltxt!=null,off:!!o.off,s0:p.s0,s1:p.s1,pts:subPath(r,p.s0,p.s1)};
    const xs=pc.pts.map(q=>q[0]),ys=pc.pts.map(q=>q[1]);pc.bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];pieces.push(pc);});}
  W.res={runs,pieces,labels:lab,u,nLbl:W.texts.filter(t=>t.dn!=null).length,nHit:lab.filter(t=>t.dn!=null).length};
- if(W.selPc){const k=W.selPc.key;W.selPc=pieces.find(p=>p.key===k)||null;}renderRes();}
+ if(W.selKeys){const ks=new Set(pieces.map(p=>p.key));for(const k of [...W.selKeys])if(!ks.has(k))W.selKeys.delete(k);}renderRes();}
 function subPath(r,s0,s1){const out=[];const P=r.pts,C=r.cum;const at=s=>{let q=1;while(q<C.length-1&&C[q]<s)q++;const a=C[q-1],b=C[q];const t=b>a?(s-a)/(b-a):0;return [P[q-1][0]+(P[q][0]-P[q-1][0])*t,P[q-1][1]+(P[q][1]-P[q-1][1])*t];};
  out.push(at(s0));for(let q=1;q<C.length-1;q++)if(C[q]>s0&&C[q]<s1)out.push(P[q]);out.push(at(s1));return out;}
 
 /* --- dialog UI --- */
 function dwgDialog(){DW.open&&DW.open();const d=$('#dwgDlg');if(!d.open)d.showModal();renderDwgSide();requestAnimationFrame(()=>{sizeCv();if(W&&!W.view)fitView();renderDwg();});}
-function afterLoad(){W.view=null;W.tool='sel';W.tp=null;W.selPc=null;W.hl=null;renderDwgSide();analyse();sizeCv();fitView();renderDwg();}
+function afterLoad(){W.view=null;W.tool='sel';W.tp=null;W.selKeys=new Set();W.hl=null;W.lyName=W.lyName||{};W.fileBlob=DW.lastFile||null;applyRestore();renderDwgSide();analyse();sizeCv();fitView();renderDwg();}
 function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class="note">Open a <b>DXF</b> (AutoCAD: SAVEAS → DXF), a <b>PDF</b> (vector plot from CAD is best) or an <b>image</b> of a piping plan or schematic.</p>
  <ul class="note" style="padding-left:1.1rem;margin:4px 0;display:grid;gap:3px"><li>Pipe lines are read from the layers you tick (PDF: by layer if the PDF has layers, otherwise by line colour / width / dash).</li><li>Sizes are read from text near the pipe: DN150, Ø168, 6", 150A, CHWS-150… (leaders are followed in DXF).</li><li>Runs without a label take the size of the connected run (dashed = inferred).</li><li>Lengths: from the geometry and the scale, or from “L=12.5 m” text on schematics.</li><li>Images: calibrate, then ✎ trace the pipes; sizes from OCR.</li></ul>`;return;}
  const O=W.opt,u=mPerU();const L=Object.values(W.layers).sort((a,b)=>(W.sel.has(b.n)-W.sel.has(a.n))||b.lbl-a.lbl||b.len-a.len);
@@ -1057,7 +1124,7 @@ function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class=
  <h3>Scale</h3>${scaleHtml}<p class="note">${ok(W.calib)?'<span class="pill ok">Calibrated</span> ':''}1 drawing unit = ${ok(u)?(u>=0.01?f(u,4):u.toExponential(3))+' m':'<b style="color:var(--bad)">not set – 📏 calibrate</b>'}${ok(W.calib)?' <button class="btn ghost" id="dwgUncal" type="button">reset</button>':''}</p>
  <h3>Pipe layers <span class="note">(${W.sel.size>0?[...W.sel].filter(x=>x!=='✎ Traced').length:0} ticked)</span></h3>
  <div class="btns"><button class="btn ghost" id="dwgLAll" type="button">All</button><button class="btn ghost" id="dwgLNone" type="button">None</button><button class="btn ghost" id="dwgLAuto" type="button">Auto</button></div>
- <div class="lylist">${L.length?L.map(l=>`<label class="chk" title="${esc(l.n)}"><input type="checkbox" data-ly="${esc(l.n)}"${W.sel.has(l.n)?' checked':''}><i class="sw" style="background:${/^#[0-9a-f]{6}/i.test(l.n)?l.n.slice(0,7):'var(--line)'}"></i><span class="lyn">${esc(l.n)}</span><span class="lyc">${ok(u)?f(l.len*u,0)+' m':f(l.segs)+' ln'}${l.lbl?' · '+l.lbl+' DN':''}</span></label>`).join(''):'<p class="note">No vector lines – use ✎ Trace.</p>'}</div>
+ <div class="lylist">${L.length?L.map(l=>`<label class="chk" title="${esc(l.n)}"><input type="checkbox" data-ly="${esc(l.n)}"${W.sel.has(l.n)?' checked':''}><i class="sw" style="background:${/^#[0-9a-f]{6}/i.test(l.n)?l.n.slice(0,7):'var(--line)'}"></i><span class="lyn">${W.lyName&&W.lyName[l.n]?'<b>'+esc(W.lyName[l.n])+'</b> · ':''}${esc(l.n)}</span><span class="lyc">${ok(u)?f(l.len*u,0)+' m':f(l.segs)+' ln'}${l.lbl?' · '+l.lbl+' DN':''}</span></label>`).join(''):'<p class="note">No vector lines – use ✎ Trace.</p>'}</div>
  <h3>Options</h3>
  <div class="grid2"><div class="field"><label>Join gap</label><div class="inp"><input data-o="tol" type="number" step="0.01" value="${esc(O.tol)}"><span class="u">m</span></div></div>
  <div class="field"><label>Label distance</label><div class="inp"><input data-o="rad" type="number" step="0.1" value="${esc(O.rad)}"><span class="u">m</span></div></div></div>
@@ -1079,18 +1146,19 @@ function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class=
  $('#dwgPage')&&($('#dwgPage').onchange=async e=>{await loadPdfPage(+e.target.value);});
  lblNote();}
 function lblNote(){const e=$('#dwgLblNote');if(!e||!W)return;const n=W.texts.filter(t=>t.dn!=null).length,nl=W.texts.filter(t=>t.L!=null).length;const hit=W.res?W.res.labels.filter(t=>t.dn!=null).length:0;e.innerHTML=`${n} size label(s) found${n?`, ${hit} matched to a ticked pipe`:''}${nl?` · ${nl} length text(s)`:''}.`;}
-const dwgGroupKey=(p,mode)=>mode==='size'?String(p.dn??''):mode==='run'?p.key:p.ly+'§'+(p.dn??'');
+const sysName=ly=>(W&&W.lyName&&W.lyName[ly])||ly;
+const dwgGroupKey=(p,mode)=>mode==='size'?String(p.dn??''):mode==='run'?p.key:mode==='ly'?p.ly+'§'+(p.dn??''):(p.sec||'')+'§'+sysName(p.ly)+'§'+(p.dn??'');
 function dwgRows(){if(!W||!W.res)return [];const mode=$('#dwgMode').value;const m=new Map();
- for(const p of W.res.pieces){if(p.off)continue;const k=dwgGroupKey(p,mode);if(!m.has(k))m.set(k,{k,ly:mode==='size'?'':p.ly,dn:p.dn,len:0,n:0,lbl:0,inf:0,none:0,ed:0,lt:0,run:p.run.id});const o=m.get(k);o.len+=p.len;o.n++;if(p.src==='label')o.lbl+=p.len;else if(p.src==='inferred')o.inf+=p.len;else if(p.src==='edited')o.ed+=p.len;if(p.dn==null)o.none+=p.len;if(p.lt)o.lt++;}
- return [...m.values()].sort((a,b)=>(a.ly||'').localeCompare(b.ly||'')||(a.dn??9999)-(b.dn??9999));}
+ for(const p of W.res.pieces){if(p.off)continue;const k=dwgGroupKey(p,mode);if(!m.has(k))m.set(k,{k,ly:mode==='size'?'':p.ly,sys:mode==='size'?'':sysName(p.ly),sec:mode==='sec'?p.sec:'',dn:p.dn,len:0,miss:0,n:0,lbl:0,inf:0,none:0,ed:0,lt:0,run:p.run.id});const o=m.get(k);if(p.known)o.len+=p.len;else o.miss++;o.n++;if(p.src==='label')o.lbl+=p.len;else if(p.src==='inferred')o.inf+=p.len;else if(p.src==='edited')o.ed+=p.len;if(p.dn==null)o.none+=p.len;if(p.lt)o.lt++;}
+ return [...m.values()].sort((a,b)=>(a.sec||'').localeCompare(b.sec||'')||(a.sys||'').localeCompare(b.sys||'')||(a.dn??9999)-(b.dn??9999));}
 function renderRes(){lblNote();const box=$('#dwgRes');if(!box)return;if(!W){box.innerHTML='';$('#dwgApply').disabled=true;return;}
  if(!W.res){box.innerHTML=`<p class="err">Set the scale first (📏 Calibrate: click two points of a known dimension).</p>`;$('#dwgApply').disabled=true;return;}
  const rows=dwgRows();DW.rows=rows;DW.skip=DW.skip||new Set();const tot=rows.reduce((a,r)=>a+r.len,0),none=rows.reduce((a,r)=>a+r.none,0),inf=rows.reduce((a,r)=>a+r.inf,0);
- box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>System / layer</th><th>DN</th><th class="r">${W.opt.nts?'Drawn length (not to scale)':'Length (m)'}</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.ly||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${f(r.len,2)}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
- <tfoot><tr><td></td><td colspan="2">Total ${rows.length} rows</td><td class="v">${f(tot,2)}</td><td></td><td></td><td class="v">${f(inf,1)}</td><td></td><td class="note">${none?f(none,1)+' m without size':''}</td></tr></tfoot></table>`;
- $('#dwgApply').disabled=!rows.length;$('#dwgSum').textContent=rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers';
+ box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>Section</th><th>System / layer</th><th>DN</th><th class="r">Length (m)</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.sec||'')}</td><td>${esc(r.sys||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${r.miss===r.n?'<span class="pill warn">enter length</span>':f(r.len,2)+(r.miss?` <span class="pill warn">+${r.miss} w/o length</span>`:'')}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
+ <tfoot><tr><td></td><td colspan="3">Total ${rows.length} rows</td><td class="v">${f(tot,2)}</td><td></td><td></td><td class="v">${f(inf,1)}</td><td></td><td class="note">${none?f(none,1)+' m without size':''}</td></tr></tfoot></table>`;
+ $('#dwgApply').disabled=!rows.length;$('#dwgApply').textContent=W.impId&&S.imports&&S.imports[W.impId]?'↻ Update rows in Pipe runs':'+ Add ticked rows to Pipe runs';$('#dwgSum').textContent=(rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers')+(W.impId&&S.imports&&S.imports[W.impId]?' · editing an earlier import – its rows will be replaced':'');
  $$('#dwgRes [data-sk]').forEach(cb=>cb.onchange=()=>{cb.checked?DW.skip.delete(cb.dataset.sk):DW.skip.add(cb.dataset.sk);});
- $$('#dwgRes tbody tr').forEach(tr=>tr.onclick=e=>{if(e.target.tagName==='INPUT')return;const r=rows[+tr.dataset.i];W.hl=W.hl===r.k?null:r.k;renderRes();renderDwg();if(W.hl)zoomTo(W.res.pieces.filter(p=>dwgGroupKey(p,$('#dwgMode').value)===W.hl));});}
+ $$('#dwgRes tbody tr').forEach(tr=>tr.onclick=e=>{if(e.target.tagName==='INPUT')return;const r=rows[+tr.dataset.i];W.hl=W.hl===r.k?null:r.k;const ps=W.res.pieces.filter(p=>!p.off&&dwgGroupKey(p,$('#dwgMode').value)===r.k);W.selKeys=new Set(W.hl?ps.map(p=>p.key):[]);renderRes();renderDwg();if(W.hl)zoomTo(ps);});}
 function zoomTo(ps){if(!ps.length)return;const b=[Math.min(...ps.map(p=>p.bb[0])),Math.min(...ps.map(p=>p.bb[1])),Math.max(...ps.map(p=>p.bb[2])),Math.max(...ps.map(p=>p.bb[3]))];fitView(b,0.25);renderDwg();}
 /* canvas */
 function sizeCv(){const cv=$('#dwgCv');if(!cv)return;const r=cv.parentElement.getBoundingClientRect();const dpr=window.devicePixelRatio||1;cv.width=Math.max(10,r.width*dpr);cv.height=Math.max(10,r.height*dpr);cv.style.width=r.width+'px';cv.style.height=r.height+'px';DW.dpr=dpr;}
@@ -1112,45 +1180,86 @@ function renderDwg(){const cv=$('#dwgCv');if(!cv)return;const c=cv.getContext('2
     if(t.hit){c.strokeStyle='rgba(19,33,44,.55)';c.lineWidth=1*dpr;c.setLineDash([2*dpr,2*dpr]);for(const h of t.hit){c.beginPath();c.moveTo(X,Y);c.lineTo(sx(h[0]),sy(h[1]));c.stroke();}c.setLineDash([]);}
     c.fillStyle=t.hit?(t.dn?dnColor(t.dn):'#555'):'#f39c12';c.beginPath();c.arc(X,Y,3.5*dpr,0,7);c.fill();
     if(v.s*t.h*1.2<9*dpr||t.ly==='OCR'||W.kind==='img'||!W.raster){c.font=`600 ${11*dpr}px sans-serif`;c.fillStyle=t.hit?'#13212c':'#b36b00';c.fillText(t.dn?('DN'+t.dn):('L='+f(t.L,2)),X+5*dpr,Y-5*dpr);}}}}
- if(W.selPc){const p=W.selPc;c.strokeStyle='rgba(28,90,133,.35)';c.lineWidth=12*dpr;c.beginPath();p.pts.forEach((q,i)=>i?c.lineTo(sx(q[0]),sy(q[1])):c.moveTo(sx(q[0]),sy(q[1])));c.stroke();}
+ if(W.res&&W.selKeys&&W.selKeys.size){c.strokeStyle='rgba(28,90,133,.38)';c.lineWidth=12*dpr;c.lineCap='round';for(const p of W.res.pieces){if(!W.selKeys.has(p.key))continue;c.beginPath();p.pts.forEach((q,i)=>i?c.lineTo(sx(q[0]),sy(q[1])):c.moveTo(sx(q[0]),sy(q[1])));c.stroke();}c.lineCap='butt';}
  if(W.tp&&W.tp.length){c.strokeStyle=W.tool==='cal'?'#c0392b':'#0f8a8a';c.lineWidth=2*dpr;c.setLineDash([6*dpr,4*dpr]);c.beginPath();W.tp.forEach((q,i)=>i?c.lineTo(sx(q[0]),sy(q[1])):c.moveTo(sx(q[0]),sy(q[1])));if(DW.mouse)c.lineTo(DW.mouse[0],DW.mouse[1]);c.stroke();c.setLineDash([]);for(const q of W.tp){c.fillStyle=c.strokeStyle;c.fillRect(sx(q[0])-3*dpr,sy(q[1])-3*dpr,6*dpr,6*dpr);}}
  renderSel();}
-function renderSel(){const box=$('#dwgSel');if(!W||!W.selPc){box.hidden=true;return;}const p=W.selPc;box.hidden=false;const labs=p.run.labs.map(x=>x.t.s).filter((x,i,a)=>a.indexOf(x)===i);
- box.innerHTML=`<div class="row"><b>${esc(p.ly)}</b><button class="btn ghost" id="selX" type="button">✕</button></div><div class="note">Run ${p.run.id+1}${p.run.pcs.length>1?' · piece '+(p.i+1)+'/'+p.run.pcs.length:''} · ${f(p.len,2)} m${p.lt?' (from L text; drawn '+f(p.geo,2)+' m)':''}</div>
- <div class="field"><label>Size</label><div class="inp"><select id="selDN"><option value="">– no size –</option>${SIZES.map(([dn,n])=>`<option value="${dn}"${p.dn===dn?' selected':''}>DN${dn} · ${n}</option>`).join('')}</select></div></div>
- <div class="note">${p.src==='label'?'From label':p.src==='inferred'?'Inferred from the connected run':p.src==='edited'?'Edited (auto: '+(p.auto?'DN'+p.auto:'none')+')':'No label found'}${labs.length?': '+labs.map(esc).join(' · '):''}</div>
- <div class="btns"><label class="chk"><input type="checkbox" id="selOff"${p.off?'':' checked'}> Count this piece</label><button class="btn ghost" id="selRun" type="button">Size → whole run</button></div>`;
- $('#selX').onclick=()=>{W.selPc=null;renderDwg();};
- const setOv=(pc,o)=>{W.ov[pc.key]=Object.assign(W.ov[pc.key]||{},o);};
- $('#selDN').onchange=e=>{setOv(p,{dn:e.target.value?+e.target.value:null});analyse();renderDwg();};
- $('#selOff').onchange=e=>{setOv(p,{off:!e.target.checked});analyse();renderDwg();};
- $('#selRun').onclick=()=>{const dn=$('#selDN').value?+$('#selDN').value:null;for(const q of W.res.pieces)if(q.run===p.run)setOv(q,{dn});analyse();renderDwg();};}
+function renderSel(){const box=$('#dwgSel');if(!W||!W.res||!W.selKeys||!W.selKeys.size){box.hidden=true;return;}const P=W.res.pieces.filter(p=>W.selKeys.has(p.key));if(!P.length){box.hidden=true;return;}box.hidden=false;
+ const lys=[...new Set(P.map(p=>p.ly))],secs=[...new Set(P.map(p=>p.sec))],dns=[...new Set(P.map(p=>p.dn??''))];const allSecs=[...new Set(W.res.pieces.map(p=>p.sec).filter(Boolean))];
+ const kn=P.filter(p=>p.known&&!p.off).reduce((a,p)=>a+p.len,0),miss=P.filter(p=>!p.known&&!p.off).length;
+ const labs=P.length===1?P[0].run.labs.map(x=>x.t.s).filter((x,i,a)=>a.indexOf(x)===i):[];
+ box.innerHTML=`<div class="row"><b>${P.length} piece${P.length>1?'s':''} selected</b><button class="btn ghost" id="selX" type="button">✕</button></div>
+ <div class="note">Shift / Ctrl + click a pipe to add or remove it. Click a result row to select its pieces.</div>
+ ${lys.length===1?`<div class="field"><label>System name <span class="note">(layer ${esc(lys[0])})</span></label><div class="inp"><input id="selSys" type="text" value="${esc(sysName(lys[0])===lys[0]?'':sysName(lys[0]))}" placeholder="${esc(lys[0])} – e.g. CHWS"></div></div>`:`<div class="note">${lys.length} layers / systems in the selection</div>`}
+ <div class="field"><label>Section</label><div class="inp"><input id="selSec" type="text" list="dlSec" value="${secs.length===1?esc(secs[0]):''}" placeholder="${secs.length>1?'(mixed) – type to set all':'e.g. AHU-01 branch, Pump room'}"></div><datalist id="dlSec">${allSecs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+ <div class="field"><label>Size</label><div class="inp"><select id="selDN">${dns.length>1?'<option value="mixed" selected>(mixed – choose to set all)</option>':''}<option value=""${dns.length===1&&dns[0]===''?' selected':''}>– no size –</option>${SIZES.map(([dn,n])=>`<option value="${dn}"${dns.length===1&&dns[0]===dn?' selected':''}>DN${dn} · ${n}</option>`).join('')}</select></div></div>
+ ${P.length===1?`<div class="note">${P[0].src==='label'?'From label':P[0].src==='inferred'?'Inferred from the connected run':P[0].src==='edited'?'Edited (auto: '+(P[0].auto?'DN'+P[0].auto:'none')+')':'No label found'}${labs.length?': '+labs.map(esc).join(' · '):''}</div>`:''}
+ <div class="btns"><button class="btn ghost" id="selConn" type="button" title="Add the pieces connected to the selection with the same size and layer">+ connected, same size</button>${P.length===1?'<button class="btn ghost" id="selRun" type="button">Size → whole run</button>':''}</div>
+ <table><thead><tr><th>#</th><th>DN</th><th class="r">Drawn (m)</th><th class="r">Length (m)</th><th title="Count">✓</th><th></th></tr></thead><tbody>${P.map((p,i)=>`<tr data-k="${esc(p.key)}"><td>${i+1}</td><td>${p.dn?'DN'+p.dn:'–'}</td><td class="r">${f(p.geo,2)}${W.opt.nts?'*':''}</td><td class="r"><input type="number" step="0.1" min="0" data-len="${i}" value="${p.man!=null?p.man:''}" placeholder="${p.known?f(p.len,2):'enter'}"></td><td><input type="checkbox" data-cnt${p.off?'':' checked'}></td><td><button class="btn ghost" data-rm type="button" title="Remove from selection" style="padding:0 6px">✕</button></td></tr>`).join('')}</tbody>
+ <tfoot><tr><td colspan="3"><b>Total</b></td><td class="r"><b>${f(kn,2)}</b></td><td colspan="2">${miss?`<span class="pill warn">${miss} w/o</span>`:''}</td></tr></tfoot></table>
+ <p class="note">${W.opt.nts?'* not to scale – type the real length of each piece. ':''}Empty = drawn length${W.opt.nts?' (none for NTS)':''}; typed lengths are used when the rows are added.</p>`;
+ const setOv=(pc,o)=>{W.ov[pc.key]=Object.assign(W.ov[pc.key]||{},o);};const re=()=>{analyse();renderDwg();};
+ $('#selX').onclick=()=>{W.selKeys.clear();W.hl=null;renderRes();renderDwg();};
+ const sy=$('#selSys');if(sy)sy.onchange=()=>{const v=sy.value.trim();if(v)W.lyName[lys[0]]=v;else delete W.lyName[lys[0]];renderDwgSide();renderRes();renderDwg();};
+ $('#selSec').onchange=e=>{const v=e.target.value.trim();for(const p of P)setOv(p,{sec:v});re();};
+ $('#selDN').onchange=e=>{if(e.target.value==='mixed')return;const dn=e.target.value?+e.target.value:null;for(const p of P)setOv(p,{dn});re();};
+ $('#selRun')&&($('#selRun').onclick=()=>{const dn=$('#selDN').value&&$('#selDN').value!=='mixed'?+$('#selDN').value:null;for(const q of W.res.pieces)if(q.run===P[0].run)setOv(q,{dn});re();});
+ $('#selConn').onclick=()=>{const nodeOf=(p,end)=>{const r=p.run,last=r.pcs.length-1;if(end===0)return p.i===0?'n'+r.ns[0]:'r'+r.id+':'+p.i;return p.i===last?'n'+r.ns[r.ns.length-1]:'r'+r.id+':'+(p.i+1);};const byN=new Map();for(const p of W.res.pieces){if(p.off)continue;for(const e of [0,1]){const n=nodeOf(p,e);(byN.get(n)||byN.set(n,[]).get(n)).push(p);}}
+  const q=[...P];let add=0;while(q.length){const p=q.pop();for(const e of [0,1])for(const o of byN.get(nodeOf(p,e))||[]){if(W.selKeys.has(o.key)||o.ly!==p.ly||o.dn!==p.dn)continue;W.selKeys.add(o.key);q.push(o);add++;}}toast(add?add+' connected piece(s) added':'No connected piece with the same size');renderDwg();};
+ box.querySelectorAll('[data-len]').forEach(inp=>{inp.onchange=()=>{const p=P[+inp.dataset.len];const v=inp.value.trim();setOv(p,{len:v===''?null:num(v)});DW.focusLen=+inp.dataset.len+(DW.enterNext?1:0);DW.enterNext=false;re();};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();DW.enterNext=true;inp.blur();}};});
+ box.querySelectorAll('[data-cnt]').forEach(cb=>cb.onchange=()=>{const p=W.res.pieces.find(x=>x.key===cb.closest('tr').dataset.k);setOv(p,{off:!cb.checked});re();});
+ box.querySelectorAll('[data-rm]').forEach(bt=>bt.onclick=()=>{W.selKeys.delete(bt.closest('tr').dataset.k);renderDwg();});
+ if(DW.focusLen!=null){const el=box.querySelector(`[data-len="${DW.focusLen}"]`);DW.focusLen=null;if(el){el.focus();el.select();}}}
 function hitPiece(X,Y){if(!W.res)return null;const x=wx(X),y=wy(Y),tol=8*(DW.dpr||1)/W.view.s;let best=null,bd=tol;for(const p of W.res.pieces){if(x<p.bb[0]-tol||x>p.bb[2]+tol||y<p.bb[1]-tol||y>p.bb[3]+tol)continue;for(let q=0;q+1<p.pts.length;q++){const d=dSeg(x,y,p.pts[q][0],p.pts[q][1],p.pts[q+1][0],p.pts[q+1][1]).d;if(d<bd){bd=d;best=p;}}}return best;}
 function snapPt(X,Y){/* snap to segment ends on ticked layers within 8 px */const x=wx(X),y=wy(Y),tol=8*(DW.dpr||1)/W.view.s;let best=[x,y],bd=tol;for(const s of W.segs){if(!W.sel.has(s.ly))continue;for(const q of [[s.x1,s.y1],[s.x2,s.y2]]){const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;best=q;}}}for(const tr of W.traced)for(const q of tr.pts){const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;best=q;}}return best;}
-function setTool(t){if(!W)return;W.tool=t;W.tp=null;$$('#dwgTools [data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));$('#dwgHint').textContent=t==='cal'?'Click 2 points of a known dimension':t==='trace'?'Click along a pipe · double-click / Enter to finish · Esc cancel · Backspace undo':'Drag = pan · wheel = zoom · click a pipe to check / change its size · Del = don’t count';renderDwg();}
+function setTool(t){if(!W)return;W.tool=t;W.tp=null;$$('#dwgTools [data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));$('#dwgHint').textContent=t==='cal'?'Click 2 points of a known dimension':t==='trace'?'Click along a pipe · double-click / Enter to finish · Esc cancel · Backspace undo':'Drag = pan · wheel = zoom · click a pipe (Shift/Ctrl = several) to name the section, set size and length · Del = don’t count';renderDwg();}
 function finishTrace(){if(W.tp&&W.tp.length>1){W.traced.push({pts:W.tp.slice()});W.layers['✎ Traced']=W.layers['✎ Traced']||{n:'✎ Traced',segs:0,len:0,lbl:0};W.sel.add('✎ Traced');W.tp=[];layerStats();renderDwgSide();analyse();}else W.tp=[];renderDwg();}
 function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*(DW.dpr||1),(e.clientY-r.top)*(DW.dpr||1)];};
  cv.addEventListener('wheel',e=>{if(!W||!W.view)return;e.preventDefault();const [X,Y]=pos(e);const k=Math.exp(-e.deltaY*0.0015);const x=wx(X),y=wy(Y);W.view.s*=k;W.view.ox=X-x*W.view.s;W.view.oy=Y-y*W.view.s;renderDwg();},{passive:false});
  cv.addEventListener('mousedown',e=>{if(!W||!W.view)return;const [X,Y]=pos(e);drag={X,Y,ox:W.view.ox,oy:W.view.oy,moved:false,pan:e.button===1||e.button===2||W.tool==='sel'};});
  window.addEventListener('mousemove',e=>{if(!W||!W.view||!$('#dwgDlg').open)return;const [X,Y]=pos(e);DW.mouse=[X,Y];if(drag&&drag.pan){if(Math.abs(X-drag.X)+Math.abs(Y-drag.Y)>4)drag.moved=true;if(drag.moved){W.view.ox=drag.ox+X-drag.X;W.view.oy=drag.oy+Y-drag.Y;}}if(drag&&drag.moved||W.tp&&W.tp.length)renderDwg();});
  window.addEventListener('mouseup',e=>{if(!drag)return;const d=drag;drag=null;if(d.moved||!W)return;const [X,Y]=[d.X,d.Y];
-  if(W.tool==='sel'){W.selPc=hitPiece(X,Y);renderDwg();}
+  if(W.tool==='sel'){const p=hitPiece(X,Y);if(e.shiftKey||e.ctrlKey||e.metaKey){if(p)W.selKeys.has(p.key)?W.selKeys.delete(p.key):W.selKeys.add(p.key);}else W.selKeys=new Set(p?[p.key]:[]);W.hl=null;renderDwg();}
   else if(W.tool==='cal'){W.tp=(W.tp||[]).concat([snapPt(X,Y)]);if(W.tp.length===2){const [a,b]=W.tp;const du=Math.hypot(b[0]-a[0],b[1]-a[1]);renderDwg();setTimeout(()=>{const v=prompt('Real length between the two points (m):','');const L=num(v);if(ok(L)&&L>0&&du>0){W.calib=L/du;toast('Scale set: 1 unit = '+(W.calib).toPrecision(4)+' m');}setTool('sel');renderDwgSide();analyse();renderDwg();},30);}else renderDwg();}
   else if(W.tool==='trace'){if(e.detail>=2){finishTrace();return;}W.tp=(W.tp||[]).concat([snapPt(X,Y)]);renderDwg();}});
  cv.addEventListener('contextmenu',e=>e.preventDefault());
- $('#dwgDlg').addEventListener('keydown',e=>{if(!W||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='Escape'&&(W.tp&&W.tp.length||W.tool!=='sel')){e.preventDefault();setTool('sel');}else if(e.key==='Enter'&&W.tool==='trace'){e.preventDefault();finishTrace();}else if(e.key==='Backspace'&&W.tp&&W.tp.length){e.preventDefault();W.tp.pop();renderDwg();}else if((e.key==='Delete'||e.key==='Backspace')&&W.selPc){e.preventDefault();W.ov[W.selPc.key]=Object.assign(W.ov[W.selPc.key]||{},{off:!W.selPc.off});analyse();renderDwg();}});
+ $('#dwgDlg').addEventListener('keydown',e=>{if(!W||e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='Escape'&&(W.tp&&W.tp.length||W.tool!=='sel')){e.preventDefault();setTool('sel');}else if(e.key==='Enter'&&W.tool==='trace'){e.preventDefault();finishTrace();}else if(e.key==='Backspace'&&W.tp&&W.tp.length){e.preventDefault();W.tp.pop();renderDwg();}else if((e.key==='Delete'||e.key==='Backspace')&&W.selKeys&&W.selKeys.size&&W.res){e.preventDefault();for(const p of W.res.pieces)if(W.selKeys.has(p.key))W.ov[p.key]=Object.assign(W.ov[p.key]||{},{off:!p.off});analyse();renderDwg();}});
  $$('#dwgTools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
  $('#dwgFit').onclick=()=>{if(W){fitView();renderDwg();}};
  $('#dwgUndoTr').onclick=()=>{if(W&&W.traced.length){W.traced.pop();layerStats();renderDwgSide();analyse();renderDwg();}};
- $('#dwgFileB').onclick=()=>$('#dwgFile').click();$('#dwgFile').onchange=e=>{const fl=e.target.files[0];e.target.value='';if(fl){DW.skip=new Set();dwgOpen(fl);}};
+ $('#dwgFileB').onclick=()=>$('#dwgFile').click();$('#dwgFile').onchange=e=>{const fl=e.target.files[0];e.target.value='';if(fl){DW.skip=new Set();if(DW.restore&&DW.restore.file!==fl.name&&!confirm('Apply the earlier edits of “'+DW.restore.file+'” to “'+fl.name+'”?'))DW.restore=null;dwgOpen(fl);}};
  $('#dwgMode').onchange=()=>{W&&(W.hl=null);DW.skip=new Set();renderRes();renderDwg();};
  $('#dwgClose').onclick=()=>$('#dwgDlg').close();
  window.addEventListener('resize',()=>{if($('#dwgDlg').open&&W){sizeCv();renderDwg();}});
- $('#dwgApply').onclick=()=>{if(!W||!W.res)return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;let n=0;
+ $('#dwgApply').onclick=async()=>{if(!W||!W.res)return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
+  S.imports=S.imports||{};const editing=W.impId&&S.imports[W.impId];const id=editing?W.impId:uid();const out=[];
   for(const r of rows){let mat=mat0;if(r.dn&&mat!=='CUST'&&!MATS[mat].tbl[r.dn])mat=MATS.CS40.tbl[r.dn]?'CS40':'CUST';const note=[`from ${W.file}${W.kind==='pdf'&&W.np>1?' p.'+W.page:''}`,`${r.n} piece${r.n>1?'s':''}`];if(r.inf)note.push(f(r.inf,1)+' m size inferred');if(r.ed)note.push(f(r.ed,1)+' m edited');if(r.dn==null)note.push('size not found – check');if(r.lt)note.push('length from L text');
-   if(W.opt.nts&&!r.lt)note.push('schematic (NTS) – enter length from plan');S.runs.push({id:uid(),grp,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.ly+' · run '+(r.run+1):r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:(W.opt.nts&&!r.lt)?'':Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});n++;}
-  save();renderPipes();renderSide();$('#dwgDlg').close();show('pipes');toast(`${n} pipe rows added from ${W.file} – please check them`);};}
-$('#pDwg').onclick=dwgDialog;
+   if(r.miss===r.n)note.push(W.opt.nts?'schematic (NTS) – enter length from plan':'no length');else if(r.miss)note.push(r.miss+' piece(s) without length');
+   out.push({id:uid(),imp:id,grp:r.sec||grp0,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.sys+' · run '+(r.run+1):r.sys||r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:r.miss===r.n?'':Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});}
+  let at=S.runs.length;if(editing){const i0=S.runs.findIndex(x=>x.imp===id);if(i0>=0)at=i0;S.runs=S.runs.filter(x=>x.imp!==id);at=Math.min(at,S.runs.length);}
+  S.runs.splice(at,0,...out);
+  S.imports[id]={id,file:W.file,kind:W.kind,page:W.page||1,np:W.np||1,opt:clone(W.opt),ov:clone(W.ov),lyName:clone(W.lyName||{}),sel:[...W.sel],traced:clone(W.traced),calib:ok(W.calib)?W.calib:null,
+   ocr:W.texts.filter(t=>t.ly==='OCR').map(t=>({s:t.s,x:t.x,y:t.y,h:t.h,bb:t.bb,ly:'OCR',vert:t.vert,rot:t.rot})),mode,grp:$('#dwgGrp').value,mat:mat0,skip:[...DW.skip],date:new Date().toISOString().slice(0,16).replace('T',' ')};
+  W.impId=id;let stored=false;try{if(W.fileBlob){await IDB.put(id,{name:W.file,blob:W.fileBlob});stored=true;}}catch(e){console.warn(e);}
+  save();renderPipes();renderSide();$('#dwgDlg').close();show('pipes');toast(`${out.length} pipe rows ${editing?'updated':'added'} from ${W.file}${stored?'':' (drawing not kept in this browser – Edit will ask for the file)'} – please check them`);};}
+/* --- drawing imports: keep the file (IndexedDB) and the edits, so the import can be edited later --- */
+const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('hvac-pipevol',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
+ async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});},
+ async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
+ async del(k){const db=await this.open();return new Promise(res=>{const t=db.transaction('files','readwrite');t.objectStore('files').delete(k);t.oncomplete=()=>res();t.onerror=()=>res();});}};
+function applyRestore(){const R=DW.restore;if(!R||!W)return;DW.restore=null;Object.assign(W.opt,clone(R.opt||{}));W.ov=clone(R.ov||{});W.lyName=clone(R.lyName||{});W.sel=new Set(R.sel||[]);W.traced=clone(R.traced||[]);if(ok(R.calib))W.calib=R.calib;
+ if(R.ocr&&R.ocr.length){const oc=R.ocr.map(t=>Object.assign({},t));setLabels(oc);W.texts=W.texts.filter(t=>t.ly!=='OCR').concat(oc);}
+ W.impId=R.id;W.autoSel=false;layerStats();$('#dwgMode').value=R.mode||'sec';$('#dwgGrp').value=R.grp||'';if(R.mat)$('#dwgMat').value=R.mat;DW.skip=new Set(R.skip||[]);
+ if(R.file!==W.file)toast('Note: the earlier import used “'+R.file+'”',true);}
+async function editImport(id){const R=S.imports&&S.imports[id];if(!R)return toast('Import record not found',true);DW.restore=clone(R);dwgDialog();let rec=null;try{rec=await IDB.get(id);}catch(e){}
+ if(rec&&rec.blob){const fl=rec.blob instanceof File?rec.blob:new File([rec.blob],rec.name||R.file);DW.skip=new Set();await dwgOpen(fl);}
+ else{prog('Open “'+R.file+'” again – the earlier edits will be applied to it.');toast('Drawing file not kept in this browser – open “'+R.file+'” again',true);}}
+function updImpBtn(){const b=$('#pDwgEd');if(!b)return;const ids=Object.keys(S.imports||{}).filter(id=>S.runs.some(r=>r.imp===id));b.hidden=!ids.length;b.textContent=ids.length>1?`✎ Edit drawing import (${ids.length})`:'✎ Edit drawing import';}
+$('#pDwgEd').onclick=()=>{const ids=Object.keys(S.imports||{}).filter(id=>S.runs.some(r=>r.imp===id));if(ids.length===1)return editImport(ids[0]);
+ dialog(`<h2>Edit a drawing import</h2><p class="note">Opens the drawing again with your earlier sizes, sections and lengths. Applying again replaces the rows of that import (manual changes to those rows in the table are lost).</p>
+ <div class="imp-tbl"><table><thead><tr><th>Drawing</th><th>Page</th><th>Date</th><th>Rows</th><th></th></tr></thead><tbody>${ids.map(id=>{const R=S.imports[id];return `<tr><td>${esc(R.file)}</td><td>${R.page}${R.np>1?' / '+R.np:''}</td><td>${esc(R.date||'')}</td><td>${S.runs.filter(r=>r.imp===id).length}</td><td><button class="btn primary" type="button" data-ed="${id}">Edit</button></td></tr>`;}).join('')}</tbody></table></div>
+ <div class="btns"><button class="btn" data-cancel>Close</button></div>`,()=>{});
+ $$('#dlgBody [data-ed]').forEach(b=>b.onclick=ev=>{ev.preventDefault();$('#dlg').close();editImport(b.dataset.ed);});};
+$('#pDwg').onclick=()=>{if(W&&W.impId)W=null;DW.restore=null;dwgDialog();renderDwgSide();renderRes();renderDwg();};
 $('#dwgMat').innerHTML=Object.entries(MATS).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('');
 $('#dwgDlg').addEventListener('close',()=>{});
 $('#dwgDlg').addEventListener('cancel',e=>{if(W&&(W.tp&&W.tp.length||W.tool!=='sel')){e.preventDefault();setTool('sel');}});
