@@ -1168,7 +1168,7 @@ function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class=
  $('#dwgLNone')&&($('#dwgLNone').onclick=()=>{W.sel=new Set(['✎ Traced']);renderDwgSide();analyse();renderDwg();});
  $('#dwgLAuto')&&($('#dwgLAuto').onclick=()=>{autoLayers();renderDwgSide();analyse();renderDwg();});
  $('#dwgOCR')&&($('#dwgOCR').onclick=runOCR);$('#dwgUncal')&&($('#dwgUncal').onclick=()=>{W.calib=NaN;renderDwgSide();analyse();renderDwg();});
- $('#dwgPage')&&($('#dwgPage').onchange=async e=>{await loadPdfPage(+e.target.value);});
+ $('#dwgPage')&&($('#dwgPage').onchange=e=>switchPage(+e.target.value));
  lblNote();}
 function lblNote(){const e=$('#dwgLblNote');if(!e||!W)return;const n=W.texts.filter(t=>t.dn!=null).length,nl=W.texts.filter(t=>t.L!=null).length;const hit=W.res?W.res.labels.filter(t=>t.dn!=null).length:0;e.innerHTML=`${n} size label(s) found${n?`, ${hit} matched to a ticked pipe`:''}${nl?` · ${nl} length text(s)`:''}.`;}
 const sysName=ly=>(W&&W.lyName&&W.lyName[ly])||ly;
@@ -1181,7 +1181,7 @@ function renderRes(){lblNote();const box=$('#dwgRes');if(!box)return;if(!W){box.
  const rows=dwgRows();DW.rows=rows;DW.skip=DW.skip||new Set();const tot=rows.reduce((a,r)=>a+r.len,0),none=rows.reduce((a,r)=>a+r.none,0),inf=rows.reduce((a,r)=>a+r.inf,0);
  box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>Section</th><th>System / layer</th><th>DN</th><th class="r">Length (m)</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.sec||'')}</td><td>${esc(r.sys||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${r.miss===r.n?'<span class="pill warn">enter length</span>':f(r.len,2)+(r.miss?` <span class="pill warn">+${r.miss} w/o length</span>`:'')}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td></td><td colspan="3">Total ${rows.length} rows</td><td class="v">${f(tot,2)}</td><td></td><td></td><td class="v">${f(inf,1)}</td><td></td><td class="note">${none?f(none,1)+' m without size':''}</td></tr></tfoot></table>`;
- $('#dwgApply').disabled=!rows.length;$('#dwgApply').textContent=W.impId&&S.imports&&S.imports[W.impId]?'↻ Update rows in Pipe runs':'+ Add ticked rows to Pipe runs';$('#dwgSum').textContent=(rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers')+(W.impId&&S.imports&&S.imports[W.impId]?' · editing an earlier import – its rows will be replaced':'');
+ $('#dwgApply').disabled=!rows.length;{const pg=W.kind==='pdf'&&W.np>1?' of page '+W.page:'';$('#dwgApply').textContent=W.impId&&S.imports&&S.imports[W.impId]?'↻ Update rows'+pg+' in Pipe runs':'+ Add ticked rows'+pg+' to Pipe runs';}$('#dwgSum').textContent=(rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers')+(W.impId&&S.imports&&S.imports[W.impId]?(W.kind==='pdf'&&W.np>1?` · page ${W.page} is already in Pipe runs – only its rows will be replaced`:' · editing an earlier import – its rows will be replaced'):(W.kind==='pdf'&&W.np>1?` · page ${W.page}: rows will be added (other pages are not changed)`:''));
  $$('#dwgRes [data-sk]').forEach(cb=>cb.onchange=()=>{cb.checked?DW.skip.delete(cb.dataset.sk):DW.skip.add(cb.dataset.sk);draftSave();});draftSave();
  $$('#dwgRes tbody tr').forEach(tr=>tr.onclick=e=>{if(e.target.tagName==='INPUT')return;const r=rows[+tr.dataset.i];W.hl=W.hl===r.k?null:r.k;const ps=W.res.pieces.filter(p=>!p.off&&dwgGroupKey(p,$('#dwgMode').value)===r.k);W.selKeys=new Set(W.hl?ps.map(p=>p.key):[]);W.fk=null;renderRes();renderDwg();if(W.hl)zoomTo(ps);});}
 function zoomTo(ps){if(!ps.length)return;const b=[Math.min(...ps.map(p=>p.bb[0])),Math.min(...ps.map(p=>p.bb[1])),Math.max(...ps.map(p=>p.bb[2])),Math.max(...ps.map(p=>p.bb[3]))];fitView(b,0.25);renderDwg();}
@@ -1282,8 +1282,10 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
  $('#dwgMode').onchange=()=>{W&&(W.hl=null);DW.skip=new Set();renderRes();renderDwg();};
  $('#dwgClose').onclick=dwgTryClose;
  window.addEventListener('resize',()=>{if($('#dwgDlg').open&&W){sizeCv();renderDwg();}});
- $('#dwgApply').onclick=async()=>{if(!W||!W.res)return;if(DW.ocrBusy&&!confirm('OCR is still reading the pipe sizes.\n\nOK = add the rows now (when OCR finishes, open ✎ Edit drawing import → Update to refresh the sizes)\nCancel = wait'))return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
-  S.imports=S.imports||{};const editing=W.impId&&S.imports[W.impId];const id=editing?W.impId:uid();const out=[];
+ $('#dwgApply').onclick=()=>applyImport();}
+/* one import record per drawing page: Add / Update only touches the rows of the page on screen */
+async function applyImport(o={}){{if(!W||!W.res)return false;if(DW.ocrBusy&&!confirm('OCR is still reading the pipe sizes.\n\nOK = add the rows now (when OCR finishes, open ✎ Edit drawing import → Update to refresh the sizes)\nCancel = wait'))return false;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length){toast('Nothing ticked',true);return false;}const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
+  S.imports=S.imports||{};const editing=W.impId&&S.imports[W.impId]&&S.imports[W.impId].file===W.file&&(S.imports[W.impId].page||1)===(W.page||1)?S.imports[W.impId]:null;const id=editing?W.impId:uid();const out=[];
   for(const r of rows){let mat=mat0;if(r.dn&&mat!=='CUST'&&!MATS[mat].tbl[r.dn])mat=MATS.CS40.tbl[r.dn]?'CS40':'CUST';const note=[`from ${W.file}${W.kind==='pdf'&&W.np>1?' p.'+W.page:''}`,`${r.n} piece${r.n>1?'s':''}`];if(r.inf)note.push(f(r.inf,1)+' m size inferred');if(r.ed)note.push(f(r.ed,1)+' m edited');if(r.dn==null)note.push('size not found – check');if(r.lt)note.push('length from L text');
    if(r.miss===r.n)note.push(W.opt.nts?'schematic (NTS) – enter length from plan':'no length');else if(r.miss)note.push(r.miss+' piece(s) without length');
    out.push({id:uid(),imp:id,grp:r.sec||grp0,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.sys+' · run '+(r.run+1):r.sys||r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:r.miss===r.n?'':Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});}
@@ -1291,8 +1293,18 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
   S.runs.splice(at,0,...out);
   S.imports[id]=impRec(id);
   W.impId=id;W.sig0=dwgSig();let stored=false;try{if(W.fileBlob){await IDB.put(id,{name:W.file,blob:W.fileBlob});stored=true;}}catch(e){console.warn(e);}
-  save();renderPipes();renderSide();$('#dwgDlg').close();show('pipes');toast(`${out.length} pipe rows ${editing?'updated':'added'} from ${W.file}${stored?'':' (drawing not kept in this browser – Edit will ask for the file)'} – please check them`);};}
+  if(W.pst)delete W.pst[W.page||1];save();renderPipes();renderSide();const pg=W.kind==='pdf'&&W.np>1?' (page '+W.page+')':'';const keep=o.keepOpen||(W.kind==='pdf'&&W.np>1&&!o.close);
+  if(keep){renderRes();renderDwg();}else{$('#dwgDlg').close();show('pipes');}
+  toast(`${out.length} pipe rows ${editing?'updated':'added'} from ${W.file}${pg}${stored?'':' (drawing not kept in this browser – Edit will ask for the file)'}${keep&&!o.keepOpen?' – choose another page, or Close':' – please check them'}`);return true;}}
 /* --- drawing imports: keep the file (IndexedDB) and the edits, so the import can be edited later --- */
+async function switchPage(n){if(!W||W.kind!=='pdf')return;const cur=W.page||1;if(n===cur)return;
+ const R=W.impId&&S.imports&&S.imports[W.impId]&&(S.imports[W.impId].page||1)===cur?S.imports[W.impId]:null;
+ const dirty=W.res&&DW.rows&&DW.rows.length&&(R?dwgSig()!==W.sig0:Object.keys(W.ov).length>0);
+ if(dirty){if(confirm(`${R?'Update':'Add'} the rows of page ${cur} in Pipe runs before going to page ${n}?\n\nOK = ${R?'update':'add'} them now\nCancel = go to page ${n} without ${R?'updating (your edits are kept as a draft)':'adding (the edits of page '+cur+' stay in this window until another drawing is opened)'}`))await applyImport({keepOpen:true});else if(R)draftSave(true);}
+ W.pst=W.pst||{};if(!R||!S.runs.some(x=>x.imp===R.id))W.pst[cur]=impRec(null);
+ const recs=Object.values(S.imports||{}).filter(q=>q.file===W.file&&(q.page||1)===n&&S.runs.some(x=>x.imp===q.id));const Rn=recs[recs.length-1];
+ if(Rn){DW.restore=withDraft(Rn);if(Rn.draft)DW.restore.draft0='applied:'+Rn.id;}else if(W.pst[n])DW.restore=Object.assign(clone(W.pst[n]),{id:null});else DW.restore=null;
+ W.impId=null;DW.skip=new Set();await loadPdfPage(n);}
 function impRec(id){return {id,file:W.file,kind:W.kind,page:W.page||1,np:W.np||1,opt:clone(W.opt),ov:clone(W.ov),lyName:clone(W.lyName||{}),sel:[...W.sel],traced:clone(W.traced),calib:ok(W.calib)?W.calib:null,
  ocr:W.texts.filter(t=>t.ly==='OCR').map(t=>({s:t.s,x:t.x,y:t.y,h:t.h,bb:t.bb,ly:'OCR',vert:t.vert,rot:t.rot})),mode:$('#dwgMode').value,grp:$('#dwgGrp').value,mat:$('#dwgMat').value,skip:[...(DW.skip||[])],date:new Date().toLocaleString('sv-SE').slice(0,16)};}
 function dwgSig(){if(!W)return '';return JSON.stringify([W.ov,W.lyName||{},[...W.sel].sort(),W.opt,[...(DW.skip||[])].sort(),$('#dwgMode').value,$('#dwgGrp').value,W.traced,ok(W.calib)?W.calib:null]);}
