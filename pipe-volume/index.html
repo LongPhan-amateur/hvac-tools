@@ -405,6 +405,7 @@ table.dres tbody tr{cursor:pointer}
           <button class="btn primary" id="pAdd" type="button">+ Add pipe</button>
           <button class="btn" id="pDup" type="button">⧉ Duplicate</button>
           <button class="btn" id="pDel" type="button">Delete</button>
+          <button class="btn" id="pClr" type="button" title="Delete every row of Pipe runs (and the drawing-import records)">Clear all</button>
           <button class="btn" id="pSizes" type="button">⚙ Size list</button>
           <button class="btn" id="pImp" type="button">⇪ Import (Excel / paste)</button>
           <button class="btn" id="pDwg" type="button">📐 Import drawing (DXF / PDF / image)</button>
@@ -732,7 +733,11 @@ function dup(kind){const s=sel[kind],L=kind==='pipes'?S.runs:S.equip;if(!s.size)
  if(kind==='pipes')S.runs=out;else S.equip=out;save();kind==='pipes'?renderPipes():renderEquip();renderSide();}
 function del(kind){const s=sel[kind];if(!s.size)return toast('Select rows first (click the row number)');if(kind==='pipes')S.runs=S.runs.filter(x=>!s.has(x.id));else S.equip=S.equip.filter(x=>!s.has(x.id));
  toast(s.size+' row(s) deleted');s.clear();save();kind==='pipes'?renderPipes():renderEquip();renderSide();}
-$('#pDup').onclick=()=>dup('pipes');$('#eDup').onclick=()=>dup('equip');$('#pDel').onclick=()=>del('pipes');$('#eDel').onclick=()=>del('equip');
+$('#pDup').onclick=()=>dup('pipes');$('#eDup').onclick=()=>dup('equip');$('#pDel').onclick=()=>del('pipes');
+$('#pClr').onclick=async()=>{const n=S.runs.length;if(!n)return toast('Pipe runs is already empty');
+ if(!confirm(`Delete all ${n} rows of Pipe runs?\n\nThe drawing-import records (sections, lengths, sizes) are deleted too, so ✎ Edit drawing import will no longer be available. This cannot be undone – save the project first (💾) if you may need it.`))return;
+ const ids=Object.keys(S.imports||{});S.runs=[];S.imports={};sel.pipes.clear();if(W&&W.impId)W.impId=null;for(const id of ids){try{await IDB.del(id);}catch(e){}}
+ save();renderPipes();renderSide();toast(`${n} rows deleted`);};$('#eDel').onclick=()=>del('equip');
 const sortGrp=(L)=>{const order=[];for(const o of L)if(!order.includes(o.grp))order.push(o.grp);return L.map((o,i)=>[o,i]).sort((a,b)=>order.indexOf(a[0].grp)-order.indexOf(b[0].grp)||a[1]-b[1]).map(x=>x[0]);};
 $('#pSort').onclick=()=>{S.runs=sortGrp(S.runs);save();renderPipes();toast('Rows grouped (first appearance order)');};
 $('#eSort').onclick=()=>{S.equip=sortGrp(S.equip);save();renderEquip();};
@@ -1037,11 +1042,11 @@ async function loadPdfPage(n){prog('Reading page '+n+'…');const page=await W.d
    else if(fn===O.fill||fn===O.eoFill||fn===O.endPath)pend=[];}}catch(e){console.warn(e);}
  W.segs=segs;W.bounds=[0,0,vp.width,vp.height];
  prog('Rendering page…');const rs=Math.min(5,3600/Math.max(vp.width,vp.height));const v2=page.getViewport({scale:rs});const c=document.createElement('canvas');c.width=Math.round(v2.width);c.height=Math.round(v2.height);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:cx,viewport:v2}).promise;W.raster={c,rs};
- prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();if(W.texts.length<3){toast('No text layer on this page (text is drawn as lines) – reading the pipe sizes with OCR…');runOCR();}}
+ prog('');setLabels(W.texts);layerStats();autoLayers();afterLoad();if(W.texts.length<3){toast(W.impId?'Reading the pipe sizes with OCR (not stored with the earlier import) – your sections, lengths and sizes are kept':'No text layer on this page (text is drawn as lines) – reading the pipe sizes with OCR…');runOCR();}}
 async function openImg(file){const url=URL.createObjectURL(file);const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Cannot open image'));i.src=url;});
  const k=Math.min(1,4000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
  W={kind:'img',file:file.name,segs:[],texts:[],leaders:[],bounds:[0,0,c.width,c.height],raster:{c,rs:1},opt:dwgOpt('img'),traced:[],ov:{},calib:NaN};layerStats();autoLayers();afterLoad();if(!W.texts.some(t=>t.ly==='OCR'))runOCR();}
-async function runOCR(){if(!W||!W.raster)return;let wk=null;try{if(!window.Tesseract){prog('Loading OCR engine (first time only)…');await loadScript(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js');}
+async function runOCR(){if(!W||!W.raster)return;let wk=null;const W0=W;DW.ocrBusy=true;try{if(!window.Tesseract){prog('Loading OCR engine (first time only)…');await loadScript(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js');}
   prog('OCR: starting…');wk=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status&&DW.tileTxt)prog('OCR '+DW.tileTxt+': '+m.status+(m.progress?' '+Math.round(m.progress*100)+' %':''));}});
   await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});const out=[];
   const take=(data,ox,oy,k)=>{for(const ln of (data.lines||[])){const s=(ln.text||'').replace(/\s+/g,' ').trim();if(!s||ln.confidence<30)continue;const bb=ln.bbox;const t={vert:false,s,x:(ox+(bb.x0+bb.x1)/2)/k,y:(oy+(bb.y0+bb.y1)/2)/k,h:(bb.y1-bb.y0)/k,bb:[(ox+bb.x0)/k,(oy+bb.y0)/k,(ox+bb.x1)/k,(oy+bb.y1)/k],ly:'OCR'};
@@ -1057,11 +1062,14 @@ async function runOCR(){if(!W||!W.raster)return;let wk=null;try{if(!window.Tesse
      rc.width=rc.height=0;}
     c.width=c.height=0;}}
   else{DW.tileTxt='image';const {data}=await wk.recognize(W.raster.c);take(data,0,0,W.raster.rs);}
-  await wk.terminate();wk=null;DW.tileTxt='';
+  await wk.terminate();wk=null;DW.tileTxt='';DW.ocrBusy=false;if(W!==W0)return;
   setLabels(out);W.texts=W.texts.filter(t=>t.ly!=='OCR').concat(out);detectNTS();const nS=out.filter(t=>t.dn!=null).length;prog(`OCR: ${out.length} text lines, ${nS} pipe sizes.`);layerStats();
   if(![...W.sel].some(x=>x!=='✎ Traced')||W.autoSel)autoLayers();renderDwgSide();analyse();renderDwg();
   if(W.kind==='img'&&!ok(mPerU()))toast('OCR done. Now 📏 Calibrate on a known dimension, then ✎ Trace the pipes.');}
- catch(e){prog('OCR failed: '+e.message);if(wk)try{await wk.terminate();}catch(x){}}}
+ catch(e){DW.ocrBusy=false;prog('OCR failed: '+e.message);if(wk)try{await wk.terminate();}catch(x){}}
+ ocrToRec();}
+/* OCR finished after the rows were added (or while editing an import that had no OCR): keep the text in the import record, so Edit does not run OCR again */
+function ocrToRec(){if(!W||!W.impId||!S.imports)return;const R=S.imports[W.impId];if(!R||R.file!==W.file||(R.page||1)!==(W.page||1))return;const oc=W.texts.filter(t=>t.ly==='OCR').map(t=>({s:t.s,x:t.x,y:t.y,h:t.h,bb:t.bb,ly:'OCR',vert:t.vert,rot:t.rot}));if(!oc.length)return;R.ocr=oc;if(R.draft)R.draft.ocr=oc;save();}
 
 /* --- analysis: graph of pipe lines, runs, sizes --- */
 function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){renderRes();return;}const O=W.opt;const tol=Math.max(1e-9,num(O.tol)/u),R=num(O.rad)/u,symMax=num(O.sym)/u;
@@ -1230,7 +1238,7 @@ function renderSel(){const box=$('#dwgSel');if(!W||!W.res||!W.selKeys||!W.selKey
  <div class="field"><label>Size</label><div class="inp"><select id="selDN">${dns.length>1?'<option value="mixed" selected>(mixed – choose to set all)</option>':''}<option value=""${dns.length===1&&dns[0]===''?' selected':''}>– no size –</option>${SIZES.map(([dn,n])=>`<option value="${dn}"${dns.length===1&&dns[0]===dn?' selected':''}>DN${dn} · ${n}</option>`).join('')}</select></div></div>
  ${P.length===1?`<div class="note">${P[0].src==='label'?'From label':P[0].src==='inferred'?'Inferred from the connected run':P[0].src==='edited'?'Edited (auto: '+(P[0].auto?'DN'+P[0].auto:'none')+')':'No label found'}${labs.length?': '+labs.map(esc).join(' · '):''}</div>`:''}
  <div class="btns"><button class="btn ghost" id="selConn" type="button" title="Add the pieces connected to the selection with the same size and layer">+ connected, same size</button>${P.length===1?'<button class="btn ghost" id="selRun" type="button">Size → whole run</button>':''}</div>
- <table><thead><tr><th>#</th><th>DN</th><th class="r">Drawn (m)</th><th class="r">Length (m)</th><th title="Count">✓</th><th></th></tr></thead><tbody>${P.map((p,i)=>`<tr data-k="${esc(p.key)}"${p.key===W.fk?' class="on"':''}><td>${i+1}</td><td>${p.dn?'DN'+p.dn:'–'}</td><td class="r">${f(p.geo,2)}${W.opt.nts?'*':''}</td><td class="r"><input type="number" step="0.1" min="0" data-len="${i}" value="${p.man!=null?p.man:''}" placeholder="${p.known?f(p.len,2):'enter'}"></td><td><input type="checkbox" data-cnt${p.off?'':' checked'}></td><td><button class="btn ghost" data-rm type="button" title="Remove from selection" style="padding:0 6px">✕</button></td></tr>`).join('')}</tbody>
+ <table><thead><tr><th>#</th><th>DN</th><th class="r">Drawn (m)</th><th class="r">Length (m)</th><th title="Count all / none"><input type="checkbox" id="selAll"${P.every(p=>!p.off)?' checked':''} style="width:auto;margin:0"></th><th></th></tr></thead><tbody>${P.map((p,i)=>`<tr data-k="${esc(p.key)}"${p.key===W.fk?' class="on"':''}><td>${i+1}</td><td>${p.dn?'DN'+p.dn:'–'}</td><td class="r">${f(p.geo,2)}${W.opt.nts?'*':''}</td><td class="r"><input type="number" step="0.1" min="0" data-len="${i}" value="${p.man!=null?p.man:''}" placeholder="${p.known?f(p.len,2):'enter'}"></td><td><input type="checkbox" data-cnt${p.off?'':' checked'}></td><td><button class="btn ghost" data-rm type="button" title="Remove from selection" style="padding:0 6px">✕</button></td></tr>`).join('')}</tbody>
  <tfoot><tr><td colspan="3"><b>Total</b></td><td class="r"><b>${f(kn,2)}</b></td><td colspan="2">${miss?`<span class="pill warn">${miss} w/o</span>`:''}</td></tr></tfoot></table>
  <p class="note">${W.opt.nts?'* not to scale – type the real length of each piece. ':''}Empty = drawn length${W.opt.nts?' (none for NTS)':''}; typed lengths are used when the rows are added.</p>`;
  const setOv=(pc,o)=>{W.ov[pc.key]=Object.assign(W.ov[pc.key]||{},o);};const re=()=>{analyse();renderDwg();};
@@ -1242,6 +1250,7 @@ function renderSel(){const box=$('#dwgSel');if(!W||!W.res||!W.selKeys||!W.selKey
  $('#selConn').onclick=()=>{const nodeOf=(p,end)=>{const r=p.run,last=r.pcs.length-1;if(end===0)return p.i===0?'n'+r.ns[0]:'r'+r.id+':'+p.i;return p.i===last?'n'+r.ns[r.ns.length-1]:'r'+r.id+':'+(p.i+1);};const byN=new Map();for(const p of W.res.pieces){if(p.off)continue;for(const e of [0,1]){const n=nodeOf(p,e);(byN.get(n)||byN.set(n,[]).get(n)).push(p);}}
   const q=[...P];let add=0;while(q.length){const p=q.pop();for(const e of [0,1])for(const o of byN.get(nodeOf(p,e))||[]){if(W.selKeys.has(o.key)||o.ly!==p.ly||o.dn!==p.dn)continue;W.selKeys.add(o.key);q.push(o);add++;}}toast(add?add+' connected piece(s) added':'No connected piece with the same size');renderDwg();};
  box.querySelectorAll('[data-len]').forEach(inp=>{inp.onchange=()=>{const p=P[+inp.dataset.len];const v=inp.value.trim();setOv(p,{len:v===''?null:num(v)});DW.focusLen=+inp.dataset.len+(DW.enterNext?1:0);DW.enterNext=false;re();};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();DW.enterNext=true;inp.blur();}};});
+ {const a=$('#selAll');if(a){a.indeterminate=P.some(p=>p.off)&&P.some(p=>!p.off);a.onchange=()=>{for(const p of P)setOv(p,{off:!a.checked});re();};}}
  box.querySelectorAll('[data-cnt]').forEach(cb=>cb.onchange=()=>{const p=W.res.pieces.find(x=>x.key===cb.closest('tr').dataset.k);setOv(p,{off:!cb.checked});re();});
  box.querySelectorAll('[data-rm]').forEach(bt=>bt.onclick=()=>{W.selKeys.delete(bt.closest('tr').dataset.k);renderDwg();});
  const mark=()=>box.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('on',tr.dataset.k===W.fk));
@@ -1273,7 +1282,7 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
  $('#dwgMode').onchange=()=>{W&&(W.hl=null);DW.skip=new Set();renderRes();renderDwg();};
  $('#dwgClose').onclick=dwgTryClose;
  window.addEventListener('resize',()=>{if($('#dwgDlg').open&&W){sizeCv();renderDwg();}});
- $('#dwgApply').onclick=async()=>{if(!W||!W.res)return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
+ $('#dwgApply').onclick=async()=>{if(!W||!W.res)return;if(DW.ocrBusy&&!confirm('OCR is still reading the pipe sizes.\n\nOK = add the rows now (when OCR finishes, open ✎ Edit drawing import → Update to refresh the sizes)\nCancel = wait'))return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
   S.imports=S.imports||{};const editing=W.impId&&S.imports[W.impId];const id=editing?W.impId:uid();const out=[];
   for(const r of rows){let mat=mat0;if(r.dn&&mat!=='CUST'&&!MATS[mat].tbl[r.dn])mat=MATS.CS40.tbl[r.dn]?'CS40':'CUST';const note=[`from ${W.file}${W.kind==='pdf'&&W.np>1?' p.'+W.page:''}`,`${r.n} piece${r.n>1?'s':''}`];if(r.inf)note.push(f(r.inf,1)+' m size inferred');if(r.ed)note.push(f(r.ed,1)+' m edited');if(r.dn==null)note.push('size not found – check');if(r.lt)note.push('length from L text');
    if(r.miss===r.n)note.push(W.opt.nts?'schematic (NTS) – enter length from plan':'no length');else if(r.miss)note.push(r.miss+' piece(s) without length');
