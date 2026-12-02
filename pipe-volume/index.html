@@ -1115,6 +1115,12 @@ function analyse(){if(!W)return;const u=mPerU();W.res=null;if(!ok(u)||u<=0){rend
   r.pcs.forEach((p,i)=>{const inP=O.useL?r.Ls.filter(x=>x.s>=p.s0-1e-9&&(x.s<p.s1||i===r.pcs.length-1)):[];const Ltxt=inP.length?inP.reduce((a,b)=>a+b.L,0):null;const f0=Ltxt!=null&&p.s1>p.s0?Ltxt/((p.s1-p.s0)*u):1;const mid=subPath(r,(p.s0+p.s1)/2,(p.s0+p.s1)/2+1e-9)[0];const key=r.ly+'|'+Math.round(mid[0]*u*10)+'|'+Math.round(mid[1]*u*10);const o=W.ov[key]||{};const man=o.len!=null&&ok(num(o.len))?num(o.len):null;
    const pc={run:r,i,ly:r.ly,key,dn:o.dn!==undefined?o.dn:p.dn,src:o.dn!==undefined?'edited':p.src,auto:p.dn,sec:o.sec||'',man,len:man!=null?man:(p.s1-p.s0)*u*f0,known:man!=null||Ltxt!=null||!O.nts,geo:(p.s1-p.s0)*u,lt:Ltxt!=null,off:!!o.off,s0:p.s0,s1:p.s1,pts:subPath(r,p.s0,p.s1)};
    const xs=pc.pts.map(q=>q[0]),ys=pc.pts.map(q=>q[1]);pc.bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];pieces.push(pc);});}
+ {/* edits are keyed by the piece midpoint; if a piece split moved (labels / OCR / options changed), re-attach the edit to the piece of the same layer that passes through the old midpoint */
+  const have=new Set(pieces.map(p=>p.key));let moved=0;const tolM=Math.max(0.3,num(O.tol)*4)/u;
+  for(const [k,o] of Object.entries(W.ov)){if(have.has(k))continue;const a=k.lastIndexOf('|'),b=k.lastIndexOf('|',a-1);if(a<0||b<0)continue;const ly=k.slice(0,b),X=+k.slice(b+1,a)/10/u,Y=+k.slice(a+1)/10/u;if(!ok(X)||!ok(Y)||!W.sel.has(ly))continue;
+   let best=null,bd=tolM;for(const p of pieces){if(p.ly!==ly||W.ov[p.key])continue;if(X<p.bb[0]-bd||X>p.bb[2]+bd||Y<p.bb[1]-bd||Y>p.bb[3]+bd)continue;for(let q=0;q+1<p.pts.length;q++){const d=dSeg(X,Y,p.pts[q][0],p.pts[q][1],p.pts[q+1][0],p.pts[q+1][1]).d;if(d<bd){bd=d;best=p;}}}
+   if(best){W.ov[best.key]=o;delete W.ov[k];moved++;}}
+  if(moved&&!W._remap){W._remap=true;try{analyse();}finally{W._remap=false;}return;}}
  W.res={runs,pieces,labels:lab,u,nLbl:W.texts.filter(t=>t.dn!=null).length,nHit:lab.filter(t=>t.dn!=null).length};
  if(W.selKeys){const ks=new Set(pieces.map(p=>p.key));for(const k of [...W.selKeys])if(!ks.has(k))W.selKeys.delete(k);}renderRes();}
 function subPath(r,s0,s1){const out=[];const P=r.pts,C=r.cum;const at=s=>{let q=1;while(q<C.length-1&&C[q]<s)q++;const a=C[q-1],b=C[q];const t=b>a?(s-a)/(b-a):0;return [P[q-1][0]+(P[q][0]-P[q-1][0])*t,P[q-1][1]+(P[q][1]-P[q-1][1])*t];};
@@ -1122,7 +1128,8 @@ function subPath(r,s0,s1){const out=[];const P=r.pts,C=r.cum;const at=s=>{let q=
 
 /* --- dialog UI --- */
 function dwgDialog(){DW.open&&DW.open();const d=$('#dwgDlg');if(!d.open)d.showModal();renderDwgSide();requestAnimationFrame(()=>{sizeCv();if(W&&!W.view)fitView();renderDwg();});}
-function afterLoad(){W.view=null;W.tool='sel';W.tp=null;W.selKeys=new Set();W.hl=null;W.lyName=W.lyName||{};W.fileBlob=DW.lastFile||null;applyRestore();renderDwgSide();analyse();sizeCv();fitView();renderDwg();}
+function afterLoad(){W.view=null;W.tool='sel';W.tp=null;W.selKeys=new Set();W.hl=null;W.lyName=W.lyName||{};W.fileBlob=DW.lastFile||null;W.sig0=null;const rs=DW.restore;applyRestore();renderDwgSide();analyse();sizeCv();fitView();renderDwg();
+ if(rs&&rs.draft0){W.sig0=rs.draft0;draftSave();}else W.sig0=dwgSig();}
 function renderDwgSide(){const box=$('#dwgSide');if(!W){box.innerHTML=`<p class="note">Open a <b>DXF</b> (AutoCAD: SAVEAS → DXF), a <b>PDF</b> (vector plot from CAD is best) or an <b>image</b> of a piping plan or schematic.</p>
  <ul class="note" style="padding-left:1.1rem;margin:4px 0;display:grid;gap:3px"><li>Pipe lines are read from the layers you tick (PDF: by layer if the PDF has layers, otherwise by line colour / width / dash).</li><li>Sizes are read from text near the pipe: DN150, Ø168, 6", 150A, CHWS-150… (leaders are followed in DXF).</li><li>Runs without a label take the size of the connected run (dashed = inferred).</li><li>Lengths: from the geometry and the scale, or from “L=12.5 m” text on schematics.</li><li>Images: calibrate, then ✎ trace the pipes; sizes from OCR.</li></ul>`;return;}
  const O=W.opt,u=mPerU();const L=Object.values(W.layers).sort((a,b)=>(W.sel.has(b.n)-W.sel.has(a.n))||b.lbl-a.lbl||b.len-a.len);
@@ -1167,7 +1174,7 @@ function renderRes(){lblNote();const box=$('#dwgRes');if(!box)return;if(!W){box.
  box.innerHTML=`<table class="res dres"><thead><tr><th></th><th>Section</th><th>System / layer</th><th>DN</th><th class="r">Length (m)</th><th class="r">Pieces</th><th class="r">Size from label</th><th class="r">Inferred</th><th class="r">Edited</th><th>Note</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}" class="${W.hl===r.k?'gov':''}"><td><input type="checkbox" data-sk="${esc(r.k)}"${DW.skip.has(r.k)?'':' checked'}></td><td>${esc(r.sec||'')}</td><td>${esc(r.sys||'(all)')}</td><td>${r.dn?`<i class="sw" style="background:${dnColor(r.dn)}"></i>DN${r.dn}`:'<span class="pill bad">no size</span>'}</td><td class="v">${r.miss===r.n?'<span class="pill warn">enter length</span>':f(r.len,2)+(r.miss?` <span class="pill warn">+${r.miss} w/o length</span>`:'')}</td><td class="v">${r.n}</td><td class="v">${f(r.lbl,1)}</td><td class="v">${r.inf?f(r.inf,1):''}</td><td class="v">${r.ed?f(r.ed,1):''}</td><td class="note">${r.lt?'L text used':''}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td></td><td colspan="3">Total ${rows.length} rows</td><td class="v">${f(tot,2)}</td><td></td><td></td><td class="v">${f(inf,1)}</td><td></td><td class="note">${none?f(none,1)+' m without size':''}</td></tr></tfoot></table>`;
  $('#dwgApply').disabled=!rows.length;$('#dwgApply').textContent=W.impId&&S.imports&&S.imports[W.impId]?'↻ Update rows in Pipe runs':'+ Add ticked rows to Pipe runs';$('#dwgSum').textContent=(rows.length?`${f(tot,1)} m · ${W.res.pieces.filter(p=>!p.off).length} pieces`:'No pipe found on the ticked layers')+(W.impId&&S.imports&&S.imports[W.impId]?' · editing an earlier import – its rows will be replaced':'');
- $$('#dwgRes [data-sk]').forEach(cb=>cb.onchange=()=>{cb.checked?DW.skip.delete(cb.dataset.sk):DW.skip.add(cb.dataset.sk);});
+ $$('#dwgRes [data-sk]').forEach(cb=>cb.onchange=()=>{cb.checked?DW.skip.delete(cb.dataset.sk):DW.skip.add(cb.dataset.sk);draftSave();});draftSave();
  $$('#dwgRes tbody tr').forEach(tr=>tr.onclick=e=>{if(e.target.tagName==='INPUT')return;const r=rows[+tr.dataset.i];W.hl=W.hl===r.k?null:r.k;const ps=W.res.pieces.filter(p=>!p.off&&dwgGroupKey(p,$('#dwgMode').value)===r.k);W.selKeys=new Set(W.hl?ps.map(p=>p.key):[]);W.fk=null;renderRes();renderDwg();if(W.hl)zoomTo(ps);});}
 function zoomTo(ps){if(!ps.length)return;const b=[Math.min(...ps.map(p=>p.bb[0])),Math.min(...ps.map(p=>p.bb[1])),Math.max(...ps.map(p=>p.bb[2])),Math.max(...ps.map(p=>p.bb[3]))];fitView(b,0.25);renderDwg();}
 /* canvas */
@@ -1260,9 +1267,11 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
  $$('#dwgTools [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
  $('#dwgFit').onclick=()=>{if(W){fitView();renderDwg();}};
  $('#dwgUndoTr').onclick=()=>{if(W&&W.traced.length){W.traced.pop();layerStats();renderDwgSide();analyse();renderDwg();}};
- $('#dwgFileB').onclick=()=>$('#dwgFile').click();$('#dwgFile').onchange=e=>{const fl=e.target.files[0];e.target.value='';if(fl){DW.skip=new Set();if(DW.restore&&DW.restore.file!==fl.name&&!confirm('Apply the earlier edits of “'+DW.restore.file+'” to “'+fl.name+'”?'))DW.restore=null;dwgOpen(fl);}};
+ $('#dwgFileB').onclick=()=>$('#dwgFile').click();$('#dwgFile').onchange=e=>{const fl=e.target.files[0];e.target.value='';if(fl){DW.skip=new Set();if(DW.restore&&DW.restore.file!==fl.name&&!confirm('Apply the earlier edits of “'+DW.restore.file+'” to “'+fl.name+'”?'))DW.restore=null;
+  if(!DW.restore){const c=Object.values(S.imports||{}).filter(R=>R.file===fl.name&&S.runs.some(r=>r.imp===R.id));const R=c[c.length-1];if(R&&confirm('“'+fl.name+'” was imported before ('+(R.date||'')+').\n\nOK = continue that import with its sections, lengths and sizes (its rows will be updated)\nCancel = start a new import'))DW.restore=withDraft(R);}
+  dwgOpen(fl);}};
  $('#dwgMode').onchange=()=>{W&&(W.hl=null);DW.skip=new Set();renderRes();renderDwg();};
- $('#dwgClose').onclick=()=>$('#dwgDlg').close();
+ $('#dwgClose').onclick=dwgTryClose;
  window.addEventListener('resize',()=>{if($('#dwgDlg').open&&W){sizeCv();renderDwg();}});
  $('#dwgApply').onclick=async()=>{if(!W||!W.res)return;const rows=DW.rows.filter(r=>!DW.skip.has(r.k));if(!rows.length)return toast('Nothing ticked',true);const grp0=$('#dwgGrp').value.trim()||W.file.replace(/\.[^.]+$/,'');const mat0=$('#dwgMat').value;const mode=$('#dwgMode').value;
   S.imports=S.imports||{};const editing=W.impId&&S.imports[W.impId];const id=editing?W.impId:uid();const out=[];
@@ -1271,11 +1280,23 @@ function bindDwg(){const cv=$('#dwgCv');let drag=null;const pos=e=>{const r=cv.g
    out.push({id:uid(),imp:id,grp:r.sec||grp0,desc:mode==='size'?'Pipe from drawing':(mode==='run'?r.sys+' · run '+(r.run+1):r.sys||r.ly),mat:r.dn?mat:mat0,dn:r.dn||null,idOv:null,len:r.miss===r.n?'':Math.round(r.len*100)/100,qty:1,note:note.join(' · ')});}
   let at=S.runs.length;if(editing){const i0=S.runs.findIndex(x=>x.imp===id);if(i0>=0)at=i0;S.runs=S.runs.filter(x=>x.imp!==id);at=Math.min(at,S.runs.length);}
   S.runs.splice(at,0,...out);
-  S.imports[id]={id,file:W.file,kind:W.kind,page:W.page||1,np:W.np||1,opt:clone(W.opt),ov:clone(W.ov),lyName:clone(W.lyName||{}),sel:[...W.sel],traced:clone(W.traced),calib:ok(W.calib)?W.calib:null,
-   ocr:W.texts.filter(t=>t.ly==='OCR').map(t=>({s:t.s,x:t.x,y:t.y,h:t.h,bb:t.bb,ly:'OCR',vert:t.vert,rot:t.rot})),mode,grp:$('#dwgGrp').value,mat:mat0,skip:[...DW.skip],date:new Date().toISOString().slice(0,16).replace('T',' ')};
-  W.impId=id;let stored=false;try{if(W.fileBlob){await IDB.put(id,{name:W.file,blob:W.fileBlob});stored=true;}}catch(e){console.warn(e);}
+  S.imports[id]=impRec(id);
+  W.impId=id;W.sig0=dwgSig();let stored=false;try{if(W.fileBlob){await IDB.put(id,{name:W.file,blob:W.fileBlob});stored=true;}}catch(e){console.warn(e);}
   save();renderPipes();renderSide();$('#dwgDlg').close();show('pipes');toast(`${out.length} pipe rows ${editing?'updated':'added'} from ${W.file}${stored?'':' (drawing not kept in this browser – Edit will ask for the file)'} – please check them`);};}
 /* --- drawing imports: keep the file (IndexedDB) and the edits, so the import can be edited later --- */
+function impRec(id){return {id,file:W.file,kind:W.kind,page:W.page||1,np:W.np||1,opt:clone(W.opt),ov:clone(W.ov),lyName:clone(W.lyName||{}),sel:[...W.sel],traced:clone(W.traced),calib:ok(W.calib)?W.calib:null,
+ ocr:W.texts.filter(t=>t.ly==='OCR').map(t=>({s:t.s,x:t.x,y:t.y,h:t.h,bb:t.bb,ly:'OCR',vert:t.vert,rot:t.rot})),mode:$('#dwgMode').value,grp:$('#dwgGrp').value,mat:$('#dwgMat').value,skip:[...(DW.skip||[])],date:new Date().toLocaleString('sv-SE').slice(0,16)};}
+function dwgSig(){if(!W)return '';return JSON.stringify([W.ov,W.lyName||{},[...W.sel].sort(),W.opt,[...(DW.skip||[])].sort(),$('#dwgMode').value,$('#dwgGrp').value,W.traced,ok(W.calib)?W.calib:null]);}
+const withDraft=R=>R&&R.draft?Object.assign(clone(R),clone(R.draft),{id:R.id,draft:undefined}):clone(R);
+/* edits made while editing an earlier import are kept as a draft at once (survive Close / reload); rows change only with Update */
+function draftSave(now){clearTimeout(DW.dt);const go=()=>{if(!W||!W.impId||!S.imports||!S.imports[W.impId]||W.sig0==null||W.file!==S.imports[W.impId].file||(W.page||1)!==(S.imports[W.impId].page||1))return;const sg=dwgSig();if(sg===W.sig0){if(S.imports[W.impId].draft){delete S.imports[W.impId].draft;save();updImpBtn();}return;}
+  const d=impRec(W.impId);delete d.id;S.imports[W.impId].draft=d;save();updImpBtn();};if(now)go();else DW.dt=setTimeout(go,500);}
+function dwgTryClose(){if(!W||!W.res||W.sig0==null){$('#dwgDlg').close();return;}const sg=dwgSig();
+ const editing=W.impId&&S.imports&&S.imports[W.impId];
+ if(editing&&sg!==W.sig0){draftSave(true);if(confirm('Update the rows in Pipe runs with your changes?\n\nOK = update the rows now\nCancel = close; your edits are kept and come back with ✎ Edit drawing import (rows not changed yet)')){$('#dwgApply').click();return;}
+  $('#dwgDlg').close();show('pipes');toast('Edits kept – the Pipe runs rows are not updated yet (✎ Edit drawing import → Update)');return;}
+ if(!editing&&(Object.keys(W.ov).length||Object.keys(W.lyName||{}).length)&&DW.rows&&DW.rows.length){if(confirm('Add the ticked rows to Pipe runs now?\n\nOK = add the rows\nCancel = close without adding (the drawing and your edits stay open until another drawing is opened)')){$('#dwgApply').click();return;}}
+ $('#dwgDlg').close();}
 const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('hvac-pipevol',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});},
  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
@@ -1284,19 +1305,19 @@ function applyRestore(){const R=DW.restore;if(!R||!W)return;DW.restore=null;Obje
  if(R.ocr&&R.ocr.length){const oc=R.ocr.map(t=>Object.assign({},t));setLabels(oc);W.texts=W.texts.filter(t=>t.ly!=='OCR').concat(oc);}
  W.impId=R.id;W.autoSel=false;layerStats();$('#dwgMode').value=R.mode||'sec';$('#dwgGrp').value=R.grp||'';if(R.mat)$('#dwgMat').value=R.mat;DW.skip=new Set(R.skip||[]);
  if(R.file!==W.file)toast('Note: the earlier import used “'+R.file+'”',true);}
-async function editImport(id){const R=S.imports&&S.imports[id];if(!R)return toast('Import record not found',true);DW.restore=clone(R);dwgDialog();let rec=null;try{rec=await IDB.get(id);}catch(e){}
+async function editImport(id){const R=S.imports&&S.imports[id];if(!R)return toast('Import record not found',true);DW.restore=withDraft(R);if(R.draft)DW.restore.draft0='applied:'+id;dwgDialog();let rec=null;try{rec=await IDB.get(id);}catch(e){}
  if(rec&&rec.blob){const fl=rec.blob instanceof File?rec.blob:new File([rec.blob],rec.name||R.file);DW.skip=new Set();await dwgOpen(fl);}
  else{prog('Open “'+R.file+'” again – the earlier edits will be applied to it.');toast('Drawing file not kept in this browser – open “'+R.file+'” again',true);}}
-function updImpBtn(){const b=$('#pDwgEd');if(!b)return;const ids=Object.keys(S.imports||{}).filter(id=>S.runs.some(r=>r.imp===id));b.hidden=!ids.length;b.textContent=ids.length>1?`✎ Edit drawing import (${ids.length})`:'✎ Edit drawing import';}
+function updImpBtn(){const b=$('#pDwgEd');if(!b)return;const ids=Object.keys(S.imports||{}).filter(id=>S.runs.some(r=>r.imp===id));b.hidden=!ids.length;const dr=ids.some(id=>S.imports[id].draft);b.textContent=(ids.length>1?`✎ Edit drawing import (${ids.length})`:'✎ Edit drawing import')+(dr?' •':'');b.title=dr?'There are edits not yet applied to the rows – open and Update':'Open the drawing again with your earlier sizes, sections and lengths';}
 $('#pDwgEd').onclick=()=>{const ids=Object.keys(S.imports||{}).filter(id=>S.runs.some(r=>r.imp===id));if(ids.length===1)return editImport(ids[0]);
  dialog(`<h2>Edit a drawing import</h2><p class="note">Opens the drawing again with your earlier sizes, sections and lengths. Applying again replaces the rows of that import (manual changes to those rows in the table are lost).</p>
- <div class="imp-tbl"><table><thead><tr><th>Drawing</th><th>Page</th><th>Date</th><th>Rows</th><th></th></tr></thead><tbody>${ids.map(id=>{const R=S.imports[id];return `<tr><td>${esc(R.file)}</td><td>${R.page}${R.np>1?' / '+R.np:''}</td><td>${esc(R.date||'')}</td><td>${S.runs.filter(r=>r.imp===id).length}</td><td><button class="btn primary" type="button" data-ed="${id}">Edit</button></td></tr>`;}).join('')}</tbody></table></div>
+ <div class="imp-tbl"><table><thead><tr><th>Drawing</th><th>Page</th><th>Date</th><th>Rows</th><th></th></tr></thead><tbody>${ids.map(id=>{const R=S.imports[id];return `<tr><td>${esc(R.file)}</td><td>${R.page}${R.np>1?' / '+R.np:''}</td><td>${esc(R.date||'')}</td><td>${S.runs.filter(r=>r.imp===id).length}${R.draft?' <span class="pill warn">edits not applied</span>':''}</td><td><button class="btn primary" type="button" data-ed="${id}">Edit</button></td></tr>`;}).join('')}</tbody></table></div>
  <div class="btns"><button class="btn" data-cancel>Close</button></div>`,()=>{});
  $$('#dlgBody [data-ed]').forEach(b=>b.onclick=ev=>{ev.preventDefault();$('#dlg').close();editImport(b.dataset.ed);});};
 $('#pDwg').onclick=()=>{if(W&&W.impId)W=null;DW.restore=null;dwgDialog();renderDwgSide();renderRes();renderDwg();};
 $('#dwgMat').innerHTML=Object.entries(MATS).map(([k,m])=>`<option value="${k}">${esc(m.name)}</option>`).join('');
 $('#dwgDlg').addEventListener('close',()=>{});
-$('#dwgDlg').addEventListener('cancel',e=>{if(W&&(W.tp&&W.tp.length||W.tool!=='sel')){e.preventDefault();setTool('sel');}});
+$('#dwgDlg').addEventListener('cancel',e=>{e.preventDefault();if(W&&(W.tp&&W.tp.length||W.tool!=='sel')){setTool('sel');return;}dwgTryClose();});
 bindDwg();
 DW.open=()=>{ $('#dwgMat').value=S.meta.defMat||'CS40'; };
 
