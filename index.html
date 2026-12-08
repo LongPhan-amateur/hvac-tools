@@ -207,6 +207,7 @@ table.sum tr.grp-gap:hover td{background:var(--bg)}
 .dlg .gen-prev{font-size:.82rem;color:var(--muted)}
 .dlg .gen-prev b{color:var(--ink)}
 @media (max-width:700px){.dlg .gen-grid{grid-template-columns:1fr 1fr}}
+.proj-name{font-size:.8rem;color:var(--muted);align-self:center;margin-right:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.room-h h2{margin-right:auto}.room-h .btn{white-space:nowrap;padding:4px 9px;font-size:.78rem}
 .dlg.xwide{max-width:1200px}
 .dlg.xwide .dlg-body{grid-template-columns:minmax(0,1fr)}.dlg.xwide .tbl-wrap{overflow:auto;max-width:100%}
@@ -252,7 +253,7 @@ th.grp{text-align:center}
       <h1>Room dew point & supply air temperature</h1>
       <p class="lede">Check condensation risk on cold surfaces, then select a supply air temperature that removes both the sensible and the latent load of the room.</p>
     </div>
-    <div class="row" style="justify-content:flex-end"><a class="btn" href="chw-temperature/">Chilled water temperature tool →</a><a class="btn" href="ahu/">AHU tool →</a><button class="btn" id="resetBtn" type="button">Restore sample data</button></div>
+    <div class="row" style="justify-content:flex-end"><span class="proj-name" id="projName"></span><button class="btn" type="button" id="projNew" title="Clear this tool and start a new project">New</button><button class="btn" type="button" id="projOpen" title="Open a saved project file (.json)">Open project</button><button class="btn" type="button" id="projSave" title="Download every setting and table of this tool as a project file (.json)">Save project</button><a class="btn" href="chw-temperature/">Chilled water temperature tool →</a><a class="btn" href="ahu/">AHU tool →</a><button class="btn" id="resetBtn" type="button">Restore sample data</button></div>
   </header>
 
   <div class="layout">
@@ -2023,6 +2024,41 @@ const h=location.hash.slice(1); if(VIEWS.includes(h)) currentView=h;
 showView(currentView);
 buildSurfRows();
 update();
+window.__PROJ={prefix:"hvac-dewpoint-",app:"hvac-dewpoint",ext:".dewpoint.json",def:"dew-point-project",title:"dew point tool",what:"rooms, cases, summary, settings",flush:()=>save()};
+/* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
+(function(){
+  const P=window.__PROJ;
+  const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
+  const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
+  const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
+  const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
+  const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
+  document.getElementById("projSave").addEventListener("click",()=>{
+    flush();
+    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return;
+    const name=nm.trim()||P.def; try{ localStorage.setItem(P.prefix+"project-name",name); }catch(e){}
+    const data={}; keys().forEach(k=>{ data[k]=localStorage.getItem(k); });
+    const doc={app:P.app,format:1,name,saved:new Date().toISOString(),data};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:"application/json"}));
+    const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext}`);
+  });
+  const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
+  document.getElementById("projOpen").addEventListener("click",()=>fi.click());
+  fi.addEventListener("change",async()=>{ const f=fi.files[0]; fi.value=""; if(!f) return;
+    let doc; try{ doc=JSON.parse(await f.text()); }catch(e){ alert("This file is not a project file (.json could not be read)."); return; }
+    if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+    if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+    if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+    try{ Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") localStorage.setItem(k,doc.data[k]); }); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); }
+    catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+    location.reload(); });
+  document.getElementById("projNew").addEventListener("click",()=>{
+    if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); });
+  show();
+})();
 })();
 </script>
 </body>
