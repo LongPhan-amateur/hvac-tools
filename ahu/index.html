@@ -233,6 +233,8 @@ table.sched th{text-align:center;vertical-align:middle}
 .cmp-list.cols{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .cmp-opt{display:flex;gap:6px;align-items:baseline;cursor:pointer}
 .cmp-opt small{color:var(--muted)}
+.fa-ahus{margin:6px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2,transparent)}.fa-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:3px 14px;max-height:180px;overflow:auto;font-size:.84rem;margin-top:6px}
+.btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}.btn.danger:disabled{opacity:.5}
 .lnk{border:0;background:none;color:var(--accent);font:inherit;font-weight:400;cursor:pointer;padding:0}
 .lnk:hover{text-decoration:underline}
 @media (max-width:700px){.cmp-pick{grid-template-columns:1fr}}
@@ -276,6 +278,7 @@ svg.diagram g.sec:hover .hit,svg.diagram g.sec.hl .hit,svg.diagram g.sec:focus-v
 .sys-more{margin-top:6px;font-size:.78rem;padding:4px 10px}
 .upN,.dnN{font:inherit}
 
+.proj-name{font-size:.8rem;color:var(--muted);align-self:center;margin-right:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drafts{display:grid;gap:8px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .dr-btns{flex-wrap:wrap;gap:6px}
 .dr-btns .btn{padding:5px 10px;font-size:.82rem}
@@ -310,6 +313,7 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
       <p class="lede">Pick the AHU sections, see the airflow diagram, follow the air through every component on the psychrometric chart, and build an AHU schedule and a coordination list for many units.</p>
     </div>
     <div class="row" style="justify-content:flex-end">
+      <span class="proj-name" id="projName"></span><button class="btn" type="button" id="projNew" title="Clear this tool and start a new project">New</button><button class="btn" type="button" id="projOpen" title="Open a saved project file (.json)">Open project</button><button class="btn" type="button" id="projSave" title="Download every setting and table of this tool as a project file (.json)">Save project</button>
       <button class="btn primary" id="linkBtn" type="button">⇄ Link data from other tools</button>
       <button class="btn" id="resetBtn" type="button">Restore sample data</button>
     </div>
@@ -348,6 +352,10 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
         <div class="field"><label for="spRH">Set point RH <small>(blank = calc.)</small></label><div class="inp"><input id="spRH" data-save type="text" value="" placeholder="≤ 60" autocomplete="off"><span class="u">%</span></div></div>
         <p class="note full" id="spNote" style="margin:0;grid-column:1/-1">Table 1 shows the set point; the calculation point (linked from the dew point tool) must cover it. Enter a value, a range (20–24, 22 ± 2) or a limit (≤ 60, ≥ 40).</p>
         <div class="field full"><label for="rhCtl">Room RH control</label><div class="inp"><select id="rhCtl" data-save><option value="ctl">Controlled (RH shown in schedules)</option><option value="no">No control (calculate at the RH above, schedule shows “No control”)</option></select></div></div>
+        <div class="field"><label for="roomQs">Room sensible heat</label><div class="inp"><input id="roomQs" data-save type="number" step="any" value="" placeholder="—"><span class="u">kW</span></div></div>
+        <div class="field"><label for="roomQl">Room latent heat</label><div class="inp"><input id="roomQl" data-save type="number" step="any" value="" placeholder="—"><span class="u">kW</span></div></div>
+        <div class="field full"><label for="tgtAuto">Air targets (tab 1)</label><div class="inp"><select id="tgtAuto" data-save><option value="auto" selected>Calculated from the room loads (supply DB, coil leaving DB and dew point)</option><option value="man">Entered by hand</option></select></div></div>
+        <p class="note full" id="qNote" style="margin:0;grid-column:1/-1"></p>
         <div class="field full"><label for="retRise">Return air temperature rise (ceiling, lights)</label><div class="inp"><input id="retRise" data-save type="number" step="0.1" value="0.5"><span class="u">K</span></div></div>
       </div>
       <dl class="props" id="sideProps"></dl>
@@ -371,6 +379,7 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
             <div class="seg" role="group" aria-label="System type">
               <button type="button" data-sys="recirc" aria-pressed="true">Return air + outdoor air</button>
               <button type="button" data-sys="fa" aria-pressed="false">100% fresh air</button>
+              <button type="button" data-sys="byp" aria-pressed="false">Return air + outdoor air, two-stage (coil by-pass)</button>
               <button type="button" data-sys="mau" aria-pressed="false">MAU / PAU + AHU</button>
               <button type="button" data-sys="ffu" aria-pressed="false">Evaporator + FFU</button>
             </div>
@@ -406,13 +415,19 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
           <div class="field" data-ahuonly><label for="qSa">Supply airflow</label><div class="inp"><input id="qSa" data-save type="number" step="10" value="12000"><span class="u">m³/h</span></div></div>
           <div class="field" data-recirc data-ahuonly><label for="oaMode">Outdoor air given as</label><div class="inp"><select id="oaMode" data-save><option value="pct">% of supply</option><option value="flow">Airflow</option></select></div></div>
           <div class="field" data-recirc data-ahuonly><label for="oaVal" id="oaValLbl">Outdoor air</label><div class="inp"><input id="oaVal" data-save type="number" step="1" value="20"><span class="u" id="oaValU">%</span></div></div>
-          <div class="field" data-ahuonly><label for="leak">Room pressurisation / leakage</label><div class="inp"><input id="leak" data-save type="number" step="10" value="600"><span class="u">m³/h</span></div></div>
+          <div class="field" data-ahuonly data-nofaahus><label for="leak">Room pressurisation / leakage</label><div class="inp"><input id="leak" data-save type="number" step="10" value="600"><span class="u">m³/h</span></div></div>
+          <div class="field" data-byponly><label for="bypMode">Coil / by-pass split</label><div class="inp"><select id="bypMode" data-save><option value="auto" selected>Auto: max(latent need, sensible need)</option><option value="set">Entered</option></select></div></div>
+          <div class="field" data-byponly data-when="bypMode:set"><label for="bypShare">Mixed air through the coil</label><div class="inp"><input id="bypShare" data-save type="number" step="any" value="70"><span class="u">%</span></div></div>
+          <div class="field" data-byponly><label for="bypPd">By-pass damper PD</label><div class="inp"><input id="bypPd" data-save type="number" step="any" value="30"><span class="u">Pa</span></div></div>
+          <div class="field full" data-faonly><label for="faDest">This 100 % outdoor-air unit supplies</label><div class="inp"><select id="faDest" data-save><option value="room" selected>The rooms directly</option><option value="ahus">Other AHUs – one MAU serving several AHUs (airflow = Σ their outdoor air)</option></select></div></div>
         </div>
+        <input type="hidden" id="mauAhus" data-save value="">
+        <div class="fa-ahus hidden" id="faAhuBox" data-faonly></div>
         <h3 style="margin-bottom:0">Air targets</h3>
         <div class="grid3">
-          <div class="field"><label for="ccT">Cooling coil leaving DB</label><div class="inp"><input id="ccT" data-save type="number" step="0.1" value="13"><span class="u">°C</span></div></div>
-          <div class="field"><label for="ccTd">Cooling coil leaving dew point</label><div class="inp"><input id="ccTd" data-save type="number" step="0.1" value="12.5"><span class="u">°C</span></div></div>
-          <div class="field"><label for="ts" id="tsLbl">Supply air DB (at AHU outlet)</label><div class="inp"><input id="ts" data-save type="number" step="0.1" value="16"><span class="u">°C</span></div></div>
+          <div class="field"><label for="ccT">Cooling coil leaving DB</label><div class="inp"><input id="ccT" data-save type="number" step="0.01" value="13"><span class="u">°C</span></div></div>
+          <div class="field"><label for="ccTd">Cooling coil leaving dew point</label><div class="inp"><input id="ccTd" data-save type="number" step="0.01" value="12.5"><span class="u">°C</span></div></div>
+          <div class="field"><label for="ts" id="tsLbl">Supply air DB (at AHU outlet)</label><div class="inp"><input id="ts" data-save type="number" step="0.01" value="16"><span class="u">°C</span></div></div>
         </div>
         <div class="grid3"><div class="field full"><label for="airBasis">Airflow (m³/h) → mass flow</label><div class="inp"><select id="airBasis" data-save>
           <option value="std" selected>Standard air, ṁ = 1.23·Q / c_p of the room air (as the dew point tool) – recommended</option><option value="act">Actual, at each stream's own state (outdoor, return)</option></select></div></div></div>
@@ -534,6 +549,9 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
             <li><strong>Cooling coil (chilled water or DX):</strong> leaves at the set DB and dew point (or keeps W when the entering air is already drier). Q<sub>total</sub> = ṁ·[(h<sub>in</sub> − h<sub>out</sub>) − (W<sub>in</sub> − W<sub>out</sub>)·h<sub>w</sub>], h<sub>w</sub> = 4.186·t<sub>out</sub> (ASHRAE Fundamentals 2021, Ch. 1 Eq. (43) and (32)); condensate = ṁ·ΔW. The apparatus dew point is where the line through the coil entering and leaving states meets saturation, and the required chilled water supply is t<sub>w</sub> = 2·t<sub>ad</sub> − t<sub>wb,leaving</sub> (ASHRAE HVAC Systems &amp; Equipment 2016, Ch. 13, Eq. 11). Water flow = Q / (4.186·ΔT). For a DX coil the check is SST ≤ ADP − minimum approach (default 3 K); the condensing unit input is estimated as Q / EER.</li>
             <li><strong>Chilled water recommendation for every CHW cooling coil</strong> (pre-cooling, main, post-cooling after a desiccant wheel; also in MAU/PAU): a line under Air targets with buttons to apply; nothing changes until a button is pressed. Dry (sensible-only) coil, e.g. after a desiccant wheel: about 10–12 °C, warmest = coil leaving air − 3 K, capped at 12 °C (below the entering dew point a little condensate is possible). Dehumidifying coil: warmest EWT = t<sub>w</sub> = 2·ADP − t<sub>wb</sub> of the leaving air (HVAC S&amp;E Ch.13 Eq.11), capped at 14 °C.</li>
             <li><strong>Return fan, draw-through:</strong> sized for the exhaust air only (default) or for all the return air (Fan airflow).</li>
+            <li><strong>Room loads → air targets:</strong> the room sensible and latent heat (left panel; when rooms are linked, the sum of the linked rooms) divided by the AHU quantity give the supply DB = t<sub>room</sub> − q<sub>s</sub> ÷ (ṁ·c<sub>p</sub>) and the supply humidity W = W<sub>room</sub> − q<sub>l</sub> ÷ (ṁ·h<sub>fg</sub>). The cooling coil leaves at that dew point, about 95 %RH, but not warmer than the supply less the draw-through fan heat; the reheat makes up the difference. Choose “Entered by hand” to type the targets.</li>
+            <li><strong>Two-stage AHU (coil by-pass):</strong> after the mixing box and filters, a share s of the mixed air passes the cooling coil (leaving near the apparatus dew point, chilled water EWT + 3 K when calculated) and the heating coil; the rest by-passes them through a damper and mixes again before the supply fan. s = max(latent need, sensible need): s·W<sub>coil</sub> + (1 − s)·W<sub>mix</sub> = W<sub>supply</sub> and s·t<sub>coil</sub> + (1 − s)·t<sub>mix</sub> = supply − fan heat; the heating coil raises the coil branch so that the mix reaches the supply temperature. Cooling and heating coils are sized for the coil airflow only. Wrap-around coils, a desiccant after the coil and a post-cooling coil are not used in this system.</li>
+            <li><strong>One MAU serving several AHUs:</strong> in the 100 % fresh air system choose “Other AHUs”, tick the AHUs served; the MAU airflow = Σ (outdoor air × quantity of each AHU) ÷ MAU quantity. “Send the MAU supply air to these AHUs” sets their outdoor-air source to the MAU leaving state.</li>
             <li><strong>Reheat:</strong> heats to the supply target, less the draw-through fan temperature rise. Hot-water flow = Q / (4.186·ΔT).</li>
             <li><strong>Humidifier:</strong> raises W to the minimum supply dew point (steam: constant DB; adiabatic: constant enthalpy).</li>
             <li><strong>Fans:</strong> total pressure = external static + sum of component pressure drops; absorbed power = V̇·Δp / η<sub>total</sub>. All absorbed power is taken as heat into the airstream (motor in air stream): Δt = P / (ṁ·c<sub>p</sub>). Motor per fan = next standard size ≥ absorbed power per fan × (1 + margin).</li>
@@ -740,7 +758,7 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{ sh
 /* each system (and each Evaporator + FFU arrangement) keeps its own configuration: switching saves the one being left and loads the one chosen */
 const twoKey=k=>k==="mau"||k==="ffu_both";
 const sysKey=()=>$("sys").value==="ffu"?"ffu_"+$("ffuSet").value:$("sys").value;
-const keyDef=k=>({mau:AHU_IN_MAU_DEF,ffu_both:FFU_DEF,ffu_ffu:FFU_DEF,ffu_evap:EVAP_DEF})[k];
+const keyDef=k=>({mau:AHU_IN_MAU_DEF,ffu_both:FFU_DEF,ffu_ffu:FFU_DEF,ffu_evap:EVAP_DEF,byp:BYP_DEF})[k];
 const metaDef=k=>({mauId:"",mauType:k==="ffu_both"?"E1":"M1",mauQty:"1",mauCfg:"1 × 100 %",mauMode:k==="ffu_both"?"higher":"neutral",upDest:"dn",upFlow:"",upOa:"100"});
 function changeSys(apply){
   const from=sysKey();
@@ -763,6 +781,24 @@ $("sysMore").addEventListener("click",()=>{ sysOpen=!sysOpen; render(); });
 document.querySelectorAll("[data-unit]").forEach(b=>b.addEventListener("click",()=>{ switchUnit(b.dataset.unit); update(); }));
 
 const roomsList=()=>{ try{ const a=JSON.parse($("roomsData").value||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
+/* room loads for the air targets: the left-panel values, else the sum of the linked rooms (dew point tool); totals for all units */
+const linkedLoads=()=>{ const rl=roomsList().filter(r=>isFinite(r.qs)); if(!rl.length) return null;
+  return {qs:rl.reduce((a,r)=>a+r.qs,0), ql:rl.reduce((a,r)=>a+(isFinite(r.ql)?r.ql:(isFinite(r.mw)?r.mw/3600*2501:0)),0), n:rl.length}; };
+const roomLoads=()=>{ const qs=parseFloat($("roomQs").value), ql=parseFloat($("roomQl").value);
+  if(isFinite(qs)||isFinite(ql)) return {qs:isFinite(qs)?qs:0, ql:isFinite(ql)?ql:0, src:"typed"};
+  const L=linkedLoads(); return L?Object.assign(L,{src:`Σ of ${L.n} linked room${L.n>1?"s":""}`}):null; };
+/* one 100 % outdoor-air unit (MAU) serving several AHUs: its airflow is the sum of their outdoor air */
+const faAhusOn=()=>$("sys").value==="fa"&&$("faDest").value==="ahus";
+const mauAhuSel=()=>{ try{ const a=JSON.parse($("mauAhus").value||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
+function ahuPool(){
+  const cur=$("ahuId").value.trim(), out=[], seen=new Set([cur]);
+  if(typeof DR!=="undefined"&&DR) DR.list.forEach(d=>{ if(d.id===DR.cur) return; const sn=d.snap||{}, inp=d.inputs||{}, tag=dTag(d); if(!tag||seen.has(tag)) return; seen.add(tag);
+    out.push({tag, oa:parseFloat(sn.oaFlow), qty:Math.max(1,Math.round(parseFloat(sn.qty!=null?sn.qty:inp.qty)||1)), sys:sn.sys||inp.sys||"recirc", src:inp.oaSrc||"outdoor", draft:d.id, mauLike:(inp.sys==="fa")}); });
+  if(typeof SUMMARY!=="undefined"&&SUMMARY) SUMMARY.rows.forEach(r=>{ if(!r.id||seen.has(r.id)) return; seen.add(r.id);
+    out.push({tag:r.id, oa:parseFloat(r.oaFlow), qty:Math.max(1,Math.round(parseFloat(r.qty)||1)), sys:r.sys||"recirc", src:r.inputs&&r.inputs.oaSrc||"outdoor", mauLike:r.sys==="fa"}); });
+  return out.filter(a=>!a.mauLike);
+}
+function faAhuTotal(){ const sel=new Set(mauAhuSel()), L=ahuPool().filter(a=>sel.has(a.tag)); return {L, tot:L.reduce((s,a)=>s+(isFinite(a.oa)?a.oa*a.qty:0),0)}; }
 const pumpTagOf=tag=>$("pumpTag").value.trim()||(/AHU/i.test(tag)?tag.replace(/AHU/i,"PU/AHU"):("PU-"+tag));
 
 /* ---------- MAU / PAU + AHU: both units share the component cards; the unit not being edited is kept as a snapshot ---------- */
@@ -774,6 +810,8 @@ const MAU_DEF=Object.assign({},UNIT_DEF,{ccT:"12",ccTd:"11.5",ts:"14",cRh:true,c
 const AHU_IN_MAU_DEF=Object.assign({},UNIT_DEF,{ccT:"14",ccTd:"11.5",ts:"16",cPre:false,cRf:false,cWheel:false,cDes:false});
 const EVAP_DEF=Object.assign({},UNIT_DEF,{ccOn:"no",cEvap:true,cIec:false,cPre:true,cFin:false,cRh:false,cPh:false,cPc:false,cRf:false,cWheel:false,cDes:false,cUv:false,cHum:false,cAtt:false,esp:"200",ts:"28",cCcAcc:false,cSfAcc:false,oaMode:"pct",oaVal:"100"});
 const FFU_DEF=Object.assign({},AHU_IN_MAU_DEF,{ccOn:"no",cRh:false,finPos:"fan",finCls:"H14",esp:"150"});
+/* two-stage recirculation AHU: part of the mixed air through the cooling coil (+ heating coil), the rest by-passes it */
+const BYP_DEF=Object.assign({},UNIT_DEF,{ccT:"10",ccTd:"9.5",ts:"17",cRh:true,cRf:false,cWheel:false,cDes:false,cPc:false,sfPos:"draw"});
 const UP_META=["mauId","mauType","mauQty","mauCfg","mauMode","upDest","upFlow","upOa"];
 const isMau=()=>$("sys").value==="mau"||($("sys").value==="ffu"&&$("ffuSet").value==="both");
 const isFfu=()=>$("sys").value==="ffu";
@@ -820,7 +858,9 @@ function flags(){
   const c={pre:chk("cPre"),fin:chk("cFin"),wheel:chk("cWheel"),plate:chk("cPlate"),ra:chk("cRa"),hp:chk("cHp"),des:chk("cDes"),ph:chk("cPh"),pc:chk("cPc"),rh:chk("cRh"),hum:chk("cHum"),uv:chk("cUv"),att:chk("cAtt"),rf:chk("cRf")};
   const raOa=c.ra&&$("raPos").value==="oa", hpOa=c.hp&&$("hpPos").value==="oa", desOa=c.des&&$("desPos").value==="oa", desCc=c.des&&$("desPos").value==="cc", desPc=c.des&&$("desPos").value==="pc", noCc=$("ccOn").value==="no"&&($("ctxKind").value!==""||isFfu());
   const ev=evapCtx(); c.dec=ev&&chk("cEvap"); c.iec=ev&&chk("cIec");
-  return {fa,noOa,mixF:!fa&&!noOa&&$("mixPos").value==="filter",c,raOa,raWrap:c.ra&&!raOa,hpOa,hpWrap:c.hp&&!hpOa,desOa,desMix:c.des&&$("desPos").value==="mix",desCc,desPc,noCc,dpc:desCc&&$("dpc").value==="yes",dpcDx:$("dpcType").value==="dx",
+  /* two-stage (coil by-pass) AHU: wrap-around coils, desiccant after the coil and a post-cooling coil do not apply */
+  const byp=$("sys").value==="byp"&&$("ctxKind").value!=="up";
+  return {fa,noOa,byp,mixF:!fa&&!noOa&&$("mixPos").value==="filter",c,raOa,raWrap:c.ra&&!raOa&&!byp,hpOa,hpWrap:c.hp&&!hpOa&&!byp,desOa,desMix:c.des&&$("desPos").value==="mix",desCc:desCc&&!byp,desPc,noCc,dpc:desCc&&!byp&&$("dpc").value==="yes",dpcDx:$("dpcType").value==="dx",
     blow:$("sfPos").value==="blow", finFan:c.fin&&$("finPos").value==="fan", pre2:c.pre&&$("pre2Cls").value!=="—",
     mixD:!fa&&!noOa&&$("mixDamp").value==="yes", dx:!noCc&&$("ccType").value==="dx", wOaF:c.wheel&&$("wOaF").value!=="—",
     dHeat:c.des&&$("desHeat").value==="yes", dRf:c.des?[$("desRf1").value,$("desRf2").value].filter(v=>v!=="—"):[],
@@ -881,7 +921,8 @@ function buildLayout(F,d){
   if(F.raWrap) add("wrapB","Run-around","cRa",0.4,{name:"Run-around reheat"});
   if(F.hpWrap) add("wrapB","Heat pipe","cHp",0.4,{name:"Heat pipe reheat"});
   if(F.raWrap) acc("cRa"); if(F.hpWrap) acc("cHp");
-  if(c.rh){ add("hcoil","Reheat","cRh",0.4,{name:"Reheat coil"}); acc("cRh"); }
+  if(c.rh){ add("hcoil",F.byp?"Heating":"Reheat","cRh",0.4,{name:F.byp?"Heating coil (coil branch)":"Reheat coil"}); acc("cRh"); }
+  if(F.byp&&!F.noCc) add("pt","X",null,0);
   if(c.hum){ add("hum","Humidifier","cHum",d.humLen); acc("cHum"); }
   if(!F.blow) fanUv();
   if(!F.blow&&F.finFan) fin();
@@ -903,17 +944,20 @@ function adpLine(ti,Wi,to,Wo,p){
 }
 function calc(){
   const p=pressure(n("alt",0)), F=flags(), c=F.c, fa=F.fa, sys=calcSys();
-  const Q=n("qSa",0); if(!(Q>0)) return {err:"Enter a supply airflow greater than 0."};
+  const isUp=$("ctxKind").value==="up", faAhus=fa&&faAhusOn()&&!isUp&&!isMau()&&!isFfu(), qtyU=Math.max(1,Math.round(n("qty",1)));
+  if(faAhus&&!mauAhuSel().length) return {err:"Tick the AHUs this MAU serves (tab 1, under “This 100 % outdoor-air unit supplies”)."};
+  const Q=n("qSa",0); if(!(Q>0)) return {err:faAhus?"The AHUs ticked have no outdoor air yet: calculate them first (open each one once).":"Enter a supply airflow greater than 0."};
   const qOa=fa?Q:($("oaMode").value==="pct"?Q*n("oaVal",0)/100:n("oaVal",0));
   if(qOa<0||qOa>Q+1e-9) return {err:"Outdoor airflow must be between 0 and the supply airflow."};
-  const leak=Math.max(0,n("leak",0)); if(leak>=Q) return {err:"Room leakage must be smaller than the supply airflow."};
+  const leak=faAhus?0:Math.max(0,n("leak",0)); if(leak>=Q) return {err:"Room leakage must be smaller than the supply airflow."};
   const qRet=Q-leak, qRel=fa?qRet:Math.max(0,qRet-(Q-qOa));
   const oaDb=n("oaDb"), oaWb=n("oaWb"); if(oaWb>oaDb) return {err:"Outdoor (or MAU) wet bulb cannot exceed its dry bulb."};
   const OA={t:oaDb, W:WfromWB(oaDb,oaWb,p)}; if(!(OA.W>0)) return {err:"Outdoor wet bulb is too low for the dry bulb entered."};
   const roomT=n("roomT"), roomRH=Math.min(100,Math.max(1,n("roomRH",50))), Wroom=WfromRH(roomT,roomRH,p), tdRoom=tdewFromW(Wroom,p);
-  const ccT=n("ccT"), ccTd=n("ccTd"), Ts=n("ts");
-  if(ccTd>ccT+1e-9) return {err:"Cooling coil leaving dew point cannot be above the leaving dry bulb."};
-  const Wt=WfromTd(ccTd,p);
+  let ccT=n("ccT"), ccTd=n("ccTd"), Ts=n("ts");
+  const RLt=!isUp&&!faAhus?roomLoads():null, autoOn=!!RLt&&$("tgtAuto").value==="auto"&&(RLt.qs!==0||RLt.ql!==0);
+  if(!autoOn&&ccTd>ccT+1e-9) return {err:"Cooling coil leaving dew point cannot be above the leaving dry bulb."};
+  let Wt=WfromTd(ccTd,p);
   const {raOa,raWrap,hpOa,hpWrap,desOa,desMix,blow,dx}=F;
   const notes=[], duties=[], pts=[], lines=[];
   const st=(code,desc,s,col)=>{ const o={code,desc,t:s.t,W:s.W,col}; pts.push(o); return o; };
@@ -938,6 +982,7 @@ function calc(){
   if(hpWrap) addPd("Heat pipe sections (2)",2*n("hpPd",0));
   if(c.pc) addPd(`Pre-cooling coil ${$("pcType").value==="dx"?"DX ":""}(wet)`,n("pcPd",0));
   if(!F.noCc) addPd(dx?"DX coil (wet)":"Cooling coil (wet)",n("ccPd",0));
+  if(F.byp&&!F.noCc) addPd("Face & by-pass dampers",n("bypPd",0));
   if(c.rh) addPd("Reheat coil",n("rhPd",0));
   if(c.hum) addPd("Humidifier",n("humPd",0));
   if(c.att) addPd("Sound attenuator",n("attPd",0));
@@ -947,6 +992,24 @@ function calc(){
   const sfN=sfType!=="array"?1:n("sfN",0)>0?Math.round(n("sfN",0)):Math.max(1,Math.ceil(Q/8000));
   const sfMotor=motorFor(sfP/sfN*(1+n("margin",15)/100)), sfInst=sfN*sfMotor;
 
+  /* air targets from the room loads (left panel, or Σ of the linked rooms; totals ÷ AHU quantity):
+     supply DB = t_room − q_s ÷ (ṁ·c_p); the supply must hold W = W_room − q_l ÷ (ṁ·h_fg), so the coil leaves at that dew point,
+     at about 95 %RH, but never warmer than the supply less the draw-through fan heat. Two-stage (by-pass) AHU: the coil air
+     leaves near the apparatus dew point (chilled water + 3 K) and the by-passed mixed air makes up the rest. */
+  let autoT=null;
+  if(autoOn){
+    const qsU=RLt.qs/qtyU, qlU=RLt.ql/qtyU, mS=$("airBasis").value!=="act"?Q/3600*1.23/cpm(Wroom):Q/3600/vol(roomT,Wroom,p);
+    const TsA=roomT-qsU/(mS*cpm(Wroom)), Wsup=Wroom-qlU/(mS*2501);
+    if(!(Wsup>0.0008)) return {err:`The room latent load (${fmt(RLt.ql,2)} kW) is too large for ${fmt(Q,0)} m³/h: the supply would need ${fmt(Wsup*1000,2)} g/kg. Raise the airflow or check the load.`};
+    const tdS=tdewFromW(Wsup,p), dTf=sfP/(mS*cpm(Wsup)), t95=bisect(t=>RHfromW(t,Wsup,p)-95,tdS,tdS+8);
+    let tc, tdc;
+    if(F.byp){ tc=Math.min(t95,n("ewt",7)+3); tdc=Math.min(tc,tdewFromW(WfromRH(tc,95,p),p)); }
+    else { tc=Math.min(t95,TsA-(F.blow?0:dTf)); tdc=Math.min(tdS,tdewFromW(WfromRH(tc,95,p),p)); }
+    ccT=tc; ccTd=tdc; Ts=TsA; Wt=WfromTd(ccTd,p);
+    autoT={ccT,ccTd,ts:Ts,qsU,qlU,dTf,Wsup,tdS,t95,qty:qtyU,src:RLt.src,qs:RLt.qs,ql:RLt.ql};
+    notes.push(["ok","Air targets from the room loads",`${RLt.src==="typed"?"Room loads (left panel)":RLt.src}: sensible ${fmt(RLt.qs,2)} kW, latent ${fmt(RLt.ql,2)} kW${qtyU>1?` ÷ ${qtyU} units = ${fmt(qsU,2)} / ${fmt(qlU,2)} kW per unit`:""}. Supply DB = ${fmt(roomT)} − ${fmt(qsU,2)} ÷ (${fmt(mS*3600,0)} kg/h × c_p) = ${fmt(TsA,2)} °C; supply W = ${fmt(Wroom*1000,2)} − ${fmt(qlU,2)} ÷ (ṁ·h_fg) = ${fmt(Wsup*1000,2)} g/kg (dew point ${fmt(tdS,2)} °C). ${F.byp?`Coil air leaves at ${fmt(tc,2)} °C (chilled water EWT + 3 K, ≈ 95 %RH); the by-pass share follows below.`:`Coil leaving ${fmt(tc,2)} °C / dew point ${fmt(tdc,2)} °C (${tc<t95-0.01?`set by the sensible load: supply ${fmt(TsA,2)} °C${F.blow?"":` − fan ${fmt(dTf,2)} K`}`:"≈ 95 %RH at the required dew point"}).`} Choose “Entered by hand” on the left to type the targets.`]);
+  }
+
   /* return / exhaust side */
   const R0={t:roomT+n("retRise",0), W:Wroom};
   /* m³/h → dry-air mass flow: standard air (1.23 = ρ·c_p, the same as the dew point tool, so the same airflow carries the
@@ -954,7 +1017,8 @@ function calc(){
   /* standard air: one fixed density for every stream, ρ = 1.23 / c_p with c_p of the room air — exactly the dew point tool (Q = q_s / (1.23·ΔT), ṁ = 1.23·Q / c_p,room) */
   const stdB=$("airBasis").value!=="act", cpStd=cpm(Wroom), mOf=(q,s)=>stdB?q/3600*1.23/cpStd:q/3600/vol(s.t,s.W,p);
   /* design loads of the linked rooms (dew point tool), scaled to this unit's airflow */
-  const dsgL=(()=>{ const rms=roomsList(); if(!rms.length||$("ctxKind").value==="up") return null; const dew=readShared("dew"); let qs=0,ql=0,mw=0,fl=0,ok=true;
+  const dsgL=(()=>{ if(RLt&&(RLt.qs||RLt.ql)) return {qs:RLt.qs/qtyU, ql:RLt.ql/qtyU, mw:RLt.ql/qtyU*3600/2501};
+    const rms=roomsList(); if(!rms.length||$("ctxKind").value==="up"||faAhus) return null; const dew=readShared("dew"); let qs=0,ql=0,mw=0,fl=0,ok=true;
     rms.forEach(r=>{ let d=r; if(!isFinite(d.qs)){ const c=dew.filter(x=>x.id===r.id); d=c.find(x=>isFinite(r.flow)&&Math.abs(x.flow-r.flow)<1)||c.find(x=>x.rec)||c[0]||{}; }
       if(isFinite(d.qs)&&isFinite(d.mw)){ qs+=d.qs; ql+=isFinite(d.ql)?d.ql:d.mw/3600*2501; mw+=d.mw; fl+=isFinite(r.flow)?r.flow:(d.flow||0); } else ok=false; });
     if(!ok||!(fl>0)) return null; const k=Q/fl; return {qs:qs*k,ql:ql*k,mw:mw*k}; })();
@@ -1132,7 +1196,19 @@ function calc(){
     `After the wheel the air is at ${fmt(CI.W*1000,2)} g/kg (dew point ${fmt(tdCI)} °C), above the coil leaving dew point ${fmt(ccTd)} °C, so the cooling coil still dehumidifies to ${fmt(ccTd)} °C and reheat follows. Lower the wheel's leaving dew point to ${fmt(ccTd)} °C or below to make the coil sensible only.`]);
   if(!F.noCc&&CI.t<=ccLeave+1e-9) notes.push(["warn","Cooling coil entering air is already at or below the coil target",`Coil entering ${fmt(CI.t)} °C vs target ${fmt(ccLeave)} °C. Check the targets.`]);
   const CO=F.noCc?{...CI}:{t:Math.min(CI.t,ccLeave), W:Math.min(CI.W,WtC)};
-  const qTot=m*((enth(CI.t,CI.W)-enth(CO.t,CO.W))-(CI.W-CO.W)*4.186*CO.t), qSens=m*cpm(CI.W)*(CI.t-CO.t), cond=m*(CI.W-CO.W)*3600;
+  /* two-stage AHU: share s of the mixed air passes the coil, the rest by-passes it; s = max(latent need, sensible need)
+     latent: s·W_coil + (1 − s)·W_mix = W_supply; sensible: s·t_coil + (1 − s)·t_mix = supply − draw-through fan heat */
+  let byp=null, mc=m;
+  if(F.byp&&!F.noCc){
+    const tgtB=Ts-(blow?0:dTfan), Wsup=dsgL?Wroom-dsgL.mw/(m*3600):NaN;
+    const sL=isFinite(Wsup)?(CI.W>CO.W+1e-7?Math.min(1,Math.max(0,(CI.W-Wsup)/(CI.W-CO.W))):(CI.W>Wsup?1:0)):NaN;
+    const sS=CI.t>CO.t+0.05?Math.min(1,Math.max(0,(CI.t-tgtB)/(CI.t-CO.t))):1;
+    const set=$("bypMode").value==="set", sh=set?Math.min(1,Math.max(0.05,n("bypShare",70)/100)):Math.max(isFinite(sL)?sL:0,sS);
+    byp={s:sh,sL,sS,Wsup,tgtB,set}; mc=m*sh;
+    if(!isFinite(sL)&&!set) notes.push(["warn","By-pass sized by the sensible load only","Enter the room latent heat (left panel) or link the rooms so that the coil share also covers the moisture load."]);
+    if(isFinite(sL)&&sL>=0.999&&CI.W>Wsup) notes.push(["bad","The coil cannot dry the air enough even with no by-pass",`Coil leaving ${fmt(CO.W*1000,2)} g/kg vs required supply ${fmt(Wsup*1000,2)} g/kg: lower the coil leaving dew point (colder chilled water) or add dehumidification.`]);
+  }
+  const qTot=mc*((enth(CI.t,CI.W)-enth(CO.t,CO.W))-(CI.W-CO.W)*4.186*CO.t), qSens=mc*cpm(CI.W)*(CI.t-CO.t), cond=mc*(CI.W-CO.W)*3600;
   if(!c.pc&&!pts.some(q=>q.code==="M"&&Math.abs(q.t-CI.t)<1e-6&&Math.abs(q.W-CI.W)<1e-9)) st("CI","Cooling coil entering",CI,"var(--c-coil)");
   if(!F.noCc) st("C","Cooling coil leaving",CO,"var(--c-coil)");
   const EL=adpLine(CI.t,CI.W,CO.t,CO.W,p), adp=EL.adp, adpEst=EL.est;
@@ -1199,6 +1275,25 @@ function calc(){
      must be warmer: Ts,min = t_room − Q_min / (m·cp); the reheat coil is sized for the larger case */
   const noMin=n("rhQmin",0)<0, qMinRoom=Math.max(0,n("rhQmin",0)), TsMin=noMin?Ts:roomT-qMinRoom/(m*cpm(x.W)), tgtMin=noMin?-1e9:TsMin-(blow?0:dTfan);
   const qRoomDes=m*cpm(x.W)*(roomT-Ts);
+  if(byp){
+    /* heating coil on the coil branch (after the cooling coil), then coil air + by-passed mixed air */
+    const s=byp.s, mb=m-mc, tBr=s>1e-6?(byp.tgtB-(1-s)*CI.t)/s:x.t, tBrMin=noMin?-1e9:(s>1e-6?(tgtMin-(1-s)*CI.t)/s:x.t);
+    rhIn=x.t; rhOut=x.t;
+    if(c.rh){
+      const setLat=$("rhLatMode").value==="set", tSet=setLat?n("rhLatSet",tBr):tBr;
+      if(tSet>x.t+1e-9&&mc>0){ qRhDes=mc*cpm(x.W)*(tSet-x.t); x.t=tSet; st("RH","Off heating coil (coil branch)",x,"#c0392b"); } else st("RH","Off heating coil (coil branch, no load)",x,"#c0392b");
+      rhOut=x.t; qRhMin=Math.max(0,mc*cpm(x.W)*(tBrMin-rhIn));
+      const sch=$("rhSched").value; qRh=noMin||sch==="cal"?qRhDes:sch==="check"?qRhMin:Math.max(qRhDes,qRhMin);
+      const elec=$("rhType").value==="Electric", he=n("hwEwt",30), hl=n("hwLwt",26);
+      if(!elec&&he>hl) hwFlow=qRh/(4.186*(he-hl));
+      duties.push(["Heating coil (coil branch)",qRh,`${fmt(mc/m*Q,0)} m³/h · ${fmt(rhIn)} → ${fmt(rhOut)} °C so that the mix with the by-pass reaches ${fmt(Ts)} °C${noMin?"":` · 1: Cal ${fmt(qRhDes,1)} kW, 2: Check ${fmt(qRhMin,1)} kW`} · ${elec?"Electric":`HW ${fmt(he)}/${fmt(hl)} °C, ${fmt(hwFlow,2)} L/s`}`,n("rhPd",0)]);
+    } else if(tBr>x.t+0.3) notes.push(["warn","No heating coil on the coil branch",`The mix of coil air and by-pass is colder than the ${fmt(Ts)} °C target; tick the reheat (heating) coil or enter a smaller coil share.`]);
+    const W2=(mc*x.W+mb*CI.W)/m, h2=(mc*enth(x.t,x.W)+mb*enth(CI.t,CI.W))/m;
+    x={t:tFromH(h2,W2),W:W2}; st("X","After mixing coil air + by-pass",x,"var(--ink)");
+    Object.assign(byp,{qc:Q*s,qb:Q*(1-s),tBr:rhOut,X:{...x}});
+    duties.push(["Face & by-pass dampers",0,`Coil ${fmt(Q*s,0)} m³/h (${fmt(s*100,0)} %), by-pass ${fmt(Q*(1-s),0)} m³/h of mixed air; ${byp.set?"entered":`share = max(latent ${isFinite(byp.sL)?fmt(byp.sL*100,0)+" %":"–"}, sensible ${fmt(byp.sS*100,0)} %)`}`,n("bypPd",0)]);
+    notes.push(["ok","Two-stage AHU – coil and by-pass",`${fmt(s*100,0)} % of the mixed air (${fmt(Q*s,0)} m³/h) passes the cooling coil to ${fmt(CO.t)} °C / ${fmt(CO.W*1000,2)} g/kg${c.rh&&qRhDes>0?` and the heating coil to ${fmt(rhOut)} °C`:""}; ${fmt(Q*(1-s),0)} m³/h by-passes at ${fmt(CI.t)} °C / ${fmt(CI.W*1000,2)} g/kg. Mixed: ${fmt(x.t)} °C / ${fmt(x.W*1000,2)} g/kg${isFinite(byp.Wsup)?` (required ≤ ${fmt(byp.Wsup*1000,2)} g/kg)`:""}. ${isFinite(byp.sL)&&!byp.set?(byp.sL>=byp.sS?"The latent load sets the share; the heating coil brings the mix up to the supply temperature.":"The sensible load sets the share; the supply is drier than needed."):""} Coil and heating coil are sized for the coil airflow only.`]);
+  } else
   if(c.rh){
     rhIn=x.t;
     const setLat=$("rhLatMode").value==="set", tgtCal=setLat?n("rhLatSet",tgt):tgt;
@@ -1345,7 +1440,7 @@ function calc(){
   return {p,F,fa,Q,qOa,qRet,qRel,leak,m,mOa,OA,R,M,CI,CO,S,Wroom,tdRoom,roomT,roomRH,ccT,ccTd,Ts,qTot,qSens,cond,adp,adpEst,bf,twReq,ewt,lwt,chwFlow,
     dx,sst,dxApp,sstReq,cuKw,ph,
     pc,vAct,Hset,Hd,rd,qReact,rfan,qRh,hwFlow,hrKw,hrNames,hrDetail:[...hrDetail,...wrapDet],des,hum,dTfan,internal,pd,esp,tsp,sfP,sfN,sfMotor,sfInst,rf,c,blow,raOa,raWrap,hpOa,hpWrap,desOa,desMix,desCc:F.desCc,noCc:F.noCc,dpc,iec,evap,topDeck,
-    EX:e,Wo,Ho,Lo,Wi,Hi,Hr,A,lay,sec,nAcc,wt,weight,floorLoad,el,elec,elFan,elHeat,elOther,elPump,pumps,rfLen,rfLenUser,qRhDes,qRhMin,TsMin,qMinRoom,qRoomDes,rhIn,rhOut,duties,notes,pts,lines,tag,phQ:ph?ph.q:0,rl,dryCoil,ccLeave,desAuto,tdSet,stdB,chwRec};
+    EX:e,Wo,Ho,Lo,Wi,Hi,Hr,A,lay,sec,nAcc,wt,weight,floorLoad,el,elec,elFan,elHeat,elOther,elPump,pumps,rfLen,rfLenUser,qRhDes,qRhMin,TsMin,qMinRoom,qRoomDes,rhIn,rhOut,duties,notes,pts,lines,tag,phQ:ph?ph.q:0,rl,dryCoil,ccLeave,desAuto,tdSet,stdB,chwRec,byp,Qc:byp?byp.qc:Q,autoT,faAhus};
 }
 
 /* ---------- Render ---------- */
@@ -1405,7 +1500,7 @@ function render(){
   document.querySelectorAll("[data-unit]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.unit===$("unitEdit").value?"true":"false"));
   document.querySelectorAll("[data-recirc]").forEach(e=>e.classList.toggle("hidden",fa));
   document.querySelectorAll("[data-mau]").forEach(e=>e.classList.toggle("hidden",!mau));
-  document.querySelectorAll("[data-ahuonly]").forEach(e=>e.classList.toggle("hidden",editMau));
+  document.querySelectorAll("[data-ahuonly]").forEach(e=>e.classList.toggle("hidden",editMau||(e.hasAttribute("data-recirc")&&fa)));
   document.querySelectorAll("[data-mauonly]").forEach(e=>e.classList.toggle("hidden",!editMau));
   const up=UPN(), dn=DNN();
   document.querySelectorAll(".upN").forEach(e=>e.textContent=up); document.querySelectorAll(".dnN").forEach(e=>e.textContent=dn);
@@ -1431,9 +1526,32 @@ function render(){
   const mauSrc=mau||(!isFfu()&&$("oaSrc").value==="mau"); $("oaDbLbl").textContent=mauSrc&&!mau?"MAU leaving air DB":"Outdoor air DB"; $("oaWbLbl").textContent=mauSrc&&!mau?"MAU leaving air WB":"Outdoor air WB";
   $("oaSrc").closest(".field").classList.toggle("hidden",mau||isFfu());
   document.querySelectorAll(".comp").forEach(card=>{ const cb=card.querySelector(".comp-h input[type=checkbox]"); const on=!cb||cb.checked; card.classList.toggle("off",!on); card.querySelectorAll(".comp-f input,.comp-f select").forEach(i=>i.disabled=!on); });
+  /* two-stage (by-pass) and MAU-serving-AHUs fields */
+  document.querySelectorAll("[data-byponly]").forEach(e=>e.classList.toggle("hidden",sysV!=="byp"||editMau||(e.dataset.when&&!e.dataset.when.split(",").every(cn=>{ const [id,v]=cn.split(":"); return $(id).value===v; }))));
+  const faA=sysV==="fa"&&$("faDest").value==="ahus";
+  document.querySelectorAll("[data-faonly]").forEach(e=>e.classList.toggle("hidden",sysV!=="fa"||(e.id==="faAhuBox"&&!faA)));
+  document.querySelectorAll("[data-nofaahus]").forEach(e=>e.classList.toggle("hidden",faA||editMau));
+  if(faA){ const sel=new Set(mauAhuSel()), pool=ahuPool(), T=faAhuTotal(), qty=Math.max(1,Math.round(n("qty",1)));
+    if(T.tot>0) $("qSa").value=String(Math.round(T.tot/qty));
+    $("faAhuBox").innerHTML=`<div class="row" style="align-items:baseline"><strong>AHUs served by this MAU</strong><span class="note">Tick the AHUs; MAU airflow = Σ (outdoor air × quantity of each AHU) ÷ MAU quantity (left panel). Only calculated AHUs (working AHUs or summary rows) are listed.</span>
+      <span style="margin-left:auto"><button class="lnk" type="button" data-faall="1">All</button> · <button class="lnk" type="button" data-faall="0">None</button></span></div>
+      ${pool.length?`<div class="fa-list">${pool.map(a=>`<label class="cmp-opt"><input type="checkbox" data-faahu value="${esc(a.tag)}"${sel.has(a.tag)?" checked":""}> <span>${esc(a.tag)} <small>· ${isFinite(a.oa)?fmt(a.oa,0)+" m³/h OA":"OA not calculated"}${a.qty>1?" × "+a.qty:""}${a.src==="mau"?" · OA source MAU":""}</small></span></label>`).join("")}</div>`
+        :`<p class="note">No other AHU yet: create the AHUs (+ New AHU or link rooms), then come back to this MAU.</p>`}
+      <p class="note" style="margin:6px 0 0">${T.L.length?`${T.L.length} AHU${T.L.length>1?"s":""}: ${T.L.map(a=>`${esc(a.tag)} ${fmt(a.oa*a.qty,0)}`).join(" + ")} = <strong>${fmt(T.tot,0)} m³/h</strong>${qty>1?` ÷ ${qty} MAUs = <strong>${fmt(T.tot/qty,0)} m³/h each</strong>`:""}.`:"No AHU ticked."}
+      ${T.L.length?` <button class="btn sm" type="button" id="faPush" title="Set the outdoor-air source of the ticked AHUs to MAU with this MAU's supply condition, and recalculate them">Send the MAU supply air to these AHUs</button>`:""}</p>`; }
+  $("qSa").readOnly=faA&&!editMau; $("qSa").closest(".inp").style.opacity=faA&&!editMau?".6":"";
+  /* room loads note and the automatic air targets */
+  { const L=linkedLoads(), typed=$("roomQs").value!==""||$("roomQl").value!=="";
+    $("roomQs").placeholder=L?fmt(L.qs,2):"—"; $("roomQl").placeholder=L?fmt(L.ql,2):"—";
+    const qty=Math.max(1,Math.round(n("qty",1)));
+    $("qNote").innerHTML=faA?"MAU serving AHUs: room loads are not used (the air targets are entered by hand).":L?(typed?`Typed values are used. The ${L.n} linked room${L.n>1?"s":""} add up to ${fmt(L.qs,2)} kW sensible, ${fmt(L.ql,2)} kW latent (clear the fields to use them).`:`Σ of ${L.n} linked room${L.n>1?"s":""} (dew point tool): ${fmt(L.qs,2)} kW sensible, ${fmt(L.ql,2)} kW latent${qty>1?`; each of the ${qty} units takes 1/${qty}`:""}.`)
+      :typed?(qty>1?`Total for the ${qty} units; each takes 1/${qty}.`:"Room loads of this AHU; the air targets (tab 1) follow them when set to “Calculated”."):"Enter the room loads (or link rooms) to calculate the supply and coil targets automatically."; }
   const rl=roomsList(); $("linkedNote").classList.toggle("hidden",!rl.length);
   if(rl.length) $("linkedNote").textContent=`Linked: ${rl.map(r=>`${r.id} (${fmt(r.flow,0)} m³/h)`).join(", ")}`;
   const A=calcAll(), R=A.R; last=R; lastMau=A.RM&&!A.RM.err?A.RM:null;
+  { const at=!R.err&&!editMau?R.autoT:null;
+    ["ccT","ccTd","ts"].forEach(id=>{ const e=$(id), v=at?at[id==="ts"?"ts":id]:null; if(at&&isFinite(v)){ const t=String(Math.round(v*100)/100); if(e.value!==t) e.value=t; }
+      if(id!=="ts"||!(editMau&&$("mauMode").value==="neutral")){ e.readOnly=!!at; e.closest(".inp").style.opacity=at?".6":""; e.title=at?"Calculated from the room loads (left panel); choose “Entered by hand” there to type it":""; } }); }
   if(R.err){
     $("calcErr").textContent=R.err; $("calcErr").classList.remove("hidden"); $("calcOut").classList.add("hidden");
     $("sideProps").innerHTML=""; $("procSvg").innerHTML=""; lastPM=null; drawDiagram(null); if(mau) drawDiagram(null,"diagramMau","diagNoteMau"); drawChart(null); return;
@@ -1548,7 +1666,7 @@ function drawDiagram(R,svgId,noteId){
     g+=`<text x="${rx1+16}" y="${yr-8}" text-anchor="middle" class="dl">OA</text><text x="${rx0-16}" y="${yr-8}" text-anchor="middle" class="dl">EA</text>`;
     g+=`<text x="${(rx0+rx1)/2}" y="${yRe+dhR+42}" text-anchor="middle" class="ds" style="fill:${CL.des}">Reactivation: outdoor air → fan → filter → heater → wheel → exhaust</text>`; }
   // airflow lines
-  const ym=yBot+dh/2, yt=yTop+dh/2;
+  const ym=yBot+dh/2, yt=yTop+dh/2, yM=ym, BYB=28;
   g+=`<line x1="${S[0].x}" y1="${ym}" x2="${W-14}" y2="${ym}" stroke="${CL.line}" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arr)"/>`;
   if(top) g+=`<line x1="${W-14}" y1="${yt}" x2="${S[0].x}" y2="${yt}" stroke="${CL.line}" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#arr)"/>`;
   let rfX=null;
@@ -1568,7 +1686,7 @@ function drawDiagram(R,svgId,noteId){
       case "sa": { const p0=pt("S"); g+=`<text x="${xx+w/2+4}" y="${ym-10}" text-anchor="middle" class="dl">SA</text>`; if(p0) g+=`<text x="${xx+w/2+4}" y="${ym+20}" text-anchor="middle" class="ds">${fmt(p0.t)}°</text>`;
         if(top) g+=`<text x="${xx+w/2+4}" y="${yt-10}" text-anchor="middle" class="dl">RA</text>`; break; }
       case "pt": { const p0=pt(s.lbl); if(!p0) break;
-        const lbl=s.lbl==="OA'"?"O'":s.lbl;
+        const lbl=s.lbl==="OA'"?"O'":s.lbl; const ym=(F.byp&&!F.noCc&&s.lbl==="C")?yBot+BYB+4+(dh-BYB-4)/2-6:yM;
         g+=`<circle cx="${xx+w/2}" cy="${ym}" r="9" fill="var(--surface)" stroke="${CL.ink}" stroke-width="1.2"/><text x="${xx+w/2}" y="${ym+3.5}" text-anchor="middle" class="dp">${esc(lbl)}</text>`;
         g+=`<text x="${xx+w/2}" y="${ym-15}" text-anchor="middle" class="ds">${fmt(p0.t)}°</text><text x="${xx+w/2}" y="${ym+24}" text-anchor="middle" class="ds">${fmt(tdewFromW(p0.W,R.p))}°dp</text>`; break; }
       case "filter": g+=filt(xx+w/2,y,h)+label(xx+w/2,y+h+16,s.lbl); break;
@@ -1583,6 +1701,7 @@ function drawDiagram(R,svgId,noteId){
       case "acc": g+=box(xx+6,y+4,w-12,h-8,CL.mute,"none","4 3")+`<circle cx="${xx+w-14}" cy="${ym}" r="2.2" fill="${CL.mute}"/>`+label(xx+w/2,y+h+16,"Access",CL.mute); break;
       case "ccoil": case "hcoil": case "wrapA": case "wrapB": {
         const col=s.k==="ccoil"?CL.cool:s.k==="hcoil"?CL.heat:CL.rec; const bw=s.k==="ccoil"?34:24;
+        const onB=F.byp&&!F.noCc&&(s.cid==="cCc"||s.cid==="cRh"); const y=onB?yBot+BYB+4:yBot, h=onB?dh-BYB-4:dh;
         g+=box(xx+w/2-bw/2,y,bw,h,col); for(let i=0;i<7;i++){ const yy=y+6+i*(h-12)/6; g+=`<line x1="${xx+w/2-bw/2+3}" y1="${yy}" x2="${xx+w/2+bw/2-3}" y2="${yy+6}" stroke="${col}" stroke-width="1"/>`; }
         if(s.k==="ccoil") g+=`<path d="M${xx+w/2-bw/2-4},${y+h+3} h${bw+8} v6 h-${bw+8} z" fill="${col}" opacity=".35"/>`;
         g+=label(xx+w/2,y+h+16,s.lbl,col); break; }
@@ -1637,6 +1756,16 @@ function drawDiagram(R,svgId,noteId){
     g+=`<text x="${cx}" y="${yTop-12}" text-anchor="middle" class="dl">Return fan</text>`;
     g+=`<text x="${cx}" y="${yTop+dh+13}" text-anchor="middle" class="ds">${rfDraw?"draw-through":"blow-through"}</text></g>`; }
   if(top){ const pr=pt("R"); if(pr) g+=`<text x="${W-24}" y="${yt+20}" text-anchor="end" class="ds">${fmt(pr.t)}°</text>`; }
+  /* two-stage AHU: by-pass duct over the cooling coil (and the heating coil on the coil branch), with its damper */
+  if(F.byp&&!F.noCc){ const cc=S.find(s=>s.k==="ccoil"&&s.cid==="cCc"), hc=S.find(s=>s.k==="hcoil"&&s.cid==="cRh"), xp=S.find(s=>s.k==="pt"&&s.lbl==="X");
+    if(cc){ const xa=cc.x+2, xe=(hc||cc).x+(hc||cc).w-2, yb=yBot+BYB, ya=yBot+BYB/2, bp=R&&!R.err&&R.byp, dx=cc.x+cc.w/2;
+      /* partition between by-pass channel (top) and coil branch (bottom) */
+      g+=`<line x1="${xa}" y1="${yb}" x2="${xe}" y2="${yb}" stroke="${CL.ink}" stroke-width="1.6"/>`;
+      /* by-pass damper above the cooling coil */
+      g+=`<rect x="${dx-22}" y="${yBot+3}" width="44" height="${BYB-6}" rx="2" fill="var(--surface)" stroke="${CL.ink}" stroke-width="1.2"/>`;
+      for(let i=0;i<4;i++){ const x0=dx-17+i*11; g+=`<line x1="${x0}" y1="${yb-6}" x2="${x0+6}" y2="${yBot+6}" stroke="${CL.ink}" stroke-width="1.5"/>`; }
+      g+=`<line x1="${xa}" y1="${ya}" x2="${dx-26}" y2="${ya}" stroke="${CL.ink}" stroke-width="1.2" stroke-dasharray="4 3"/><line x1="${dx+26}" y1="${ya}" x2="${xe+10}" y2="${ya}" stroke="${CL.ink}" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr)"/>`;
+      g+=`<text x="${dx}" y="${yBot-12}" text-anchor="middle" class="ds" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">By-pass damper${bp?` · ${fmt(bp.qb,0)} m³/h (${fmt((1-bp.s)*100,0)} %)`:""}</text>`; } }
   svg.innerHTML=g; navBar(svg,nav,unit);
   $(noteId||"diagNote").textContent=R&&!R.err?`Airflow: supply ${fmt(R.Q,0)} m³/h${R.fa?" (100% outdoor air)":` · outdoor air ${fmt(R.qOa,0)} m³/h · return ${fmt(R.qRet,0)} m³/h`} · relief/exhaust ${fmt(R.qRel,0)} m³/h. Numbers under the circles are dry bulb / dew point at that point.`:"";
 }
@@ -1646,7 +1775,7 @@ const PROC={I:"Indirect evaporative cooling (sensible)",E:"Direct evaporative co
 function processModel(R){
   const p=R.p;
   /* design (nominal) airflow of each stream, constant along the stream; the mass flow is what the energy balance uses */
-  const flowOf=code=>code==="OA"||code==="OA'"||code==="OH"?R.qOa:code==="R"?R.qRet:R.Q;
+  const flowOf=code=>code==="OA"||code==="OA'"||code==="OH"?R.qOa:code==="R"?R.qRet:R.byp&&(code==="C"||code==="RH")?R.Qc:R.Q;
   const same=(a,b)=>Math.abs(a.t-b.t)<1e-6&&Math.abs(a.W-b.W)<1e-9;
   const keep=["P","RH","H","C1","C","C2","I","E"];
   const noOa=!R.fa&&!(R.qOa>0); /* 0 % outdoor air: the unit takes return air only (no outdoor-air stream, no mixing) */
@@ -1660,7 +1789,8 @@ function processModel(R){
   for(let i=1;i<nodes.length;i++){
     const a=nodes[i-1], b=nodes[i];
     if(b.code==="M"){ procs.push({at:i,type:"mix",name:"Air mixing",s1:a,s2:retNode,q1:R.qOa,q2:R.Q-R.qOa}); continue; }
-    const m=b.code==="OA'"||b.code==="OH"?R.mOa:R.m, cool=["C1","C","C2","I"].includes(b.code);
+    if(b.code==="X"&&R.byp){ const bp=Object.assign(node(R.CI),{code:"BP",desc:"By-passed mixed air",q:R.byp.qb}); procs.push({at:i,type:"mix",name:"Mixing coil air + by-pass",s1:a,s2:bp,q1:R.byp.qc,q2:R.byp.qb}); continue; }
+    const m=b.code==="OA'"||b.code==="OH"?R.mOa:R.byp&&(b.code==="C"||b.code==="RH")?R.m*R.byp.s:R.m, cool=["C1","C","C2","I"].includes(b.code);
     const qT=cool?-m*((a.h-b.h)-(a.W-b.W)*4.186*b.t):m*(b.h-a.h), qS=m*cpm(a.W)*(b.t-a.t), dW=m*(b.W-a.W)*3600;
     let name=PROC[b.code]||b.desc;
     if(b.code==="C") name=R.dx?"Cooling coil (DX)":"Cooling coil (chilled water)";
@@ -1669,6 +1799,7 @@ function processModel(R){
     if(b.code==="OH") name=R.hrNames.length?R.hrNames.join(" + "):"Energy recovery (bypassed)";
     if(b.code==="OA'") name=R.desOa?"Desiccant wheel":(R.hrNames.length?R.hrNames.join(" + "):"Energy recovery (bypassed)");
     if(b.code==="CI") name="Air handling before the cooling coil";
+    if(b.code==="RH"&&R.byp) name="Heating coil (coil branch)";
     const pc=R.pc;
     const extra=b.code==="E"&&R.evap?`ε ${fmt(R.evap.eff*100,0)} % · entering WB ${fmt(R.evap.tw)} °C · evaporation ${fmt(R.evap.ev,1)} L/h${R.evap.rec?`, bleed ${fmt(R.evap.bl,1)} L/h, make-up ${fmt(R.evap.make,1)} L/h`:""}`
       :b.code==="I"&&R.iec?`WBDE ${fmt(R.iec.eff*100,0)} % · secondary ${R.iec.sec==="ra"?"return":"outdoor"} air WB ${fmt(R.iec.tsSec)} °C, ${fmt(R.iec.qSec,0)} m³/h · water ${fmt(R.iec.make,1)} L/h`
@@ -1736,6 +1867,10 @@ function processSVG(R,PM){
       g+=T(xL,yR-8,`Exhaust ${q3(R.qRel)}`,{c:blue,s:9,b:1});
     }
   }
+  // two-stage AHU: by-pass around the cooling (and heating) coil to the mixing point X
+  if(R.byp){ const ci=N.findIndex(q=>q.code==="C"), xi=N.findIndex(q=>q.code==="X");
+    if(ci>0&&xi>ci){ const xa=xs[ci-1]+16, xb=xs[xi], yb=yL-66;
+      g+=`<path d="M${xa},${yL-11} V${yb} H${xb} V${yL-11}" fill="none" stroke="${ink}" stroke-width="1.3" marker-end="url(#pa)"/>`+T((xa+xb)/2,yb-5,`By-pass ${q3(R.byp.qb)} · coil ${q3(R.byp.qc)} (${fmt(R.byp.s*100,0)} %)`,{a:"middle",s:9,b:1}); } }
   // unit boxes (MAU / PAU and AHU), with the duct between them
   if(PM.gapAt){ const xa=xs[PM.gapAt-1], xb=xs[PM.gapAt]; g+=T((xa+xb)/2,yL-8,`${UPS()} supply → ${DNN()} OA inlet`,{a:"middle",s:9,c:mute}); }
   (PM.groups||[]).forEach((gr,i)=>{ const x1=xs[gr.a]-34, x2=xs[gr.b]+(i?34:56);
@@ -1844,6 +1979,7 @@ function drawChart(R){
     P.forEach(q=>{ if(!["OA","OA'","R"].includes(q.code)) chain.push(q); });
     const path=chain.filter(Boolean).map(s=>pos(s).map(v=>v.toFixed(1)).join(",")).join(" ");
     g+=`<polyline points="${path}" fill="none" stroke="var(--c-supply)" stroke-width="2"/>`;
+    if(R.byp){ const a=by("CI")||by("M"), b=by("X"); if(a&&b) g+=`<line x1="${pos(a)[0]}" y1="${pos(a)[1]}" x2="${pos(b)[0]}" y2="${pos(b)[1]}" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="5 4"/>`; }
     if(!R.fa){ const oa=by("OA"), oa2=by("OA'")||oa, m=by("M"), r=by("R");
       if(by("OA'")) g+=`<line x1="${pos(oa)[0]}" y1="${pos(oa)[1]}" x2="${pos(oa2)[0]}" y2="${pos(oa2)[1]}" stroke="var(--c-plenum)" stroke-width="2"/>`;
       if(m){ g+=`<line x1="${pos(oa2)[0]}" y1="${pos(oa2)[1]}" x2="${pos(r)[0]}" y2="${pos(r)[1]}" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="5 4"/>`; } }
@@ -2324,7 +2460,7 @@ function collectUnit(R,kind){
   const qty=Math.max(1,Math.round(n("qty",1)));
   /* component schedules */
   const sch={};
-  const dxMain=R.dx?{tag:tg("DX"), flow:r2(R.Q,0), qTot:r2(R.qTot,1), qSens:r2(R.qSens,1), eat, lat, adp:r2(R.adp,1), ref:$("dxRef").value,
+  const dxMain=R.dx?{tag:tg("DX"), flow:r2(R.Qc,0), qTot:r2(R.qTot,1), qSens:r2(R.qSens,1), eat, lat, adp:r2(R.adp,1), ref:$("dxRef").value,
     sst:r2(R.sst,1), sstReq:r2(R.sstReq,1), circ:Math.max(1,Math.round(n("dxCirc",2))), ctl:$("dxCtl").value,
     cu:$("dxCu").value.trim()||(/AHU/i.test(tag)?tag.replace(/AHU/i,"ACCU"):"ACCU-"+tag), cuKw:r2(R.cuKw,1), supply:SUP,
     remark:"Main cooling coil. One condensing unit per coil; input estimated from EER, confirm with the vendor."}:null;
@@ -2375,7 +2511,8 @@ function collectUnit(R,kind){
     pcType:R.pc?(R.pc.dx?"DX":"CHW"):NA, pcQ:R.pc?r2(R.pc.q,1):NA, pcFlow:R.pc&&!R.pc.dx?r2(R.pc.flow,2):NA, pcT:R.pc?(R.pc.dx?`SST ${fmt(R.pc.sst,1)}`:`${fmt(R.pc.ewt,1)} / ${fmt(R.pc.lwt,1)}`):NA,
     hwCap:c.rh?r2(R.qRh,1):NA, hwFlow:c.rh&&!rhElec?r2(R.hwFlow,2):NA, hwT:c.rh?(rhElec?"Electric":`${fmt(n("hwEwt",30),0)} / ${fmt(n("hwLwt",26),0)}`):NA, hwPd:c.rh&&!rhElec?`≤ ${fmt(n("hwWpd",60),0)}`:NA,
     yMix:R.fa?NA:YN(F.mixD), yWheel:YN(c.wheel), yPlate:YN(c.plate), yRa:YN(c.ra), yHp:YN(c.hp), yDes:YN(c.des), yPh:YN(c.ph), yHum:YN(c.hum), yUv:YN(c.uv), yAtt:YN(c.att), yRf:YN(c.rf), nAcc:R.nAcc,
-    pump:(R.pumps||[]).length?R.pumps.map(u=>pumpTagOf(tag)+(u.key==="CC"?"":"-"+u.key)).join(", "):NA, notes:R.notes.filter(x=>x[0]!=="ok").map(x=>x[1]).join("; "),
+    pump:(R.pumps||[]).length?R.pumps.map(u=>pumpTagOf(tag)+(u.key==="CC"?"":"-"+u.key)).join(", "):NA,
+    notes:[R.byp?`Two-stage: coil ${fmt(R.byp.qc,0)} m³/h (${fmt(R.byp.s*100,0)} %), by-pass ${fmt(R.byp.qb,0)} m³/h`:"",R.faAhus?`MAU serving ${mauAhuSel().join(", ")}`:"",...R.notes.filter(x=>x[0]!=="ok").map(x=>x[1])].filter(Boolean).join("; "),
     adp:r2(R.adp,1), twReq:r2(R.twReq,1),
     size, weight:r2(R.weight,0), floorLoad:r2(R.floorLoad,0), ex:elecGroups(R), elec:r2(R.elec,1), elFan:r2(R.elFan,1), elHeat:r2(R.elHeat,1), elOther:r2(R.elOther,2),
     sch, rooms:kind==="mau"?[]:rooms};
@@ -2588,6 +2725,10 @@ function applyGroup(gp,chwRows){
   set("roomT",crit.t); set("roomRH",crit.rh);
   if(crit.inputs&&crit.inputs.alt!=null) set("alt",parseFloat(crit.inputs.alt));
   set("ccT",min("Tc")); set("ccTd",min("tdS")); set("ts",min("Ts"));
+  /* room loads of the linked rooms: the totals go to the left panel (the air targets are then calculated from them) */
+  const sq=k=>rs.reduce((a,r)=>a+(isFinite(r[k])?r[k]:0),0), anyQ=rs.some(r=>isFinite(r.qs));
+  if(anyQ){ $("roomQs").value=String(r2(sq("qs"),2)); $("roomQl").value=String(r2(rs.reduce((a,r)=>a+(isFinite(r.ql)?r.ql:(isFinite(r.mw)?r.mw/3600*2501:0)),0),2)); }
+  else { $("roomQs").value=""; $("roomQl").value=""; }
   const cw=chwRows.filter(c=>rs.some(r=>r.id&&r.id===c.id));
   if(cw.length){ const tw=Math.min(...cw.map(c=>c.tw).filter(isFinite)); const dt=cw[0].dtw;
     if(isFinite(tw)){ const e=Math.floor(tw*2)/2; set("ewt",e); if(isFinite(dt)) set("lwt",e+dt); } }
@@ -2777,7 +2918,7 @@ function dFill(){
   const d=curDraft(), n=DR.list.length;
   $("draftNote").innerHTML=inSum(d)?`<strong>In the summary</strong> as ${esc(d.sumKey)}: changes update the schedule automatically.`
     :`<strong>Draft</strong> — kept here for comparison, not in the schedule. Press “+ Add to summary” (tab 2) to schedule it.`+(n>1?` ${n} working AHUs.`:"");
-  $("draftDel").disabled=n<2;
+  $("draftDel").disabled=!n;
 }
 function dGo(d){ DR.cur=d.id; setInputs(Object.assign({},defaults,d.inputs||{})); SUMMARY.setActive(inSum(d)?d.sumKey:null); update(); }
 function uniqTag(t){ const used=new Set([...DR.list.map(dTag),...SUMMARY.rows.map(r=>r.id)]); if(!used.has(t)) return t; let i=2; while(used.has(`${t}-${i}`)) i++; return `${t}-${i}`; }
@@ -2790,9 +2931,30 @@ $("draftSel").addEventListener("change",()=>{ const d=DR.list.find(x=>x.id===$("
 $("draftNew").addEventListener("click",()=>{ const d={id:dId(),sumKey:null,inputs:Object.assign({},defaults,{ahuId:uniqTag("AHU-NEW")})}; DR.list.push(d); dGo(d); showView("config"); toast(`New AHU ${dTag(d)} (draft)`); });
 $("draftCopy").addEventListener("click",()=>{ const src=curDraft(), inp=getInputs(); inp.ahuId=uniqTag(`${inp.ahuId||"AHU"} (copy)`);
   const d={id:dId(),sumKey:null,inputs:inp}; DR.list.splice(DR.list.indexOf(src)+1,0,d); dGo(d); toast(`Copied to ${inp.ahuId} (draft) — not in the schedule`); });
-$("draftDel").addEventListener("click",()=>{ const d=curDraft(); if(!d||DR.list.length<2) return;
-  if(!confirm(`Delete working AHU “${dTag(d)}”?${inSum(d)?" It stays in the summary; use Remove there to take it out of the schedule.":""}`)) return;
-  const i=DR.list.indexOf(d); DR.list.splice(i,1); dGo(DR.list[Math.min(i,DR.list.length-1)]); toast(`Deleted ${dTag(d)}`); });
+/* Delete: tick the working AHUs to delete (All / None); scheduled ones stay in the summary until removed there */
+$("draftDel").addEventListener("click",()=>{
+  let dlg=document.getElementById("delDlg"); if(dlg) dlg.remove();
+  dlg=document.createElement("dialog"); dlg.id="delDlg"; dlg.className="dlg";
+  const L=DR.list, sel=new Set([DR.cur]);
+  dlg.innerHTML=`<form method="dialog" class="dlg-body" style="max-width:620px"><h2>Delete working AHUs</h2>
+    <p class="note">Tick the AHUs to delete. An AHU that is in the summary stays in the schedule (use Remove in the summary to take it out); only its working copy is deleted.</p>
+    <fieldset><legend>Working AHUs <button class="lnk" type="button" data-dall="1">All</button> · <button class="lnk" type="button" data-dall="0">None</button></legend>
+      <div class="cmp-list" style="max-height:320px">${L.map((d,i)=>`<label class="cmp-opt"><input type="checkbox" data-del value="${esc(d.id)}"${sel.has(d.id)?" checked":""}> <span>${i+1}. ${esc(dTag(d))}${d.inputs&&d.inputs.ahuType?" · "+esc(d.inputs.ahuType):""} <small>· ${inSum(d)?"in summary":"draft"}${d.id===DR.cur?" · open now":""}</small></span></label>`).join("")}</div></fieldset>
+    <p class="note" id="delCnt"></p>
+    <div class="btns" style="justify-content:flex-end"><button class="btn ghost" value="cancel" type="submit">Cancel</button><button class="btn danger" type="button" id="delGo">Delete</button></div></form>`;
+  document.body.appendChild(dlg);
+  const cnt=()=>{ const k=dlg.querySelectorAll("[data-del]:checked").length; dlg.querySelector("#delCnt").textContent=k?`${k} of ${L.length} selected${k===L.length?" – a new empty AHU is started afterwards":""}.`:"Nothing selected."; dlg.querySelector("#delGo").disabled=!k; };
+  dlg.addEventListener("change",cnt);
+  dlg.addEventListener("click",e=>{ const b=e.target.closest("[data-dall]"); if(!b) return; dlg.querySelectorAll("[data-del]").forEach(c=>c.checked=b.dataset.dall==="1"); cnt(); });
+  dlg.querySelector("#delGo").addEventListener("click",()=>{
+    const ids=new Set([...dlg.querySelectorAll("[data-del]:checked")].map(c=>c.value)); if(!ids.size) return;
+    const names=L.filter(d=>ids.has(d.id)).map(dTag), curGone=ids.has(DR.cur), i0=L.findIndex(d=>d.id===DR.cur);
+    DR.list=L.filter(d=>!ids.has(d.id)); dlg.close();
+    if(!DR.list.length){ const d={id:dId(),sumKey:null,inputs:Object.assign({},defaults,{ahuId:uniqTag("AHU-NEW")})}; DR.list.push(d); dGo(d); }
+    else if(curGone) dGo(DR.list[Math.min(Math.max(0,i0),DR.list.length-1)]); else { dPersist(); dFill(); }
+    toast(`Deleted ${names.length}: ${names.slice(0,4).join(", ")}${names.length>4?"…":""}`); });
+  cnt(); if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
+});
 $("addSumBtn").addEventListener("click",()=>{ const d=curDraft(); if(d&&SUMMARY.active&&SUMMARY.rows.some(r=>SUMMARY.keyOf(r)===SUMMARY.active)){ dMark(SUMMARY.active); dFill(); } });
 const SYS_TXT=v=>{ const o=document.querySelector(`[data-sys="${v}"]`); return o?o.textContent.trim():v||"—"; };
 /* Compare: tick the AHUs and the items to compare; the choice is remembered in this browser */
@@ -2846,6 +3008,21 @@ $("draftCmp").addEventListener("click",()=>{
 
 function update(){ render(); save(); if(typeof SUMMARY!=="undefined"&&SUMMARY) SUMMARY.sync(); dStore(); }
 $("rooms").addEventListener("input",()=>{ $("roomsData").value=""; });
+/* MAU serving several AHUs: tick list, All / None, and sending the MAU supply condition to the AHUs served */
+document.addEventListener("change",e=>{ if(!e.target.matches("[data-faahu]")) return;
+  const v=[...document.querySelectorAll("[data-faahu]:checked")].map(c=>c.value); $("mauAhus").value=JSON.stringify(v); update(); });
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-faall]");
+  if(a){ $("mauAhus").value=JSON.stringify(a.dataset.faall==="1"?ahuPool().map(x=>x.tag):[]); update(); return; }
+  if(e.target.id!=="faPush") return;
+  const R=last; if(!R||R.err) return;
+  const db=String(r2(R.S.t,2)), wb=String(r2(wetbulb(R.S.t,R.S.W,R.p),2)), me=DR.cur, tags=mauAhuSel(); let k=0;
+  if(!confirm(`Set the outdoor-air source of ${tags.length} AHU${tags.length>1?"s":""} (${tags.join(", ")}) to “MAU (pre-treated)” at ${db} °C DB / ${wb} °C WB and recalculate them?`)) return;
+  tags.forEach(tag=>{ let d=DR.list.find(x=>dTag(x)===tag);
+    if(!d){ const r=SUMMARY.rows.find(x=>x.id===tag); if(!r||!r.inputs) return; d={id:dId(),sumKey:SUMMARY.keyOf(r),inputs:r.inputs}; DR.list.push(d); }
+    d.inputs=Object.assign({},d.inputs||{},{oaSrc:"mau",oaDb:db,oaWb:wb}); dGo(d); k++; });
+  const back=DR.list.find(x=>x.id===me); if(back) dGo(back);
+  toast(`MAU supply ${db} °C / WB ${wb} °C sent to ${k} AHU${k>1?"s":""}`); });
 /* dry-coil chilled-water recommendation: apply only when the user clicks (keeps the CHW ΔT) */
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-chwrec]"); if(!b) return;
   const t=parseFloat(b.dataset.chwrec), dt=parseFloat(b.dataset.chwdt), fe=b.dataset.fe||"ewt", fl=b.dataset.fl||"lwt"; if(!isFinite(t)||!$(fe)) return;
@@ -2856,6 +3033,41 @@ $("resetBtn").addEventListener("click",()=>{ setInputs(defaults); update(); });
 load(); dInit();
 const h=location.hash.slice(1); if(VIEWS.includes(h)) view=h;
 showView(view); update();
+window.__PROJ={prefix:"hvac-ahu-",app:"hvac-ahu",ext:".ahu.json",def:"ahu-project",title:"AHU tool",what:"working AHUs, summary schedules, air flow balance, settings",flush:()=>{ save(); dStore(); }};
+/* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
+(function(){
+  const P=window.__PROJ;
+  const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
+  const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
+  const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
+  const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
+  const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
+  document.getElementById("projSave").addEventListener("click",()=>{
+    flush();
+    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return;
+    const name=nm.trim()||P.def; try{ localStorage.setItem(P.prefix+"project-name",name); }catch(e){}
+    const data={}; keys().forEach(k=>{ data[k]=localStorage.getItem(k); });
+    const doc={app:P.app,format:1,name,saved:new Date().toISOString(),data};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:"application/json"}));
+    const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext}`);
+  });
+  const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
+  document.getElementById("projOpen").addEventListener("click",()=>fi.click());
+  fi.addEventListener("change",async()=>{ const f=fi.files[0]; fi.value=""; if(!f) return;
+    let doc; try{ doc=JSON.parse(await f.text()); }catch(e){ alert("This file is not a project file (.json could not be read)."); return; }
+    if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+    if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+    if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+    try{ Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") localStorage.setItem(k,doc.data[k]); }); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); }
+    catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+    location.reload(); });
+  document.getElementById("projNew").addEventListener("click",()=>{
+    if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); });
+  show();
+})();
 })();
 
 </script>
