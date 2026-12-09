@@ -132,6 +132,8 @@ code{background:#eef2f7;padding:0 3px;border-radius:3px}
  <div class="bar" id="floorBar"></div>
  <div class="bar">
   <button id="bAddRoom">+ Add room</button>
+  <button id="bUpRoom" title="Move the ticked rooms up (order in the BOD table and exports)">▲</button>
+  <button id="bDnRoom" title="Move the ticked rooms down">▼</button>
   <button id="bDelRoom" class="dng">Delete selected</button>
   <button id="bApplyType" title="Fill empty parameters from the room-type library (by room name)">⚙ Apply room types</button>
   <span class="sep"></span>
@@ -413,6 +415,11 @@ $('#floorBar').addEventListener('click',async e=>{const c=e.target.closest('.chi
   if(!o)return;const f=B.newFloor(o.n||n+'F',o.l,+o.h||3);if(o.cp)f.notes=clone(B.curFloor().notes);B.S.floors.push(f);B.S.cur=f.id;B.save();render();renderSettings();}
  if(e.target.id==='bSortNo'){const fl=B.curFloor();const rs=B.S.rooms.filter(r=>r.floor===fl.id).sort((a,b)=>String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));B.S.rooms=B.S.rooms.filter(r=>r.floor!==fl.id).concat(rs);B.save();render();}});
 $('#bAddRoom').onclick=()=>{const fl=B.curFloor();const r=B.newRoom(fl.id,{height:fl.defH||'',src:{height:'def'}});B.S.rooms.push(r);B.save();render();const td=$(`tr[data-u="${r.uid}"] td[data-k="no"]`);if(td){td.focus();td.scrollIntoView({block:'nearest'});}};
+/* ▲ ▼ : move the ticked rooms of the current floor one place up / down (they move together) */
+const mvRooms=d=>{if(!selRows.size)return toast('Tick the rooms to move first.');const fl=B.curFloor(),all=B.S.rooms,ix=all.map((r,i)=>r.floor===fl.id?i:-1).filter(i=>i>=0),L=ix.map(i=>all[i]);
+ const p=L.map((r,i)=>selRows.has(r.uid)?i:-1).filter(i=>i>=0);if(!p.length)return toast('Tick rooms of this floor first.');if(d<0?p[0]===0:p[p.length-1]===L.length-1)return toast(d<0?'Already at the top':'Already at the bottom');
+ (d<0?p:p.slice().reverse()).forEach(i=>{const j=i+d;[L[i],L[j]]=[L[j],L[i]];});ix.forEach((k,n)=>all[k]=L[n]);B.save();render();};
+$('#bUpRoom').onclick=()=>mvRooms(-1);$('#bDnRoom').onclick=()=>mvRooms(1);
 $('#bDelRoom').onclick=async()=>{if(!selRows.size)return toast('Tick the rooms to delete first.');if(!await ask(`<h3>Delete ${selRows.size} room(s)?</h3><p class="sm">They stay in earlier revisions and appear as “Removed” in the next revision.</p>`,'Delete'))return;B.S.rooms=B.S.rooms.filter(r=>!selRows.has(r.uid));selRows.clear();B.save();render();};
 $('#bApplyType').onclick=async()=>{const fl=B.curFloor();let rs=B.S.rooms.filter(r=>r.floor===fl.id);if(selRows.size)rs=rs.filter(r=>selRows.has(r.uid));
  const o=await ask(`<h3>Apply room types</h3><p class="sm">Rooms: ${rs.length} (${selRows.size?'ticked':'all on '+esc(fl.name)}). The type is found from the room name (see Settings → Room-type library).</p><label class="inl"><input type="checkbox" name="ov">Overwrite parameters that are already filled</label>`,'Apply');if(!o)return;
