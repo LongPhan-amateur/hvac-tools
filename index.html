@@ -244,6 +244,16 @@ tr.units th{font-weight:400;font-style:italic;color:var(--accent);text-transform
 th.grp{text-align:center}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 .btn.mv{padding:2px 5px;min-width:0;font-size:11px;line-height:1}
+.tbx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:.78rem;margin:2px 0 6px;color:var(--muted)}
+.tbx label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+.tbx select{font-size:.78rem;padding:1px 4px;width:auto}
+.tbx .tbx-t{font-weight:600;color:var(--ink)}
+.tnotes{font-size:.78rem;color:var(--muted);margin:6px 0 2px;padding-left:1.6em;max-width:1400px}
+.tnotes li{margin:2px 0}
+table.sum td.frz,table.sum th.frz{position:sticky;z-index:1;background:var(--surface)}
+table.sum thead th.frz{z-index:4}
+table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
+.sum-coll{display:none!important}
 </style>
 </head>
 <body>
@@ -1006,7 +1016,7 @@ const EXPORT=(function(){
         const cls=typeof v==="number"?"n":(["Pass","Note","Fail"].includes(v)?v:(s.cols[i].c?"c":""));
         return `<td class="${cls}">${xe(t)}</td>`; }).join("")}</tr>`).join("");
       return `<section${si?' class="brk"':""}><h1>${xe(s.title)}</h1><p class="sub">${xe(s.subtitle||o.subtitle||"")}</p>
-<table><thead>${headHTML(s.cols,false)}</thead><tbody>${rows}</tbody></table></section>`;
+<table><thead>${headHTML(s.cols,false)}</thead><tbody>${rows}</tbody></table>${s.notes&&s.notes.length?`<ol class="tn">${s.notes.map(x=>`<li>${xe(x)}</li>`).join("")}</ol>`:""}</section>`;
     }).join("");
     const paper=o.paper||(big?"A3":"A4");
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${xe(o.file.replace(/\.xlsx$/,""))}</title><style>
@@ -1029,6 +1039,7 @@ tr{page-break-inside:avoid}
 section.brk{page-break-before:always}
 .Pass{color:#1d7548;font-weight:700}.Note{color:#9a5c00;font-weight:700}.Fail{color:#b0281f;font-weight:700}
 .foot{margin-top:8pt;color:#5a6a77;font-size:7pt}
+ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
 </style></head><body>${body}<p class="foot">${xe(o.footer||"")}</p></body></html>`;
   }
   function pdf(o){
@@ -1046,7 +1057,7 @@ section.brk{page-break-before:always}
 (function(){
   if(window.__sumHl) return; window.__sumHl=1;
   const st=document.createElement("style");
-  st.textContent="table.sum tbody td.hl-r,table.sum tbody td.hl-c{background:rgba(28,90,133,.10)!important}table.sum tbody td.hl-x{background:rgba(28,90,133,.24)!important;box-shadow:inset 0 0 0 1.5px rgba(28,90,133,.75)}table.sum thead th.hl-h{background:rgba(28,90,133,.20)!important}";
+  st.textContent="table.sum tbody td.hl-r,table.sum tbody td.hl-c{background:rgba(28,90,133,.10)!important}table.sum tbody td.hl-x{background:rgba(28,90,133,.24)!important;box-shadow:inset 0 0 0 1.5px rgba(28,90,133,.75)}table.sum thead th.hl-h{background:#d3dfe9!important}table.sum tbody td.frz.hl-r,table.sum tbody td.frz.hl-c{background:linear-gradient(rgba(28,90,133,.10),rgba(28,90,133,.10)),var(--surface)!important}";
   document.head.appendChild(st);
   let cur=null;
   const clear=()=>{ if(!cur) return; cur.querySelectorAll(".hl-r,.hl-c,.hl-x,.hl-h").forEach(e=>e.classList.remove("hl-r","hl-c","hl-x","hl-h")); cur=null; };
@@ -1087,6 +1098,51 @@ function makeSummary(cfg){
   const dateStr=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const tables=cfg.tables||[{headId:cfg.headId, bodyId:cfg.bodyId, cols:cfg.cols, title:cfg.title, sheet:"Summary", records:all=>all, actions:true}];
   const recs=t=>{ const out=[]; t.records(rows).forEach((r,i)=>out.push(r.__i==null?Object.assign({__i:i},r):r)); return out; };
+  /* table view options (kept per table in this browser): hidden column groups, frozen columns, collapsed */
+  let UI={hide:{},frz:{},col:{}}; try{ const o=JSON.parse(localStorage.getItem(cfg.key+"-ui")||"{}"); UI={hide:o.hide||{},frz:o.frz||{},col:o.col||{}}; }catch(e){}
+  const saveUI=()=>{ try{ localStorage.setItem(cfg.key+"-ui",JSON.stringify(UI)); }catch(e){} };
+  const hidOf=h=>new Set(UI.hide[h]||[]);
+  const visC=(h,cols,keepBelow)=>{ const hs=hidOf(h); return cols.filter(c=>!(c.g&&hs.has(c.g))&&(keepBelow||!c.below)); };
+  const tcols=t=>visC(t.headId,t.cols,false), xcols=t=>visC(t.headId,t.cols,true);
+  const frzOf=t=>UI.frz[t.headId]!=null?UI.frz[t.headId]:(t.freezeCols!=null?t.freezeCols:(cfg.freezeDefault!=null?cfg.freezeDefault:1));
+  const tagOf=r=>r.id||r.ahu||r.tag||r.name||(r.no!=null?"#"+r.no:"");
+  /* notes column(s) marked below:1 are listed under the table instead of inside it */
+  const notesOf=(t,list)=>{ const bc=t.cols.filter(c=>c.below); if(!bc.length) return []; const out=[];
+    list.filter(r=>!r.__gap).forEach(r=>{ const txt=bc.map(c=>r[c.k]).filter(v=>v!=null&&v!==""&&v!=="—").join("; "); if(txt) out.push({tag:tagOf(r),txt}); }); return out; };
+  function tBar(t){
+    const wrap=$(t.headId).closest(".tbl-wrap"); if(!wrap) return;
+    let b=document.getElementById("tb-"+t.headId);
+    if(!b){ b=document.createElement("div"); b.id="tb-"+t.headId; b.className="tbx"; wrap.parentNode.insertBefore(b,wrap); }
+    const groups=[...new Set(t.cols.map(c=>c.g).filter(Boolean))], hs=hidOf(t.headId), coll=!!UI.col[t.headId], nf=frzOf(t);
+    const maxF=Math.min(8,tcols(t).length-1);
+    b.innerHTML=`<button class="btn ghost sm" type="button" data-tbc="${t.headId}" title="${coll?"Show":"Hide"} this table" aria-expanded="${!coll}">${coll?"▸ Show table":"▾ Hide table"}</button>`+
+      (coll?"":(groups.length?`<span class="tbx-t">Columns:</span>${groups.map(g=>`<label><input type="checkbox" data-tbg="${t.headId}" value="${esc(g)}"${hs.has(g)?"":" checked"}> ${esc(g.charAt(0)+g.slice(1).toLowerCase())}</label>`).join("")}`:"")+
+      `<label><span class="tbx-t">Freeze</span><select data-tbf="${t.headId}" aria-label="Frozen columns">${Array.from({length:Math.max(1,maxF+1)},(_,i)=>`<option value="${i}"${i===Math.min(nf,maxF)?" selected":""}>${i?`first ${i} column${i>1?"s":""}`:"none"}</option>`).join("")}</select></label>`);
+    wrap.classList.toggle("sum-coll",coll);
+    const fb=document.getElementById("fb-"+t.headId); if(fb&&coll) fb.classList.add("hidden");
+  }
+  function nBox(t,list){
+    const wrap=$(t.headId).closest(".tbl-wrap"); if(!wrap) return;
+    let b=document.getElementById("nb-"+t.headId); const N=notesOf(t,list);
+    if(!b){ b=document.createElement("ol"); b.id="nb-"+t.headId; b.className="tnotes"; wrap.parentNode.insertBefore(b,wrap.nextSibling); }
+    b.innerHTML=N.map(x=>`<li><b>${esc(x.tag)}</b>: ${esc(x.txt)}</li>`).join("");
+    b.classList.toggle("hidden",!N.length||!!UI.col[t.headId]);
+  }
+  /* freeze the first n data columns (plus the ▲ ▼ Load ✕ column): sticky cells, positions taken from the layout */
+  function freeze(t){
+    const tb=$(t.headId).closest("table"); if(!tb) return;
+    tb.querySelectorAll(".frz").forEach(c=>{ c.classList.remove("frz","frz-last"); c.style.left=""; });
+    if(window.ResizeObserver&&!tb.__ro){ tb.__ro=new ResizeObserver(()=>{ try{ freeze(t); }catch(e){} }); tb.__ro.observe(tb); }
+    const n=Math.min(frzOf(t),tcols(t).length-1), first=$(t.bodyId).querySelector("tr:not(.grp-gap)"); if(!n||!first||!first.offsetWidth) return;
+    const cells=[...first.children], k=n+(t.actions?1:0); if(cells.length<k) return;
+    const x0=cells[0].offsetLeft, edge=cells[k-1].offsetLeft+cells[k-1].offsetWidth;
+    tb.querySelectorAll("thead th, tbody td").forEach(c=>{ const l=c.offsetLeft, r=l+c.offsetWidth; if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
+  }
+  document.addEventListener("click",e=>{ const b=e.target.closest("[data-tbc]"); if(!b||!tblOf(b.dataset.tbc)) return; const h=b.dataset.tbc; UI.col[h]=!UI.col[h]; if(!UI.col[h]) delete UI.col[h]; saveUI(); render(); });
+  document.addEventListener("change",e=>{ const g=e.target.closest("[data-tbg]"), f=e.target.closest("[data-tbf]");
+    if(g&&tblOf(g.dataset.tbg)){ const h=g.dataset.tbg, hs=hidOf(h); if(g.checked) hs.delete(g.value); else hs.add(g.value); UI.hide[h]=[...hs]; saveUI(); render(); }
+    if(f&&tblOf(f.dataset.tbf)){ UI.frz[f.dataset.tbf]=+f.value; saveUI(); render(); } });
+  window.addEventListener("resize",()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
 
   /* header filters (Excel-like): ▾ on Room ID / name / case / tag columns; shown rows and exports follow the filter */
   const FKEYS=cfg.filterKeys||["id","name","equip"];
@@ -1162,16 +1218,18 @@ function makeSummary(cfg){
     $(cfg.wrapId).classList.toggle("hidden",!has);
     cfg.buttons.forEach(id=>$(id).disabled=!has);
     tables.forEach(t=>{
-      $(t.headId).innerHTML=EXPORT.headHTML(t.cols,t.actions,fBtn(t));
+      const vc=tcols(t); $(t.headId).innerHTML=EXPORT.headHTML(vc,t.actions,fBtn(t));
       const all=recs(t), shown=applyF(t.headId,all); fBar(t,shown.filter(r=>!r.__gap).length,all.filter(r=>!r.__gap).length);
       $(t.bodyId).innerHTML=shown.map(r=>`<tr>
-        ${t.actions?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="-1" title="Move up (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} up">▲</button><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="1" title="Move down (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} down">▼</button><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
-        ${t.cols.map(c=>{ const v=r[c.k];
+        ${t.actions&&r.__noAct?"<td></td>":""}${t.actions&&!r.__noAct?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="-1" title="Move up (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} up">▲</button><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="1" title="Move down (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} down">▼</button><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
+        ${vc.map(c=>{ const v=r[c.k];
           if(c.k==="result") return `<td><span class="pill ${v==="Pass"?"ok":v==="Note"?"warn":"bad"}">${esc(v)}</span></td>`;
           return `<td class="${typeof v==="number"?"r num":(c.c?"ctr":"")}">${esc(EXPORT.cellText(v,c.fmt))}</td>`; }).join("")}
       </tr>`).join("");
+      tBar(t); nBox(t,shown);
     });
     if(cfg.onRender) cfg.onRender(rows);
+    requestAnimationFrame(()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
   }
   function put(r){ // add or replace by key (Room ID, Room ID + case, AHU tag); returns true when replaced
     const k=keyOf(r), i=k?rows.findIndex(x=>keyOf(x)===k):-1;
@@ -1206,13 +1264,13 @@ function makeSummary(cfg){
     rows=[]; setActive(null); persist(); render();
   });
   const sub=()=>`${rows.length} ${cfg.unit||"room"}${rows.length>1?"s":""} · exported ${dateStr()}${cfg.subtitle?" · "+cfg.subtitle():""}`;
-  const table=t=>applyF(t.headId,recs(t)).map(r=>t.cols.map(c=>r[c.k]));
+  const table=(t,cols)=>applyF(t.headId,recs(t)).map(r=>(cols||t.cols).map(c=>r[c.k]));
   $(cfg.xlsxId).addEventListener("click",()=>{ if(!rows.length) return;
-    EXPORT.xlsx({file:`${cfg.file}_${dateStr()}.xlsx`, sheets:tables.map(t=>({sheet:t.sheet||"Summary", title:t.title, subtitle:sub(), cols:t.cols, rows:table(t), paper:t.paper, freezeCols:t.freezeCols}))});
+    EXPORT.xlsx({file:`${cfg.file}_${dateStr()}.xlsx`, sheets:tables.map(t=>({sheet:t.sheet||"Summary", title:t.title, subtitle:sub(), cols:xcols(t), rows:table(t,xcols(t)), paper:t.paper, freezeCols:t.freezeCols}))});
   });
   $(cfg.pdfId).addEventListener("click",()=>{ if(!rows.length) return;
     EXPORT.pdf({file:`${cfg.file}_${dateStr()}.xlsx`, subtitle:sub(), footer:cfg.footer, paper:cfg.paper,
-      sections:tables.map(t=>({title:t.title, cols:t.cols, rows:table(t)}))});
+      sections:tables.map(t=>({title:t.title, cols:tcols(t), rows:table(t,tcols(t)), notes:notesOf(t,applyF(t.headId,recs(t))).map(x=>`${x.tag}: ${x.txt}`)}))});
     toast("Choose “Save as PDF” in the print dialog");
   });
   render();
@@ -1226,7 +1284,7 @@ function makeSummary(cfg){
     rows[i]=r; persist(); render();
   }
   if(rows.length&&cfg.beforePersist){ cfg.beforePersist(rows); render(); }
-  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
+  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
 }
 
 /* Link dialog: pick rooms from the dew point tool's summary (all / by Room ID / by AC equipment) */
