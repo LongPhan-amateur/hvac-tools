@@ -209,6 +209,7 @@ td.ctr{text-align:center}
 tr.units th{font-weight:400;font-style:italic;color:var(--accent);text-transform:none}
 th.grp{text-align:center}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+.btn.mv{padding:2px 5px;min-width:0;font-size:11px;line-height:1}
 </style>
 </head>
 <body>
@@ -788,7 +789,7 @@ function makeSummary(cfg){
       $(t.headId).innerHTML=EXPORT.headHTML(t.cols,t.actions,fBtn(t));
       const all=recs(t), shown=applyF(t.headId,all); fBar(t,shown.filter(r=>!r.__gap).length,all.filter(r=>!r.__gap).length);
       $(t.bodyId).innerHTML=shown.map(r=>`<tr>
-        ${t.actions?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
+        ${t.actions?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="-1" title="Move up (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} up">▲</button><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="1" title="Move down (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} down">▼</button><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
         ${t.cols.map(c=>{ const v=r[c.k];
           if(c.k==="result") return `<td><span class="pill ${v==="Pass"?"ok":v==="Note"?"warn":"bad"}">${esc(v)}</span></td>`;
           return `<td class="${typeof v==="number"?"r num":(c.c?"ctr":"")}">${esc(EXPORT.cellText(v,c.fmt))}</td>`; }).join("")}
@@ -807,8 +808,18 @@ function makeSummary(cfg){
     const n=rows.length, lbl=cfg.unit||"room";
     toast(`${rep?"Updated":"Added"} ${r.id||lbl} ${rep?"in":"to"} the summary (${n} ${lbl}${n>1?"s":""})`);
   }
+  /* ▲ ▼ : move a row (or its whole group, e.g. all cases of a room) one place up or down; the order is kept for every table and export */
+  function move(i,d){
+    const gk=cfg.groupOf||null, blocks=[];
+    rows.forEach((r,j)=>{ const k=gk?String(gk(r)):"#"+j; const b=gk&&blocks.find(x=>x.k===k); if(b) b.r.push(r); else blocks.push({k,r:[r]}); });
+    const bi=blocks.findIndex(b=>b.r.includes(rows[i])), bj=bi+d;
+    if(bi<0||bj<0||bj>=blocks.length){ toast(d<0?"Already at the top":"Already at the bottom"); return; }
+    [blocks[bi],blocks[bj]]=[blocks[bj],blocks[bi]];
+    const flat=[]; blocks.forEach(b=>flat.push(...b.r)); rows.splice(0,rows.length,...flat); persist(); render();
+  }
   tables.filter(t=>t.actions).forEach(t=>$(t.bodyId).addEventListener("click",e=>{
-    const ld=e.target.closest("[data-load]"), rm=e.target.closest("[data-rm]");
+    const ld=e.target.closest("[data-load]"), rm=e.target.closest("[data-rm]"), mv=e.target.closest("[data-mv]");
+    if(mv){ move(+mv.dataset.mv,+mv.dataset.d); return; }
     if(ld){ const r=rows[+ld.dataset.load]; setActive(keyOf(r)); cfg.restore(r); toast(`Loaded ${r.id||cfg.unit||"room"}`); }
     if(rm){ const r=rows.splice(+rm.dataset.rm,1)[0]; if(keyOf(r)===active) setActive(null); persist(); render(); toast(`Removed ${r.id||cfg.unit||"room"}`); }
   }));
