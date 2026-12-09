@@ -303,6 +303,16 @@ table.bal{min-width:0}
 table.bal input.bi[type=number]{-moz-appearance:textfield;appearance:textfield;padding:3px 5px}
 table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .btn.mv{padding:2px 5px;min-width:0;font-size:11px;line-height:1}
+.tbx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:.78rem;margin:2px 0 6px;color:var(--muted)}
+.tbx label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+.tbx select{font-size:.78rem;padding:1px 4px;width:auto}
+.tbx .tbx-t{font-weight:600;color:var(--ink)}
+.tnotes{font-size:.78rem;color:var(--muted);margin:6px 0 2px;padding-left:1.6em;max-width:1400px}
+.tnotes li{margin:2px 0}
+table.sum td.frz,table.sum th.frz{position:sticky;z-index:1;background:var(--surface)}
+table.sum thead th.frz{z-index:4}
+table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
+.sum-coll{display:none!important}
 </style>
 </head>
 <body>
@@ -329,11 +339,11 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
       </div>
       <h2>AHU</h2>
       <div class="grid2">
-        <div class="field"><label for="ahuId"><span class="dnN">AHU</span> tag</label><div class="inp"><input id="ahuId" data-save type="text" value="F1/1F/AHU/001" autocomplete="off"><span class="pickw" title="Pick a saved AHU"><span aria-hidden="true">▾</span><select class="pick" data-pick="tag" aria-label="Pick a saved AHU by tag"></select></span></div></div>
+        <div class="field full"><label for="ahuId"><span class="dnN">AHU</span> tag</label><div class="inp"><input id="ahuId" data-save type="text" value="F1/1F/AHU/001" autocomplete="off"><span class="pickw" title="Pick a saved AHU"><span aria-hidden="true">▾</span><select class="pick" data-pick="tag" aria-label="Pick a saved AHU by tag"></select></span></div></div>
         <div class="field"><label for="ahuType"><span class="dnN">AHU</span> type</label><div class="inp"><input id="ahuType" data-save type="text" value="A1" autocomplete="off"><span class="pickw" title="Pick a saved AHU"><span aria-hidden="true">▾</span><select class="pick" data-pick="type" aria-label="Pick a saved AHU by type"></select></span></div></div>
-        <div class="field full"><label for="block">Block – floor</label><div class="inp"><input id="block" data-save type="text" value="F1 – Ground floor" autocomplete="off"></div></div>
         <div class="field"><label for="clean">Clean class</label><div class="inp"><select id="clean" data-save>
           <option>CNC</option><option>GRADE D</option><option selected>GRADE C</option><option>GRADE B</option><option>ISO 8</option><option>ISO 7</option><option>ISO 5</option><option>Comfort</option></select></div></div>
+        <div class="field full"><label for="block">Block – floor</label><div class="inp"><input id="block" data-save type="text" value="F1 – Ground floor" autocomplete="off"></div></div>
         <div class="field"><label for="qty">Quantity</label><div class="inp"><input id="qty" data-save type="number" step="1" min="1" value="1"><span class="u">set</span></div></div>
         <div class="field full"><label for="rooms">Rooms served (Room IDs)</label><div class="inp"><input id="rooms" data-save type="text" value="R-101" autocomplete="off"><span class="pickw" title="Pick a saved AHU"><span aria-hidden="true">▾</span><select class="pick" data-pick="rooms" aria-label="Pick a saved AHU by rooms served"></select></span></div></div>
         <div class="field full"><label for="pumpTag">Coil pump tag <small>(blank = automatic)</small></label><div class="inp"><input id="pumpTag" data-save type="text" value="" autocomplete="off" placeholder="auto"></div></div>
@@ -351,7 +361,7 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
         <div class="field"><label for="roomRH">Room RH, calculation</label><div class="inp"><input id="roomRH" data-save type="number" step="1" value="55"><span class="u">%</span></div></div>
         <div class="field"><label for="spT">Set point DB <small>(blank = calc.)</small></label><div class="inp"><input id="spT" data-save type="text" value="" placeholder="22 ± 2" autocomplete="off"><span class="u">°C</span></div></div>
         <div class="field"><label for="spRH">Set point RH <small>(blank = calc.)</small></label><div class="inp"><input id="spRH" data-save type="text" value="" placeholder="≤ 60" autocomplete="off"><span class="u">%</span></div></div>
-        <p class="note full" id="spNote" style="margin:0;grid-column:1/-1">Table 1 shows the set point; the calculation point (linked from the dew point tool) must cover it. Enter a value, a range (20–24, 22 ± 2) or a limit (≤ 60, ≥ 40).</p>
+        <p class="note full" id="spNote" style="margin:0;grid-column:1/-1">Table 1 shows the set point; the calculation point (linked from the dew point tool) must cover it. Enter a value, a range (20–24, 22 ± 2) or a limit (≤ 60, ≥ 40). <button class="lnk" type="button" id="spApply" title="Copy this set point (and the RH control) to the AHUs you tick">Apply to other AHUs…</button></p>
         <div class="field full"><label for="rhCtl">Room RH control</label><div class="inp"><select id="rhCtl" data-save><option value="ctl">Controlled (RH shown in schedules)</option><option value="no">No control (calculate at the RH above, schedule shows “No control”)</option></select></div></div>
         <div class="field"><label for="roomQs">Room sensible heat</label><div class="inp"><input id="roomQs" data-save type="number" step="any" value="" placeholder="—"><span class="u">kW</span></div></div>
         <div class="field"><label for="roomQl">Room latent heat</label><div class="inp"><input id="roomQl" data-save type="number" step="any" value="" placeholder="—"><span class="u">kW</span></div></div>
@@ -413,6 +423,8 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
           <p class="note" id="mauFlowNote"></p>
         </div>
         <div class="grid3">
+          <div class="field" data-faonly data-faahus><label for="mauCalc">Calculated airflow (Σ OA of the AHUs served)</label><div class="inp"><input id="mauCalc" type="number" readonly tabindex="-1"><span class="u">m³/h</span></div></div>
+          <div class="field" data-faonly data-faahus><label for="faSize">MAU sizing</label><div class="inp"><select id="faSize" data-save><option value="1x100" selected>1 × 100 % (supply = calculated)</option><option value="2x75">2 × 75 % (2 units, each 75 %)</option><option value="2x100">2 × 100 % (2 units, duty + standby)</option><option value="sf11">1 unit × safety factor 1.1</option><option value="sf12">1 unit × safety factor 1.2</option><option value="man">Supply airflow entered by hand</option></select></div></div>
           <div class="field" data-ahuonly><label for="qSa">Supply airflow</label><div class="inp"><input id="qSa" data-save type="number" step="10" value="12000"><span class="u">m³/h</span></div></div>
           <div class="field" data-recirc data-ahuonly><label for="oaMode">Outdoor air given as</label><div class="inp"><select id="oaMode" data-save><option value="pct">% of supply</option><option value="flow">Airflow</option></select></div></div>
           <div class="field" data-recirc data-ahuonly><label for="oaVal" id="oaValLbl">Outdoor air</label><div class="inp"><input id="oaVal" data-save type="number" step="1" value="20"><span class="u" id="oaValU">%</span></div></div>
@@ -430,6 +442,7 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
         <div class="grid3">
           <div class="field"><label for="ccT">Cooling coil leaving DB</label><div class="inp"><input id="ccT" data-save type="number" step="0.01" value="13"><span class="u">°C</span></div></div>
           <div class="field"><label for="ccTd">Cooling coil leaving dew point</label><div class="inp"><input id="ccTd" data-save type="number" step="0.01" value="12.5"><span class="u">°C</span></div></div>
+          <div class="field"><label for="ccTwb" title="Type the dew point or the wet bulb: the other one follows">Cooling coil leaving wet bulb</label><div class="inp"><input id="ccTwb" type="number" step="0.01"><span class="u">°C</span></div></div>
           <div class="field"><label for="ts" id="tsLbl">Supply air DB (at AHU outlet)</label><div class="inp"><input id="ts" data-save type="number" step="0.01" value="16"><span class="u">°C</span></div></div>
           <div class="field" data-autotgt><label for="ccDbApp">Coil leaving DB above its dew point</label><div class="inp"><input id="ccDbApp" data-save type="number" step="0.1" value="0.8"><span class="u">K</span></div></div>
           <div class="field full" data-autotgt data-nobyp><label for="ccMode">Coil leaving state (calculated targets)</label><div class="inp"><select id="ccMode" data-save><option value="sat" selected>Near saturation: required dew point + the ΔT above (reheat to the supply temperature) – selection</option><option value="line">Straight to the supply state when one coil line can reach it (valve-modulated, no reheat)</option></select></div></div>
@@ -558,6 +571,8 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
             <li><strong>Return fan, draw-through:</strong> sized for the exhaust air only (default) or for all the return air (Fan airflow).</li>
             <li><strong>Room loads → air targets:</strong> the room sensible and latent heat (left panel; when rooms are linked, the sum of the linked rooms) divided by the AHU quantity give the supply DB = t<sub>room</sub> − q<sub>s</sub> ÷ (ṁ·c<sub>p</sub>) and the supply humidity W = W<sub>room</sub> − q<sub>l</sub> ÷ (ṁ·h<sub>fg</sub>). The cooling coil leaves at that dew point, about 95 %RH, but not warmer than the supply less the draw-through fan heat; the reheat makes up the difference. Choose “Entered by hand” to type the targets.</li>
             <li><strong>Two-stage AHU (coil by-pass):</strong> after the mixing box and filters, a share s of the mixed air passes the cooling coil (leaving near the apparatus dew point: CHW EWT + 2.5 K dew point, + 0.8 K dry bulb, when calculated) and the heating coil; the rest by-passes them through a damper and mixes again before the supply fan. s = max(latent need, sensible need): s·W<sub>coil</sub> + (1 − s)·W<sub>mix</sub> = W<sub>supply</sub> and s·t<sub>coil</sub> + (1 − s)·t<sub>mix</sub> = supply − fan heat; the heating coil raises the coil branch so that the mix reaches the supply temperature. Cooling and heating coils are sized for the coil airflow only. Wrap-around coils, a desiccant after the coil and a post-cooling coil are not used in this system.</li>
+            <li><strong>MAU serving AHUs:</strong> calculated airflow = Σ (outdoor air × quantity) of the AHUs ticked; the supply airflow follows the MAU sizing (1 × 100 %, 2 × 75 %, 2 × 100 % duty + standby, × 1.1, × 1.2) or is typed. 100 % outdoor-air units are listed in the MAU schedule, not in Table 1.</li>
+            <li><strong>Summary tables:</strong> ▾ hides or shows a table; the Columns ticks choose the column groups shown (and exported); Freeze keeps the first columns in view while scrolling sideways; the notes of each unit are listed under its table (and in the PDF), Excel keeps a NOTES column.</li>
             <li><strong>By-pass – three operating cases:</strong> the coil-air share s = max(latent need, sensible need), with latent need = (W<sub>mix</sub> − W<sub>supply</sub>) / (W<sub>mix</sub> − W<sub>coil</sub>) and sensible need = (t<sub>mix</sub> − t<sub>supply − fan</sub>) / (t<sub>mix</sub> − t<sub>coil</sub>), is worked out for the design day, a humid day (room latent × safety factor, default 2) and a dry coil (coil leaving no lower than the mixed-air dew point + 1 K). The schedule lists the largest by-pass (1 − smallest s) for the by-pass damper, rounded to 10 m³/h; the coil face is sized for the largest s and the coil duty is the largest of the three.</li>
             <li><strong>Infiltration:</strong> when the room leakage is larger than the outdoor air, the room returns less air than the AHU recirculates; the difference is shown as infiltration into the room (room under negative pressure) and the return carries the full recirculation.</li>
             <li><strong>Coil leaving state with calculated targets:</strong> the coil normally leaves at the required supply dew point + a set ΔT (0.8 K ≈ 95 %RH) and reheats to the supply temperature – the selection case. “Straight to the supply state” takes the coil leaving at the supply state (less the draw-through fan heat) when the straight coil line from the entering air reaches the saturation curve (has an ADP), as with a modulating 3-way valve; when it has no ADP no single coil can leave there and the near-saturation case is used. With the room RH not controlled, the coil is set by the sensible load only. In the two-stage AHU the coil air leaves at a dew point = CHW EWT + 2.5 K (adjustable) and DB = dew point + 0.8 K.</li>
@@ -1578,17 +1593,21 @@ function render(){
   document.querySelectorAll("[data-byponly]").forEach(e=>e.classList.toggle("hidden",sysV!=="byp"||editMau||!!(e.dataset.when&&!e.dataset.when.split(",").every(cn=>{ const [id,v]=cn.split(":"); return $(id).value===v; }))));
   { const off=$("tgtAuto").value!=="auto"; document.querySelectorAll("[data-autotgt]").forEach(e=>{ if(e.hasAttribute("data-byponly")){ if(off) e.classList.add("hidden"); } else e.classList.toggle("hidden",off||editMau||(e.hasAttribute("data-nobyp")&&sysV==="byp")); }); }
   const faA=sysV==="fa"&&$("faDest").value==="ahus";
-  document.querySelectorAll("[data-faonly]").forEach(e=>e.classList.toggle("hidden",sysV!=="fa"||(e.id==="faAhuBox"&&!faA)));
+  document.querySelectorAll("[data-faonly]").forEach(e=>e.classList.toggle("hidden",sysV!=="fa"||editMau||((e.id==="faAhuBox"||e.hasAttribute("data-faahus"))&&!faA)));
   document.querySelectorAll("[data-nofaahus]").forEach(e=>e.classList.toggle("hidden",faA||editMau));
-  if(faA){ const sel=new Set(mauAhuSel()), pool=ahuPool(), T=faAhuTotal(), qty=Math.max(1,Math.round(n("qty",1)));
-    if(T.tot>0) $("qSa").value=String(Math.round(T.tot/qty));
-    $("faAhuBox").innerHTML=`<div class="row" style="align-items:baseline"><strong>AHUs served by this MAU</strong><span class="note">Tick the AHUs; MAU airflow = Σ (outdoor air × quantity of each AHU) ÷ MAU quantity (left panel). Only calculated AHUs (working AHUs or summary rows) are listed.</span>
+  if(faA){ const sel=new Set(mauAhuSel()), pool=ahuPool(), T=faAhuTotal();
+    /* MAU sizing: supply airflow per unit = calculated airflow × factor; 2 × 75 % / 2 × 100 % also set the quantity to 2 */
+    const cfg=$("faSize").value, MC={"1x100":[1,1],"2x75":[0.75,2],"2x100":[1,2],sf11:[1.1,1],sf12:[1.2,1]}[cfg];
+    $("mauCalc").value=T.tot>0?String(Math.round(T.tot)):"";
+    if(MC){ if(T.tot>0) $("qSa").value=String(Math.round(T.tot*MC[0])); $("qty").value=String(MC[1]); }
+    const qty=Math.max(1,Math.round(n("qty",1)));
+    $("faAhuBox").innerHTML=`<div class="row" style="align-items:baseline"><strong>AHUs served by this MAU</strong><span class="note">Tick the AHUs; calculated airflow = Σ (outdoor air × quantity of each AHU); the supply airflow follows the MAU sizing above (or type it). Only calculated AHUs (working AHUs or summary rows) are listed.</span>
       <span style="margin-left:auto"><button class="lnk" type="button" data-faall="1">All</button> · <button class="lnk" type="button" data-faall="0">None</button></span></div>
       ${pool.length?`<div class="fa-list">${pool.map(a=>`<label class="cmp-opt"><input type="checkbox" data-faahu value="${esc(a.tag)}"${sel.has(a.tag)?" checked":""}> <span>${esc(a.tag)} <small>· ${isFinite(a.oa)?fmt(a.oa,0)+" m³/h OA":"OA not calculated"}${a.qty>1?" × "+a.qty:""}${a.src==="mau"?" · OA source MAU":""}</small></span></label>`).join("")}</div>`
         :`<p class="note">No other AHU yet: create the AHUs (+ New AHU or link rooms), then come back to this MAU.</p>`}
-      <p class="note" style="margin:6px 0 0">${T.L.length?`${T.L.length} AHU${T.L.length>1?"s":""}: ${T.L.map(a=>`${esc(a.tag)} ${fmt(a.oa*a.qty,0)}`).join(" + ")} = <strong>${fmt(T.tot,0)} m³/h</strong>${qty>1?` ÷ ${qty} MAUs = <strong>${fmt(T.tot/qty,0)} m³/h each</strong>`:""}.`:"No AHU ticked."}
+      <p class="note" style="margin:6px 0 0">${T.L.length?`${T.L.length} AHU${T.L.length>1?"s":""}: ${T.L.map(a=>`${esc(a.tag)} ${fmt(a.oa*a.qty,0)}`).join(" + ")} = <strong>${fmt(T.tot,0)} m³/h</strong> → ${MC?`${{"1x100":"1 × 100 %","2x75":"2 × 75 %","2x100":"2 × 100 % (duty + standby)",sf11:"× 1.1",sf12:"× 1.2"}[cfg]}: <strong>${fmt(T.tot*MC[0],0)} m³/h</strong> per MAU${MC[1]>1?` × ${MC[1]} units`:""}`:`entered by hand: <strong>${fmt(n("qSa",0),0)} m³/h</strong> per MAU${qty>1?` × ${qty}`:""} (${fmt(n("qSa",0)*qty/T.tot*100,0)} % of the calculated airflow)`}.`:"No AHU ticked."}
       ${T.L.length?` <button class="btn sm" type="button" id="faPush" title="Set the outdoor-air source of the ticked AHUs to MAU with this MAU's supply condition, and recalculate them">Send the MAU supply air to these AHUs</button>`:""}</p>`; }
-  $("qSa").readOnly=faA&&!editMau; $("qSa").closest(".inp").style.opacity=faA&&!editMau?".6":"";
+  $("qSa").readOnly=false; $("qSa").closest(".inp").style.opacity="";
   /* room loads note and the automatic air targets */
   { const L=linkedLoads(), typed=$("roomQs").value!==""||$("roomQl").value!=="";
     $("roomQs").placeholder=L?fmt(L.qs,2):"—"; $("roomQl").placeholder=L?fmt(L.ql,2):"—";
@@ -1600,7 +1619,11 @@ function render(){
   const A=calcAll(), R=A.R; last=R; lastMau=A.RM&&!A.RM.err?A.RM:null;
   { const at=!R.err&&!editMau?R.autoT:null;
     ["ccT","ccTd","ts"].forEach(id=>{ const e=$(id), v=at?at[id==="ts"?"ts":id]:null; if(at&&isFinite(v)){ const t=String(Math.round(v*100)/100); if(e.value!==t) e.value=t; }
-      if(id!=="ts"||!(editMau&&$("mauMode").value==="neutral")){ e.readOnly=!!at; e.closest(".inp").style.opacity=at?".6":""; e.title=at?"Calculated from the room loads (left panel); choose “Entered by hand” there to type it":""; } }); }
+      if(id!=="ts"||!(editMau&&$("mauMode").value==="neutral")){ e.readOnly=!!at; e.closest(".inp").style.opacity=at?".6":""; e.title=at?"Calculated from the room loads (left panel); choose “Entered by hand” there to type it":""; } });
+    /* coil leaving wet bulb, from the leaving DB and dew point (typing it sets the dew point) */
+    const ew=$("ccTwb"), pp=R.p||101.325, t=n("ccT",NaN), td=n("ccTd",NaN);
+    if(document.activeElement!==ew) ew.value=isFinite(t)&&isFinite(td)&&td<=t+1e-9?String(Math.round(wetbulb(t,Wsat(td,pp),pp)*100)/100):"";
+    ew.readOnly=!!at; ew.closest(".inp").style.opacity=at?".6":""; }
   if(R.err){
     $("calcErr").textContent=R.err; $("calcErr").classList.remove("hidden"); $("calcOut").classList.add("hidden");
     $("sideProps").innerHTML=""; $("procSvg").innerHTML=""; lastPM=null; drawDiagram(null); if(mau) drawDiagram(null,"diagramMau","diagNoteMau"); drawChart(null); return;
@@ -2196,7 +2219,7 @@ const EXPORT=(function(){
         const cls=typeof v==="number"?"n":(["Pass","Note","Fail"].includes(v)?v:(s.cols[i].c?"c":""));
         return `<td class="${cls}">${xe(t)}</td>`; }).join("")}</tr>`).join("");
       return `<section${si?' class="brk"':""}><h1>${xe(s.title)}</h1><p class="sub">${xe(s.subtitle||o.subtitle||"")}</p>
-<table><thead>${headHTML(s.cols,false)}</thead><tbody>${rows}</tbody></table></section>`;
+<table><thead>${headHTML(s.cols,false)}</thead><tbody>${rows}</tbody></table>${s.notes&&s.notes.length?`<ol class="tn">${s.notes.map(x=>`<li>${xe(x)}</li>`).join("")}</ol>`:""}</section>`;
     }).join("");
     const paper=o.paper||(big?"A3":"A4");
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${xe(o.file.replace(/\.xlsx$/,""))}</title><style>
@@ -2219,6 +2242,7 @@ tr{page-break-inside:avoid}
 section.brk{page-break-before:always}
 .Pass{color:#1d7548;font-weight:700}.Note{color:#9a5c00;font-weight:700}.Fail{color:#b0281f;font-weight:700}
 .foot{margin-top:8pt;color:#5a6a77;font-size:7pt}
+ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
 </style></head><body>${body}<p class="foot">${xe(o.footer||"")}</p></body></html>`;
   }
   function pdf(o){
@@ -2236,7 +2260,7 @@ section.brk{page-break-before:always}
 (function(){
   if(window.__sumHl) return; window.__sumHl=1;
   const st=document.createElement("style");
-  st.textContent="table.sum tbody td.hl-r,table.sum tbody td.hl-c{background:rgba(28,90,133,.10)!important}table.sum tbody td.hl-x{background:rgba(28,90,133,.24)!important;box-shadow:inset 0 0 0 1.5px rgba(28,90,133,.75)}table.sum thead th.hl-h{background:rgba(28,90,133,.20)!important}";
+  st.textContent="table.sum tbody td.hl-r,table.sum tbody td.hl-c{background:rgba(28,90,133,.10)!important}table.sum tbody td.hl-x{background:rgba(28,90,133,.24)!important;box-shadow:inset 0 0 0 1.5px rgba(28,90,133,.75)}table.sum thead th.hl-h{background:#d3dfe9!important}table.sum tbody td.frz.hl-r,table.sum tbody td.frz.hl-c{background:linear-gradient(rgba(28,90,133,.10),rgba(28,90,133,.10)),var(--surface)!important}";
   document.head.appendChild(st);
   let cur=null;
   const clear=()=>{ if(!cur) return; cur.querySelectorAll(".hl-r,.hl-c,.hl-x,.hl-h").forEach(e=>e.classList.remove("hl-r","hl-c","hl-x","hl-h")); cur=null; };
@@ -2277,6 +2301,51 @@ function makeSummary(cfg){
   const dateStr=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const tables=cfg.tables||[{headId:cfg.headId, bodyId:cfg.bodyId, cols:cfg.cols, title:cfg.title, sheet:"Summary", records:all=>all, actions:true}];
   const recs=t=>{ const out=[]; t.records(rows).forEach((r,i)=>out.push(r.__i==null?Object.assign({__i:i},r):r)); return out; };
+  /* table view options (kept per table in this browser): hidden column groups, frozen columns, collapsed */
+  let UI={hide:{},frz:{},col:{}}; try{ const o=JSON.parse(localStorage.getItem(cfg.key+"-ui")||"{}"); UI={hide:o.hide||{},frz:o.frz||{},col:o.col||{}}; }catch(e){}
+  const saveUI=()=>{ try{ localStorage.setItem(cfg.key+"-ui",JSON.stringify(UI)); }catch(e){} };
+  const hidOf=h=>new Set(UI.hide[h]||[]);
+  const visC=(h,cols,keepBelow)=>{ const hs=hidOf(h); return cols.filter(c=>!(c.g&&hs.has(c.g))&&(keepBelow||!c.below)); };
+  const tcols=t=>visC(t.headId,t.cols,false), xcols=t=>visC(t.headId,t.cols,true);
+  const frzOf=t=>UI.frz[t.headId]!=null?UI.frz[t.headId]:(t.freezeCols!=null?t.freezeCols:(cfg.freezeDefault!=null?cfg.freezeDefault:1));
+  const tagOf=r=>r.id||r.ahu||r.tag||r.name||(r.no!=null?"#"+r.no:"");
+  /* notes column(s) marked below:1 are listed under the table instead of inside it */
+  const notesOf=(t,list)=>{ const bc=t.cols.filter(c=>c.below); if(!bc.length) return []; const out=[];
+    list.filter(r=>!r.__gap).forEach(r=>{ const txt=bc.map(c=>r[c.k]).filter(v=>v!=null&&v!==""&&v!=="—").join("; "); if(txt) out.push({tag:tagOf(r),txt}); }); return out; };
+  function tBar(t){
+    const wrap=$(t.headId).closest(".tbl-wrap"); if(!wrap) return;
+    let b=document.getElementById("tb-"+t.headId);
+    if(!b){ b=document.createElement("div"); b.id="tb-"+t.headId; b.className="tbx"; wrap.parentNode.insertBefore(b,wrap); }
+    const groups=[...new Set(t.cols.map(c=>c.g).filter(Boolean))], hs=hidOf(t.headId), coll=!!UI.col[t.headId], nf=frzOf(t);
+    const maxF=Math.min(8,tcols(t).length-1);
+    b.innerHTML=`<button class="btn ghost sm" type="button" data-tbc="${t.headId}" title="${coll?"Show":"Hide"} this table" aria-expanded="${!coll}">${coll?"▸ Show table":"▾ Hide table"}</button>`+
+      (coll?"":(groups.length?`<span class="tbx-t">Columns:</span>${groups.map(g=>`<label><input type="checkbox" data-tbg="${t.headId}" value="${esc(g)}"${hs.has(g)?"":" checked"}> ${esc(g.charAt(0)+g.slice(1).toLowerCase())}</label>`).join("")}`:"")+
+      `<label><span class="tbx-t">Freeze</span><select data-tbf="${t.headId}" aria-label="Frozen columns">${Array.from({length:Math.max(1,maxF+1)},(_,i)=>`<option value="${i}"${i===Math.min(nf,maxF)?" selected":""}>${i?`first ${i} column${i>1?"s":""}`:"none"}</option>`).join("")}</select></label>`);
+    wrap.classList.toggle("sum-coll",coll);
+    const fb=document.getElementById("fb-"+t.headId); if(fb&&coll) fb.classList.add("hidden");
+  }
+  function nBox(t,list){
+    const wrap=$(t.headId).closest(".tbl-wrap"); if(!wrap) return;
+    let b=document.getElementById("nb-"+t.headId); const N=notesOf(t,list);
+    if(!b){ b=document.createElement("ol"); b.id="nb-"+t.headId; b.className="tnotes"; wrap.parentNode.insertBefore(b,wrap.nextSibling); }
+    b.innerHTML=N.map(x=>`<li><b>${esc(x.tag)}</b>: ${esc(x.txt)}</li>`).join("");
+    b.classList.toggle("hidden",!N.length||!!UI.col[t.headId]);
+  }
+  /* freeze the first n data columns (plus the ▲ ▼ Load ✕ column): sticky cells, positions taken from the layout */
+  function freeze(t){
+    const tb=$(t.headId).closest("table"); if(!tb) return;
+    tb.querySelectorAll(".frz").forEach(c=>{ c.classList.remove("frz","frz-last"); c.style.left=""; });
+    if(window.ResizeObserver&&!tb.__ro){ tb.__ro=new ResizeObserver(()=>{ try{ freeze(t); }catch(e){} }); tb.__ro.observe(tb); }
+    const n=Math.min(frzOf(t),tcols(t).length-1), first=$(t.bodyId).querySelector("tr:not(.grp-gap)"); if(!n||!first||!first.offsetWidth) return;
+    const cells=[...first.children], k=n+(t.actions?1:0); if(cells.length<k) return;
+    const x0=cells[0].offsetLeft, edge=cells[k-1].offsetLeft+cells[k-1].offsetWidth;
+    tb.querySelectorAll("thead th, tbody td").forEach(c=>{ const l=c.offsetLeft, r=l+c.offsetWidth; if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
+  }
+  document.addEventListener("click",e=>{ const b=e.target.closest("[data-tbc]"); if(!b||!tblOf(b.dataset.tbc)) return; const h=b.dataset.tbc; UI.col[h]=!UI.col[h]; if(!UI.col[h]) delete UI.col[h]; saveUI(); render(); });
+  document.addEventListener("change",e=>{ const g=e.target.closest("[data-tbg]"), f=e.target.closest("[data-tbf]");
+    if(g&&tblOf(g.dataset.tbg)){ const h=g.dataset.tbg, hs=hidOf(h); if(g.checked) hs.delete(g.value); else hs.add(g.value); UI.hide[h]=[...hs]; saveUI(); render(); }
+    if(f&&tblOf(f.dataset.tbf)){ UI.frz[f.dataset.tbf]=+f.value; saveUI(); render(); } });
+  window.addEventListener("resize",()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
 
   /* header filters (Excel-like): ▾ on Room ID / name / case / tag columns; shown rows and exports follow the filter */
   const FKEYS=cfg.filterKeys||["id","name","equip"];
@@ -2352,16 +2421,18 @@ function makeSummary(cfg){
     $(cfg.wrapId).classList.toggle("hidden",!has);
     cfg.buttons.forEach(id=>$(id).disabled=!has);
     tables.forEach(t=>{
-      $(t.headId).innerHTML=EXPORT.headHTML(t.cols,t.actions,fBtn(t));
+      const vc=tcols(t); $(t.headId).innerHTML=EXPORT.headHTML(vc,t.actions,fBtn(t));
       const all=recs(t), shown=applyF(t.headId,all); fBar(t,shown.filter(r=>!r.__gap).length,all.filter(r=>!r.__gap).length);
       $(t.bodyId).innerHTML=shown.map(r=>`<tr>
-        ${t.actions?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="-1" title="Move up (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} up">▲</button><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="1" title="Move down (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} down">▼</button><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
-        ${t.cols.map(c=>{ const v=r[c.k];
+        ${t.actions&&r.__noAct?"<td></td>":""}${t.actions&&!r.__noAct?`<td><div class="btns" style="flex-wrap:nowrap;gap:2px"><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="-1" title="Move up (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} up">▲</button><button class="btn ghost mv" type="button" data-mv="${r.__i}" data-d="1" title="Move down (order in all summary tables)" aria-label="Move ${esc(r.id||"row")} down">▼</button><button class="btn ghost" type="button" data-load="${r.__i}" title="Load back into the calculator">Load</button><button class="btn ghost" type="button" data-rm="${r.__i}" aria-label="Remove ${esc(r.id||"row")}">✕</button></div></td>`:""}
+        ${vc.map(c=>{ const v=r[c.k];
           if(c.k==="result") return `<td><span class="pill ${v==="Pass"?"ok":v==="Note"?"warn":"bad"}">${esc(v)}</span></td>`;
           return `<td class="${typeof v==="number"?"r num":(c.c?"ctr":"")}">${esc(EXPORT.cellText(v,c.fmt))}</td>`; }).join("")}
       </tr>`).join("");
+      tBar(t); nBox(t,shown);
     });
     if(cfg.onRender) cfg.onRender(rows);
+    requestAnimationFrame(()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
   }
   function put(r){ // add or replace by key (Room ID, Room ID + case, AHU tag); returns true when replaced
     const k=keyOf(r), i=k?rows.findIndex(x=>keyOf(x)===k):-1;
@@ -2396,13 +2467,13 @@ function makeSummary(cfg){
     rows=[]; setActive(null); persist(); render();
   });
   const sub=()=>`${rows.length} ${cfg.unit||"room"}${rows.length>1?"s":""} · exported ${dateStr()}${cfg.subtitle?" · "+cfg.subtitle():""}`;
-  const table=t=>applyF(t.headId,recs(t)).map(r=>t.cols.map(c=>r[c.k]));
+  const table=(t,cols)=>applyF(t.headId,recs(t)).map(r=>(cols||t.cols).map(c=>r[c.k]));
   $(cfg.xlsxId).addEventListener("click",()=>{ if(!rows.length) return;
-    EXPORT.xlsx({file:`${cfg.file}_${dateStr()}.xlsx`, sheets:tables.map(t=>({sheet:t.sheet||"Summary", title:t.title, subtitle:sub(), cols:t.cols, rows:table(t), paper:t.paper, freezeCols:t.freezeCols}))});
+    EXPORT.xlsx({file:`${cfg.file}_${dateStr()}.xlsx`, sheets:tables.map(t=>({sheet:t.sheet||"Summary", title:t.title, subtitle:sub(), cols:xcols(t), rows:table(t,xcols(t)), paper:t.paper, freezeCols:t.freezeCols}))});
   });
   $(cfg.pdfId).addEventListener("click",()=>{ if(!rows.length) return;
     EXPORT.pdf({file:`${cfg.file}_${dateStr()}.xlsx`, subtitle:sub(), footer:cfg.footer, paper:cfg.paper,
-      sections:tables.map(t=>({title:t.title, cols:t.cols, rows:table(t)}))});
+      sections:tables.map(t=>({title:t.title, cols:tcols(t), rows:table(t,tcols(t)), notes:notesOf(t,applyF(t.headId,recs(t))).map(x=>`${x.tag}: ${x.txt}`)}))});
     toast("Choose “Save as PDF” in the print dialog");
   });
   render();
@@ -2416,7 +2487,7 @@ function makeSummary(cfg){
     rows[i]=r; persist(); render();
   }
   if(rows.length&&cfg.beforePersist){ cfg.beforePersist(rows); render(); }
-  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
+  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
 }
 
 /* Link dialog: pick rooms from the dew point tool's summary (all / by Room ID / by AC equipment) */
@@ -2618,7 +2689,7 @@ const SCHED_COLS=[
   {k:"hwFlow",g:"REHEAT COIL",h:"HW FLOW",u:"L/s",w:7,fmt:"0.00",opt:1},{k:"hwT",g:"REHEAT COIL",h:"EWT / LWT",u:"°C",w:9,c:1,opt:1},{k:"hwPd",g:"REHEAT COIL",h:"PRESS. DROP",u:"kPa",w:7,c:1,opt:1},
   {k:"yMix",g:"OTHER COMPONENTS",h:"MIXING DAMPERS",w:8,c:1,opt:1},{k:"yWheel",g:"OTHER COMPONENTS",h:"HR WHEEL",w:7,c:1,opt:1},{k:"yPlate",g:"OTHER COMPONENTS",h:"PLATE HX",w:7,c:1,opt:1},{k:"yRa",g:"OTHER COMPONENTS",h:"RUN-AROUND",w:8,c:1,opt:1},{k:"yHp",g:"OTHER COMPONENTS",h:"HEAT PIPE",w:7,c:1,opt:1},
   {k:"yDes",g:"OTHER COMPONENTS",h:"DESICCANT",w:8,c:1,opt:1},{k:"yPh",g:"OTHER COMPONENTS",h:"PREHEAT",w:7,c:1,opt:1},{k:"yHum",g:"OTHER COMPONENTS",h:"HUMIDIFIER",w:8,c:1,opt:1},{k:"yUv",g:"OTHER COMPONENTS",h:"UV-C",w:6,c:1,opt:1},{k:"yAtt",g:"OTHER COMPONENTS",h:"ATTENUATOR",w:8,c:1,opt:1},{k:"yRf",g:"OTHER COMPONENTS",h:"RETURN FAN",w:8,c:1,opt:1},
-  {k:"pump",h:"COIL PUMP TAG",w:22,opt:1},{k:"notes",h:"NOTES",w:40}
+  {k:"pump",h:"COIL PUMP TAG",w:22,opt:1},{k:"notes",h:"NOTES",w:40,below:1}
 ];
 const EVAP_COLS=[
   {k:"no",h:"No.",w:5,fmt:"0"},{k:"id",h:"EVAPORATOR TAG",w:18},{k:"block",h:"BLOCK · FLOOR",w:16},{k:"type",h:"TYPE",w:8,c:1},{k:"cfg",h:"CONFIGURATION",w:20,opt:1},{k:"qty",h:"QTY",u:"set",w:5,fmt:"0"},
@@ -2630,7 +2701,7 @@ const EVAP_COLS=[
   {k:"pre",g:"FILTERS",h:"PRE",w:8,c:1,opt:1},{k:"fin",g:"FILTERS",h:"FINAL",w:9,c:1,opt:1},
   {k:"coil",g:"COOLING COIL",h:"TYPE",w:6,c:1,opt:1},{k:"qTot",g:"COOLING COIL",h:"TOTAL",u:"kW",w:7,opt:1},
   {k:"rhType",g:"HEATING",h:"REHEAT",w:9,c:1,opt:1},{k:"hwCap",g:"HEATING",h:"CAPACITY",u:"kW",w:8,opt:1},
-  {k:"serves",h:"SERVES",w:20,opt:1},{k:"notes",h:"NOTES",w:40}];
+  {k:"serves",h:"SERVES",w:20,opt:1},{k:"notes",h:"NOTES",w:40,below:1}];
 const MAU_COLS=[
   {k:"no",h:"No.",w:5,fmt:"0"},{k:"id",h:"MAU TAG",w:18},{k:"block",h:"BLOCK · FLOOR",w:16},{k:"type",h:"MAU TYPE",w:8,c:1},{k:"cfg",h:"CONFIGURATION",w:22},{k:"qty",h:"QTY",u:"set",w:5,fmt:"0"},
   {k:"qTotAll",g:"COOLING CAPACITY (PER UNIT)",h:"TOTAL",u:"kW",w:8},{k:"qSensAll",g:"COOLING CAPACITY (PER UNIT)",h:"SENSIBLE",u:"kW",w:9},
@@ -2642,7 +2713,7 @@ const MAU_COLS=[
   ...POST_COLS,
   {k:"rhType",g:"REHEAT COIL",h:"TYPE",w:9,c:1,opt:1},{k:"hwCap",g:"REHEAT COIL",h:"CAPACITY (MAX.)",u:"kW",w:9,opt:1},
   {k:"yWheel",g:"OTHER COMPONENTS",h:"HR WHEEL",w:7,c:1,opt:1},{k:"yPlate",g:"OTHER COMPONENTS",h:"PLATE HX",w:7,c:1,opt:1},{k:"yRa",g:"OTHER COMPONENTS",h:"RUN-AROUND",w:8,c:1,opt:1},{k:"yHp",g:"OTHER COMPONENTS",h:"HEAT PIPE",w:7,c:1,opt:1},{k:"yDes",g:"OTHER COMPONENTS",h:"DESICCANT",w:8,c:1,opt:1},{k:"yPh",g:"OTHER COMPONENTS",h:"PREHEAT",w:7,c:1,opt:1},{k:"yHum",g:"OTHER COMPONENTS",h:"HUMIDIFIER",w:8,c:1,opt:1},{k:"yUv",g:"OTHER COMPONENTS",h:"UV-C",w:6,c:1,opt:1},{k:"yAtt",g:"OTHER COMPONENTS",h:"ATTENUATOR",w:8,c:1,opt:1},
-  {k:"serves",h:"SERVES (AHU)",w:18},{k:"pump",h:"COIL PUMP TAG",w:22,opt:1},{k:"notes",h:"NOTES",w:40}
+  {k:"serves",h:"SERVES (AHU)",w:18},{k:"pump",h:"COIL PUMP TAG",w:22,opt:1},{k:"notes",h:"NOTES",w:40,below:1}
 ];
 const PUMP_COLS=[{k:"no",h:"No.",w:5,fmt:"0"},{k:"tag",h:"PUMP TAG",w:22},{k:"serves",h:"SERVES",w:18},{k:"coil",h:"COIL",w:16},{k:"type",h:"PUMP TYPE",w:26},{k:"qty",h:"QTY",u:"set",w:5,fmt:"0"},
   {k:"wt",h:"WATER TEMP.",u:"°C",w:10,c:1},{k:"flow",h:"WATER FLOW",u:"L/s",w:8,fmt:"0.00"},{k:"m3h",h:"WATER FLOW",u:"m³/h",w:8},{k:"head",h:"HEAD",u:"kPa / m",w:10,c:1},
@@ -2694,7 +2765,7 @@ const sysOf=r=>r.sys||(r.inputs&&r.inputs.sys)||"recirc";
 const setOf=r=>r.ffuSet||(r.inputs&&r.inputs.ffuSet)||"both";
 const TABLES=[
   {key:"sched", title:"Table 1 · Air handling unit schedule", sheet:"AHU schedule", cols:SCHED_COLS, actions:true,
-    records:rows=>{ const out=[]; rows.forEach((r,i)=>{ if(sysOf(r)!=="ffu") out.push(Object.assign({},r,{no:out.length+1,__i:i})); }); return out; }},
+    records:rows=>{ const out=[]; rows.forEach((r,i)=>{ if(sysOf(r)!=="ffu"&&sysOf(r)!=="fa") out.push(Object.assign({},r,{no:out.length+1,__i:i})); }); return out; }},
   {key:"ffu", title:"Fan filter unit (FFU) schedule", sheet:"FFU schedule", cols:relab(SCHED_COLS,{id:"FFU TAG",type:"FFU TYPE",pre:"PRE",fin:"FINAL"}), actions:true,
     records:rows=>{ const out=[]; rows.forEach((r,i)=>{ if(sysOf(r)==="ffu"&&setOf(r)!=="evap") out.push(Object.assign({},r,{no:out.length+1,__i:i})); }); return out; }},
   {key:"coord", title:"Table 2 · AHU coordination", sheet:"AHU coordination", cols:COORD_COLS,
@@ -2703,8 +2774,13 @@ const TABLES=[
         ...(r.ex||{}),elec:r.elec,weight:r.weight,floorLoad:r.floorLoad,chw:r.chwFlow,chw2:typeof r.pcFlow==="number"?r.pcFlow:NA,chw3:typeof r.poFlow==="number"?r.poFlow:NA,hw:typeof r.hwFlow==="number"?r.hwFlow:NA});
       const m=r.mau; if(m) out.push({no:++k,__i:i,ahu:m.id,qty:m.qty,aflow:m.flow,size:m.size,
         ...(m.ex||{}),elec:m.elec,weight:m.weight,floorLoad:m.floorLoad,chw:m.chwFlow,chw2:typeof m.pcFlow==="number"?m.pcFlow:NA,chw3:typeof m.poFlow==="number"?m.poFlow:NA,hw:typeof m.hwFlow==="number"?m.hwFlow:NA}); }); return out; }},
-  {key:"mau", title:"Make-up air unit (MAU / PAU) schedule", sheet:"MAU schedule", cols:MAU_COLS,
-    records:rows=>{ const out=[]; let k=0; rows.forEach((r,i)=>{ if(r.mau&&r.mau.kind!=="evap") out.push(Object.assign({},r.mau,{no:++k,__i:i})); }); return out; }},
+  {key:"mau", title:"Make-up air unit (MAU / PAU) schedule", sheet:"MAU schedule", cols:MAU_COLS, actions:true,
+    /* 100 % outdoor-air units (own rows, with ▲ ▼ Load ✕) and the MAU / PAU of the MAU + AHU systems */
+    records:rows=>{ const out=[]; let k=0; rows.forEach((r,i)=>{
+      if(sysOf(r)==="fa"){ const I=r.inputs||{}, toA=I.faDest==="ahus"; let A=[]; try{ A=JSON.parse(I.mauAhus||"[]"); }catch(e){}
+        const SZ={"1x100":"1 × 100 %","2x75":"2 × 75 %","2x100":"2 × 100 % (duty + standby)",sf11:"× 1.1",sf12:"× 1.2"}[I.faSize];
+        out.push(Object.assign({},r,{no:++k,__i:i,fanType:r.fanType||r.fanArr||NA,cfg:"100 % outdoor air"+(toA&&SZ?" · "+SZ:""),serves:toA?(A.join(", ")||NA):"Room (direct): "+((r.rooms||[]).map(x=>x.id).filter(Boolean).join(", ")||r.id)})); }
+      if(r.mau&&r.mau.kind!=="evap") out.push(Object.assign({},r.mau,{no:++k,__i:i,__noAct:true})); }); return out; }},
   {key:"evap", title:"Evaporative cooler (evaporator) schedule", sheet:"Evaporator schedule", cols:EVAP_COLS, actions:true,
     records:rows=>{ const out=[]; let k=0; rows.forEach((r,i)=>{ if(sysOf(r)==="ffu"&&setOf(r)==="evap") out.push(Object.assign({},r,{no:++k,__i:i,serves:(r.rooms||[]).map(x=>x.id).filter(Boolean).join(", ")||NA}));
       else if(r.mau&&r.mau.kind==="evap") out.push(Object.assign({},r.mau,{no:++k,__i:i})); }); return out; }},
@@ -2755,13 +2831,13 @@ document.querySelectorAll("select.pick").forEach(sel=>sel.addEventListener("chan
 }));
 const dateStr=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const sumSub=()=>{ const k=SUMMARY.rows.length; return `${k} AHU${k>1?"s":""} · exported ${dateStr()}`; };
-const tblRows=t=>{ const cols=visCols(t); return SUMMARY.filterRecs("h-"+t.key,t.records(SUMMARY.rows)).map(r=>cols.map(c=>r[c.k])); };
+const tblRows=(t,cc)=>{ const cols=cc||visCols(t); return SUMMARY.filterRecs("h-"+t.key,t.records(SUMMARY.rows)).map(r=>cols.map(c=>r[c.k])); };
 function exportTables(list,kind,file,sub,paper){
   list=list.filter(t=>t.records(SUMMARY.rows).length);
   if(!list.length){ toast("Nothing to export yet",true); return; }
   sub=sub||sumSub();
-  if(kind==="xlsx") EXPORT.xlsx({file:`${file}_${dateStr()}.xlsx`, sheets:list.map(t=>({sheet:t.sheet, title:t.title.replace(/^Table \d+ · /,""), subtitle:sub, cols:visCols(t), rows:tblRows(t), freezeCols:t.freeze!=null?t.freeze:2}))});
-  else { EXPORT.pdf({file:`${file}_${dateStr()}`, subtitle:sub, footer:FOOT, paper:paper||"A3", sections:list.map(t=>({title:t.title.replace(/^Table \d+ · /,""), cols:visCols(t), rows:tblRows(t)}))});
+  if(kind==="xlsx") EXPORT.xlsx({file:`${file}_${dateStr()}.xlsx`, sheets:list.map(t=>({sheet:t.sheet, title:t.title.replace(/^Table \d+ · /,""), subtitle:sub, cols:SUMMARY.visCols("h-"+t.key,visCols(t),true), rows:tblRows(t,SUMMARY.visCols("h-"+t.key,visCols(t),true)), freezeCols:t.freeze!=null?t.freeze:2}))});
+  else { EXPORT.pdf({file:`${file}_${dateStr()}`, subtitle:sub, footer:FOOT, paper:paper||"A3", sections:list.map(t=>{ const vc=SUMMARY.visCols("h-"+t.key,visCols(t),false); return {title:t.title.replace(/^Table \d+ · /,""), cols:vc, rows:tblRows(t,vc), notes:SUMMARY.notesFor("h-"+t.key,visCols(t),SUMMARY.filterRecs("h-"+t.key,t.records(SUMMARY.rows))).map(x=>`${x.tag}: ${x.txt}`)}; })});
     toast("Choose “Save as PDF” in the print dialog"); }
 }
 $("sumWrap").addEventListener("click",e=>{ const b=e.target.closest("[data-exp]"); if(!b) return;
@@ -2994,6 +3070,31 @@ $("draftSel").addEventListener("change",()=>{ const d=DR.list.find(x=>x.id===$("
 $("draftNew").addEventListener("click",()=>{ const d={id:dId(),sumKey:null,inputs:Object.assign({},defaults,{ahuId:uniqTag("AHU-NEW")})}; DR.list.push(d); dGo(d); showView("config"); toast(`New AHU ${dTag(d)} (draft)`); });
 $("draftCopy").addEventListener("click",()=>{ const src=curDraft(), inp=getInputs(); inp.ahuId=uniqTag(`${inp.ahuId||"AHU"} (copy)`);
   const d={id:dId(),sumKey:null,inputs:inp}; DR.list.splice(DR.list.indexOf(src)+1,0,d); dGo(d); toast(`Copied to ${inp.ahuId} (draft) — not in the schedule`); });
+/* Set point: copy the set point DB / RH (and the RH control) of the open AHU to the AHUs ticked, and recalculate them */
+$("spApply").addEventListener("click",()=>{
+  let dlg=document.getElementById("spDlg"); if(dlg) dlg.remove();
+  dlg=document.createElement("dialog"); dlg.id="spDlg"; dlg.className="dlg";
+  const me=dTag(curDraft()), tags=[]; DR.list.forEach(d=>{ const t=dTag(d); if(t&&!tags.includes(t)) tags.push(t); }); SUMMARY.rows.forEach(r=>{ if(r.id&&r.inputs&&!tags.includes(r.id)) tags.push(r.id); });
+  const sT=$("spT").value.trim(), sR=$("spRH").value.trim(), ctl=$("rhCtl").value;
+  dlg.innerHTML=`<form method="dialog" class="dlg-body" style="max-width:620px"><h2>Apply the set point to other AHUs</h2>
+    <p class="note">Set point DB <strong>${esc(sT||"(blank = calculation point)")}</strong> °C · RH <strong>${esc(ctl==="no"?"No control":(sR||"(blank = calculation point)"))}</strong>. Tick the AHUs to copy it to; they are recalculated (and their summary rows refreshed).</p>
+    <label class="cmp-opt"><input type="checkbox" id="spCtl" checked> <span>Also copy the room RH control (${ctl==="no"?"No control":"Controlled"})</span></label>
+    <fieldset><legend>AHUs <button class="lnk" type="button" data-sall="1">All</button> · <button class="lnk" type="button" data-sall="0">None</button></legend>
+      <div class="cmp-list" style="max-height:320px">${tags.filter(t=>t!==me).map(t=>`<label class="cmp-opt"><input type="checkbox" data-sp value="${esc(t)}"> <span>${esc(t)}</span></label>`).join("")||"<p class='note'>No other AHU.</p>"}</div></fieldset>
+    <div class="btns" style="justify-content:flex-end"><button class="btn ghost" value="cancel" type="submit">Cancel</button><button class="btn" type="button" id="spGo">Apply</button></div></form>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener("click",e=>{ const b=e.target.closest("[data-sall]"); if(b) dlg.querySelectorAll("[data-sp]").forEach(c=>c.checked=b.dataset.sall==="1"); });
+  dlg.querySelector("#spGo").addEventListener("click",()=>{
+    const pick=[...dlg.querySelectorAll("[data-sp]:checked")].map(c=>c.value); if(!pick.length){ toast("Tick at least one AHU",true); return; }
+    const add={spT:sT,spRH:sR}; if(dlg.querySelector("#spCtl").checked) add.rhCtl=ctl;
+    dStore(); const back=DR.cur; let k=0; dlg.close();
+    pick.forEach(tag=>{ let d=DR.list.find(x=>dTag(x)===tag);
+      if(!d){ const r=SUMMARY.rows.find(x=>x.id===tag); if(!r||!r.inputs) return; d={id:dId(),sumKey:SUMMARY.keyOf(r),inputs:r.inputs}; DR.list.push(d); }
+      d.inputs=Object.assign({},d.inputs||{},add); dGo(d); k++; });
+    const b=DR.list.find(x=>x.id===back); if(b) dGo(b);
+    toast(`Set point applied to ${k} AHU${k>1?"s":""}`); });
+  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
+});
 /* Delete: tick the working AHUs to delete (All / None); scheduled ones stay in the summary until removed there */
 $("draftDel").addEventListener("click",()=>{
   let dlg=document.getElementById("delDlg"); if(dlg) dlg.remove();
@@ -3090,6 +3191,10 @@ document.addEventListener("click",e=>{
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-chwrec]"); if(!b) return;
   const t=parseFloat(b.dataset.chwrec), dt=parseFloat(b.dataset.chwdt), fe=b.dataset.fe||"ewt", fl=b.dataset.fl||"lwt"; if(!isFinite(t)||!$(fe)) return;
   $(fe).value=r2(t,1); if(isFinite(dt)&&$(fl)) $(fl).value=r2(t+dt,1); update(); toast(`CHW ${fmt(t,1)} / ${fmt(t+(isFinite(dt)?dt:0),1)} °C applied`); });
+$("ccTwb").addEventListener("input",()=>{ const pp=last&&last.p||101.325, t=n("ccT",NaN), wb=n("ccTwb",NaN);
+  if(!isFinite(t)||!isFinite(wb)||wb>t) return; const W=WfromWB(t,wb,pp); if(!(W>0)) return; $("ccTd").value=String(Math.round(tdewFromW(W,pp)*100)/100); update(); });
+/* typing the supply airflow of a MAU serving AHUs switches its sizing to "entered by hand" */
+document.addEventListener("input",e=>{ if(e.target.id==="qSa"&&faAhusOn()&&$("faSize").value!=="man") $("faSize").value="man"; },true);
 document.addEventListener("input",e=>{ if(e.target.closest("[data-save]")||e.target.matches("[data-save]")) update(); });
 document.addEventListener("change",e=>{ if(e.target.matches("[data-save]")) update(); });
 $("resetBtn").addEventListener("click",()=>{ setInputs(defaults); update(); });
