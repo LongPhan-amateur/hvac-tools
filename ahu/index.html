@@ -419,6 +419,8 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
           <div class="field" data-ahuonly data-nofaahus><label for="leak">Room pressurisation / leakage</label><div class="inp"><input id="leak" data-save type="number" step="10" value="600"><span class="u">m³/h</span></div></div>
           <div class="field" data-byponly><label for="bypMode">Coil / by-pass split</label><div class="inp"><select id="bypMode" data-save><option value="auto" selected>Auto: max(latent need, sensible need)</option><option value="set">Entered</option></select></div></div>
           <div class="field" data-byponly data-when="bypMode:set"><label for="bypShare">Mixed air through the coil</label><div class="inp"><input id="bypShare" data-save type="number" step="any" value="70"><span class="u">%</span></div></div>
+          <div class="field" data-byponly><label for="bypLatF">Humid day – latent safety factor</label><div class="inp"><input id="bypLatF" data-save type="number" step="0.1" value="2"><span class="u">×</span></div></div>
+          <div class="field" data-byponly><label for="bypDryK">Dry coil – leaving DB above the mixed dew point</label><div class="inp"><input id="bypDryK" data-save type="number" step="0.1" value="1"><span class="u">K</span></div></div>
           <div class="field" data-byponly><label for="bypPd">By-pass damper PD</label><div class="inp"><input id="bypPd" data-save type="number" step="any" value="30"><span class="u">Pa</span></div></div>
           <div class="field full" data-faonly><label for="faDest">This 100 % outdoor-air unit supplies</label><div class="inp"><select id="faDest" data-save><option value="room" selected>The rooms directly</option><option value="ahus">Other AHUs – one MAU serving several AHUs (airflow = Σ their outdoor air)</option></select></div></div>
         </div>
@@ -556,6 +558,8 @@ table.bal input.bi[type=number]::-webkit-inner-spin-button,table.bal input.bi[ty
             <li><strong>Return fan, draw-through:</strong> sized for the exhaust air only (default) or for all the return air (Fan airflow).</li>
             <li><strong>Room loads → air targets:</strong> the room sensible and latent heat (left panel; when rooms are linked, the sum of the linked rooms) divided by the AHU quantity give the supply DB = t<sub>room</sub> − q<sub>s</sub> ÷ (ṁ·c<sub>p</sub>) and the supply humidity W = W<sub>room</sub> − q<sub>l</sub> ÷ (ṁ·h<sub>fg</sub>). The cooling coil leaves at that dew point, about 95 %RH, but not warmer than the supply less the draw-through fan heat; the reheat makes up the difference. Choose “Entered by hand” to type the targets.</li>
             <li><strong>Two-stage AHU (coil by-pass):</strong> after the mixing box and filters, a share s of the mixed air passes the cooling coil (leaving near the apparatus dew point: CHW EWT + 2.5 K dew point, + 0.8 K dry bulb, when calculated) and the heating coil; the rest by-passes them through a damper and mixes again before the supply fan. s = max(latent need, sensible need): s·W<sub>coil</sub> + (1 − s)·W<sub>mix</sub> = W<sub>supply</sub> and s·t<sub>coil</sub> + (1 − s)·t<sub>mix</sub> = supply − fan heat; the heating coil raises the coil branch so that the mix reaches the supply temperature. Cooling and heating coils are sized for the coil airflow only. Wrap-around coils, a desiccant after the coil and a post-cooling coil are not used in this system.</li>
+            <li><strong>By-pass – three operating cases:</strong> the coil-air share s = max(latent need, sensible need), with latent need = (W<sub>mix</sub> − W<sub>supply</sub>) / (W<sub>mix</sub> − W<sub>coil</sub>) and sensible need = (t<sub>mix</sub> − t<sub>supply − fan</sub>) / (t<sub>mix</sub> − t<sub>coil</sub>), is worked out for the design day, a humid day (room latent × safety factor, default 2) and a dry coil (coil leaving no lower than the mixed-air dew point + 1 K). The schedule lists the largest by-pass (1 − smallest s) for the by-pass damper, rounded to 10 m³/h; the coil face is sized for the largest s and the coil duty is the largest of the three.</li>
+            <li><strong>Infiltration:</strong> when the room leakage is larger than the outdoor air, the room returns less air than the AHU recirculates; the difference is shown as infiltration into the room (room under negative pressure) and the return carries the full recirculation.</li>
             <li><strong>Coil leaving state with calculated targets:</strong> the coil normally leaves at the required supply dew point + a set ΔT (0.8 K ≈ 95 %RH) and reheats to the supply temperature – the selection case. “Straight to the supply state” takes the coil leaving at the supply state (less the draw-through fan heat) when the straight coil line from the entering air reaches the saturation curve (has an ADP), as with a modulating 3-way valve; when it has no ADP no single coil can leave there and the near-saturation case is used. With the room RH not controlled, the coil is set by the sensible load only. In the two-stage AHU the coil air leaves at a dew point = CHW EWT + 2.5 K (adjustable) and DB = dew point + 0.8 K.</li>
             <li><strong>Matching a spreadsheet:</strong> to reproduce a sheet that uses ṁ = ρ·Q with a fixed ρ (e.g. 1.18 kg/m³) and a fixed fan + filter temperature rise per cleanroom grade, choose “Entered dry-air density” and “Fan heat to the air: Entered temperature rise”. The app keeps the moist-air c_p = 1.006 + 1.86·W (ASHRAE Fundamentals 2021 Ch. 1), so sensible ΔT differs by about 2 % from a sheet using 1.006.</li>
             <li><strong>One MAU serving several AHUs:</strong> in the 100 % fresh air system choose “Other AHUs”, tick the AHUs served; the MAU airflow = Σ (outdoor air × quantity of each AHU) ÷ MAU quantity. “Send the MAU supply air to these AHUs” sets their outdoor-air source to the MAU leaving state.</li>
@@ -957,7 +961,9 @@ function calc(){
   const qOa=fa?Q:($("oaMode").value==="pct"?Q*n("oaVal",0)/100:n("oaVal",0));
   if(qOa<0||qOa>Q+1e-9) return {err:"Outdoor airflow must be between 0 and the supply airflow."};
   const leak=faAhus?0:Math.max(0,n("leak",0)); if(leak>=Q) return {err:"Room leakage must be smaller than the supply airflow."};
-  const qRet=Q-leak, qRel=fa?qRet:Math.max(0,qRet-(Q-qOa));
+  /* room balance: supply + infiltration = leakage out + return. If the leakage leaves less return air than the AHU
+     recirculates (Q − OA), the difference enters the room as infiltration and the return carries the full recirculation */
+  const qRet0=Q-leak, qInf=fa?0:Math.max(0,(Q-qOa)-qRet0), qRet=qRet0+qInf, qRel=fa?qRet:Math.max(0,qRet-(Q-qOa));
   const oaDb=n("oaDb"), oaWb=n("oaWb"); if(oaWb>oaDb) return {err:"Outdoor (or MAU) wet bulb cannot exceed its dry bulb."};
   const OA={t:oaDb, W:WfromWB(oaDb,oaWb,p)}; if(!(OA.W>0)) return {err:"Outdoor wet bulb is too low for the dry bulb entered."};
   const roomT=n("roomT"), roomRH=Math.min(100,Math.max(1,n("roomRH",50))), Wroom=WfromRH(roomT,roomRH,p), tdRoom=tdewFromW(Wroom,p);
@@ -967,6 +973,7 @@ function calc(){
   let Wt=WfromTd(ccTd,p);
   const {raOa,raWrap,hpOa,hpWrap,desOa,desMix,blow,dx}=F;
   const notes=[], duties=[], pts=[], lines=[];
+  if(qInf>0.5) notes.push(["warn","Infiltration into the room",`The room leakage (${fmt(leak,0)} m³/h) is larger than the outdoor air (${fmt(qOa,0)} m³/h), so the room returns only ${fmt(qRet0,0)} m³/h while the AHU recirculates ${fmt(Q-qOa,0)} m³/h: about ${fmt(qInf,0)} m³/h of untreated air infiltrates the room (it runs under negative pressure to its surroundings). Return = ${fmt(qRet,0)} m³/h. Raise the outdoor air or lower the leakage to keep the room pressurised; the infiltration also adds sensible and moisture load not counted here.`]);
   const st=(code,desc,s,col)=>{ const o={code,desc,t:s.t,W:s.W,col}; pts.push(o); return o; };
 
   /* pressure drops (supply side) */
@@ -1232,7 +1239,20 @@ function calc(){
     const sL=isFinite(Wsup)?(CI.W>CO.W+1e-7?Math.min(1,Math.max(0,(CI.W-Wsup)/(CI.W-CO.W))):(CI.W>Wsup?1:0)):NaN;
     const sS=CI.t>CO.t+0.05?Math.min(1,Math.max(0,(CI.t-tgtB)/(CI.t-CO.t))):1;
     const set=$("bypMode").value==="set", sh=set?Math.min(1,Math.max(0.05,n("bypShare",70)/100)):Math.max(isFinite(sL)?sL:0,sS);
-    byp={s:sh,sL,sS,Wsup,tgtB,set}; mc=m*sh;
+    /* the by-pass damper is sized for the largest by-pass of three cases (the coil face for the largest coil share):
+       design day (above); humid day – latent × safety factor; dry coil – coil leaving no lower than the mixed dew point + margin */
+    const fL=Math.max(1,n("bypLatF",2)), dpCI=tdewFromW(CI.W,p), dbAp=Math.max(0,n("ccDbApp",0.8));
+    let sH=sS, WH=NaN;
+    if(dsgL&&CI.W>CO.W+1e-7&&dpCI>tdewFromW(CO.W,p)){
+      const tdH=Math.min(tdewFromW(Math.max(1e-4,Wroom-fL*dsgL.mw/(m*3600)),p),dpCI-1,tgtB-dbAp); WH=Math.min(CI.W,Math.max(WfromRH(tdH,100,p),CO.W));
+      const sLh=WH>=CI.W?0:(CI.W-WH)/(CI.W-CO.W); sH=sLh>0?Math.min(1,Math.max(sLh,sS)):sS; }
+    const tDry=Math.max(dpCI+Math.max(0,n("bypDryK",1)),CO.t), sD=CI.t<=tDry?1:Math.min(1,Math.max(0,(CI.t-tgtB)/(CI.t-tDry)));
+    const dh=(enth(CI.t,CI.W)-enth(CO.t,CO.W))-(CI.W-CO.W)*4.186*CO.t;
+    const sMin=set?sh:Math.min(sh,sH,sD), sMax=set?sh:Math.max(sh,sH,sD);
+    const qHum=m*sH*dh, qDry=m*cpm(CI.W)*Math.max(0,CI.t-tgtB), qDes=m*sh*dh;
+    byp={s:sh,sL,sS,Wsup,tgtB,set,sH,sD,sMin,sMax,WH,tDry,fL,qHum,qDry,qDes,qSel:Math.max(qDes,qHum,qDry),bypSch:1-sMin};
+    mc=m*sh;
+    if(!set) notes.push(["ok","By-pass – three operating cases",`Coil-air share: design day ${fmt(sh*100,0)} % (latent ${isFinite(sL)?fmt(sL*100,0)+" %":"–"}, sensible ${fmt(sS*100,0)} %) · humid day, latent × ${fmt(fL,1)} ${fmt(sH*100,0)} %${isFinite(WH)?` (to ${fmt(WH*1000,2)} g/kg)`:""} · dry coil (leaving ≥ ${fmt(tDry,1)} °C = mixed dew point + ${fmt(n("bypDryK",1),1)} K) ${fmt(sD*100,0)} %. By-pass ${fmt((1-sh)*100,0)} / ${fmt((1-sH)*100,0)} / ${fmt((1-sD)*100,0)} %: the schedule lists the largest, ${fmt((1-sMin)*100,0)} % = ${fmt(Math.round(Q*(1-sMin)/10)*10,0)} m³/h, for the by-pass damper; the coil face is sized for the largest coil share, ${fmt(sMax*100,0)} % = ${fmt(Q*sMax,0)} m³/h. Coil duty: design ${fmt(qDes,2)} kW, humid day ${fmt(qHum,2)} kW, dry ${fmt(qDry,2)} kW → select ${fmt(Math.max(qDes,qHum,qDry),2)} kW.`]);
     if(!isFinite(sL)&&!set) notes.push(["warn","By-pass sized by the sensible load only","Enter the room latent heat (left panel) or link the rooms so that the coil share also covers the moisture load."]);
     if(isFinite(sL)&&sL>=0.999&&CI.W>Wsup) notes.push(["bad","The coil cannot dry the air enough even with no by-pass",`Coil leaving ${fmt(CO.W*1000,2)} g/kg vs required supply ${fmt(Wsup*1000,2)} g/kg: lower the coil leaving dew point (colder chilled water) or add dehumidification.`]);
   }
@@ -1465,7 +1485,7 @@ function calc(){
   const elec=el.reduce((a,b)=>a+b[1],0), elFan=sumCat("fan"), elHeat=sumCat("heat"), elOther=sumCat("other"), elPump=sumCat("pump");
 
   const tag=$("ahuId").value.trim();
-  return {p,F,fa,Q,qOa,qRet,qRel,leak,m,mOa,OA,R,M,CI,CO,S,Wroom,tdRoom,roomT,roomRH,ccT,ccTd,Ts,qTot,qSens,cond,adp,adpEst,bf,twReq,ewt,lwt,chwFlow,
+  return {p,F,fa,Q,qOa,qRet,qRel,leak,qInf,m,mOa,OA,R,M,CI,CO,S,Wroom,tdRoom,roomT,roomRH,ccT,ccTd,Ts,qTot,qSens,cond,adp,adpEst,bf,twReq,ewt,lwt,chwFlow,
     dx,sst,dxApp,sstReq,cuKw,ph,
     pc,vAct,Hset,Hd,rd,qReact,rfan,qRh,hwFlow,hrKw,hrNames,hrDetail:[...hrDetail,...wrapDet],des,hum,dTfan,internal,pd,esp,tsp,sfP,sfN,sfMotor,sfInst,rf,c,blow,raOa,raWrap,hpOa,hpWrap,desOa,desMix,desCc:F.desCc,noCc:F.noCc,dpc,iec,evap,topDeck,
     EX:e,Wo,Ho,Lo,Wi,Hi,Hr,A,lay,sec,nAcc,wt,weight,floorLoad,el,elec,elFan,elHeat,elOther,elPump,pumps,rfLen,rfLenUser,qRhDes,qRhMin,TsMin,qMinRoom,qRoomDes,rhIn,rhOut,duties,notes,pts,lines,tag,phQ:ph?ph.q:0,rl,dryCoil,ccLeave,desAuto,tdSet,stdB,chwRec,byp,Qc:byp?byp.qc:Q,autoT,faAhus};
@@ -1862,9 +1882,9 @@ function buildPMu(){ const P=ctxMau(()=>processModel(lastMau)); P.groups=[{a:0,b
 /* schematic: fixed colours so it prints the same inside the PDF report */
 function processSVG(R,PM){
   const N=PM.nodes, step=150, x0=110, yL=170, GAP=PM.gapAt?90:0, ink="#13212c", mute="#5a6a77", blue="#1f5fbf", red="#c0392b", green="#2e8b57", brown="#b5651d", teal="#16879a";
-  const roomX=x0+N.length*step+10+GAP, W=roomX+300, H=R.rl&&R.rl.dsg?410:R.rl?370:350, yR=52, xL=12;
+  const roomX=x0+N.length*step+10+GAP, W=roomX+(R.leak>0||R.qInf>0.5?340:300), H=R.rl&&R.rl.dsg?410:R.rl?370:350, yR=52, xL=12;
   const xs=N.map((_,i)=>x0+20+i*step+(PM.gapAt&&i>=PM.gapAt?GAP:0));
-  let g=`<rect x="0.75" y="0.75" width="${W-1.5}" height="${H-1.5}" fill="#fff" stroke="#bbb" stroke-width="1.5"/><defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${blue}"/></marker></defs>`;
+  let g=`<rect x="0.75" y="0.75" width="${W-1.5}" height="${H-1.5}" fill="#fff" stroke="#bbb" stroke-width="1.5"/><defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${blue}"/></marker><marker id="pr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${red}"/></marker></defs>`;
   const T=(x,y,t,o)=>`<text x="${x}" y="${y}" style="font:${(o&&o.b)?"700 ":""}${(o&&o.s)||10}px Arial,sans-serif;fill:${(o&&o.c)||ink}" text-anchor="${(o&&o.a)||"start"}">${esc(t)}</text>`;
   const q3=v=>`${fmt(v,0)} m³/h`;
   g+=`<line x1="${xL}" y1="${yL}" x2="${roomX}" y2="${yL}" stroke="${blue}" stroke-width="1.6" marker-end="url(#pa)"/>`;
@@ -1883,6 +1903,7 @@ function processSVG(R,PM){
   g+=T(roomX+8,yL+14,`Supply ${q3(R.Q)}`,{c:mute,s:9});
   const bw=RL?(RD?190:170):150;
   if(R.leak>0) g+=`<line x1="${roomX+bw}" y1="${yL+40}" x2="${roomX+bw+40}" y2="${yL+40}" stroke="${blue}" stroke-width="1.2" marker-end="url(#pa)"/>`+T(roomX+bw+6,yL+56,`Exfiltration ${q3(R.leak)}`,{c:mute,s:9});
+  if(R.qInf>0.5) g+=`<line x1="${roomX+bw+40}" y1="${yL+72}" x2="${roomX+bw}" y2="${yL+72}" stroke="${red}" stroke-width="1.2" marker-end="url(#pr)"/>`+T(roomX+bw+6,yL+88,`Infiltration ${q3(R.qInf)}`,{c:red,s:9});
   // return / exhaust line: room → return fan → (recirculation to M) → exhaust side of the heat recovery → out
   const mi=N.findIndex(q=>q.code==="M"), mui=N.findIndex(q=>q.code==="mM"), hrX=PM.hr?(xs[PM.hr.at-1]+xs[PM.hr.at])/2:null, EXs=PM.hr?PM.hr.EX:null;
   if(PM.retNode){
@@ -2539,7 +2560,7 @@ function collectUnit(R,kind){
     spOk:(()=>{ const a=spCover(R.roomT,R.roomRH); return a.n?(a.ok?"Yes":"No"):"= calc."; })(), type:$("ahuType").value.trim(), qty,
     coil:R.noCc?NA:R.dx?"DX":"CHW", qTotAll:r2(R.qTot+(R.pc?R.pc.q:0)+(R.dpc?R.dpc.q:0),1), qSensAll:r2(R.qSens+(R.pc?R.pc.qs:0)+(R.dpc?R.dpc.q:0),1),
     fanType:fanTypeTxt($("sfType").value,R.sfN,$("sfDrive").value),
-    supDbW:`${fmt(R.S.t)} / ${fmt(R.S.W*1000,2)}`, bypFlow:R.byp?Math.round(R.byp.qb):NA, bypPct:R.byp?r2((1-R.byp.s)*100,0):NA, ccEat:R.noCc?NA:eat, ccLat:R.noCc?NA:lat, ccDp:R.noCc?NA:r2(tdewFromW(R.CO.W,p),1),
+    supDbW:`${fmt(R.S.t)} / ${fmt(R.S.W*1000,2)}`, bypFlow:R.byp?Math.round(R.Q*(R.byp.bypSch??(1-R.byp.s))/10)*10:NA, bypPct:R.byp?r2((R.byp.bypSch??(1-R.byp.s))*100,0):NA, ccEat:R.noCc?NA:eat, ccLat:R.noCc?NA:lat, ccDp:R.noCc?NA:r2(tdewFromW(R.CO.W,p),1),
     pcEat:R.pc?`${fmt(R.pc.tin)} / ${fmt(wetbulb(R.pc.tin,R.pc.win,p))}`:NA, pcLat:R.pc?`${fmt(R.pc.tout)} / ${fmt(wetbulb(R.pc.tout,R.pc.wout,p))}`:NA, pcQs:R.pc?r2(R.pc.qs,1):NA,
     pcEwt:R.pc&&!R.pc.dx?r2(R.pc.ewt,1):NA, pcLwt:R.pc&&!R.pc.dx?r2(R.pc.lwt,1):NA, pcWpd:R.pc&&!R.pc.dx?`≤ ${fmt(n("pcWpd",60),0)}`:NA,
     rhType:c.rh?$("rhType").value:NA, rhEat:c.rh?r2(R.rhIn,1):NA, rhLat:c.rh?r2(R.rhOut,1):NA, rhDes:c.rh?r2(R.qRhDes,1):NA, rhMin:c.rh?r2(R.qRhMin,1):NA,
