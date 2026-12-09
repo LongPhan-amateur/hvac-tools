@@ -405,6 +405,8 @@ table.dres tbody tr{cursor:pointer}
           <button class="btn primary" id="pAdd" type="button">+ Add pipe</button>
           <button class="btn" id="pDup" type="button">⧉ Duplicate</button>
           <button class="btn" id="pDel" type="button">Delete</button>
+          <button class="btn" id="pUp" type="button" title="Move the selected rows up (click a row number to select)">▲</button>
+          <button class="btn" id="pDn" type="button" title="Move the selected rows down">▼</button>
           <button class="btn" id="pClr" type="button" title="Delete every row of Pipe runs (and the drawing-import records)">Clear all</button>
           <button class="btn" id="pSizes" type="button">⚙ Size list</button>
           <button class="btn" id="pImp" type="button">⇪ Import (Excel / paste)</button>
@@ -424,6 +426,8 @@ table.dres tbody tr{cursor:pointer}
           <button class="btn primary" id="eAdd" type="button">+ Add equipment</button>
           <button class="btn" id="eDup" type="button">⧉ Duplicate</button>
           <button class="btn" id="eDel" type="button">Delete</button>
+          <button class="btn" id="eUp" type="button" title="Move the selected rows up (click a row number to select)">▲</button>
+          <button class="btn" id="eDn" type="button" title="Move the selected rows down">▼</button>
           <button class="btn" id="eEst" type="button">⚙ Estimate volume</button>
           <button class="btn" id="eEd" type="button" title="Edit the estimate of the selected row (or click ✎ on a row)">✎ Edit estimate</button>
           <button class="btn" id="eImp" type="button">⇪ Import (Excel / paste)</button>
@@ -733,6 +737,13 @@ function dup(kind){const s=sel[kind],L=kind==='pipes'?S.runs:S.equip;if(!s.size)
  if(kind==='pipes')S.runs=out;else S.equip=out;save();kind==='pipes'?renderPipes():renderEquip();renderSide();}
 function del(kind){const s=sel[kind];if(!s.size)return toast('Select rows first (click the row number)');if(kind==='pipes')S.runs=S.runs.filter(x=>!s.has(x.id));else S.equip=S.equip.filter(x=>!s.has(x.id));
  toast(s.size+' row(s) deleted');s.clear();save();kind==='pipes'?renderPipes():renderEquip();renderSide();}
+/* ▲ ▼ : move the selected rows one place up / down (selected rows move together) */
+function mvRows(kind,d){const s=sel[kind];if(!s.size)return toast('Select rows first (click the row number)');const L=(kind==='pipes'?S.runs:S.equip).slice();
+ const idx=L.map((o,i)=>s.has(o.id)?i:-1).filter(i=>i>=0);if(d<0?idx[0]===0:idx[idx.length-1]===L.length-1)return toast(d<0?'Already at the top':'Already at the bottom');
+ (d<0?idx:idx.slice().reverse()).forEach(i=>{const j=i+d;[L[i],L[j]]=[L[j],L[i]];});
+ if(kind==='pipes')S.runs=L;else S.equip=L;save();kind==='pipes'?renderPipes():renderEquip();renderSide();
+ const tr=$(`#${kind==='pipes'?'tPipes':'tEquip'} tr[data-id="${L[idx[0]+d].id}"]`);if(tr)tr.scrollIntoView({block:'nearest'});}
+$('#pUp').onclick=()=>mvRows('pipes',-1);$('#pDn').onclick=()=>mvRows('pipes',1);$('#eUp').onclick=()=>mvRows('equip',-1);$('#eDn').onclick=()=>mvRows('equip',1);
 $('#pDup').onclick=()=>dup('pipes');$('#eDup').onclick=()=>dup('equip');$('#pDel').onclick=()=>del('pipes');
 $('#pClr').onclick=async()=>{const n=S.runs.length;if(!n)return toast('Pipe runs is already empty');
  if(!confirm(`Delete all ${n} rows of Pipe runs?\n\nThe drawing-import records (sections, lengths, sizes) are deleted too, so ✎ Edit drawing import will no longer be available. This cannot be undone – save the project first (💾) if you may need it.`))return;
