@@ -51,6 +51,7 @@ td.cad{box-shadow:inset 3px 0 0 #2b8a3e}
 td.txt{box-shadow:inset 3px 0 0 #1c7ed6}
 td.def{box-shadow:inset 3px 0 0 #e8590c}
 tr.sel td{background:#e7f0ff!important}
+tr.hov td{background:#fff3bf!important}
 .badge{display:inline-block;padding:1px 6px;border-radius:8px;font-size:11px;font-weight:700}
 .b-new{background:var(--grn);color:var(--ok)}.b-chg{background:var(--yel);color:#7a5a00}.b-del{background:var(--red);color:var(--bad)}.b-same{background:#eef1f5;color:var(--mu)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}
@@ -268,6 +269,7 @@ table.rapp td{height:16px}
      <label class="f" style="flex:1">Target level<select id="impFloor"></select></label>
      <label class="f" style="flex:1">Area value<select id="impAreaSrc"><option value="geo">Geometry</option><option value="txt">Text in tag (if present)</option></select></label>
     </div>
+    <div class="bar" id="impLvInfo" style="margin-top:2px"></div>
     <div class="tw" style="max-height:330px"><table class="g" id="tDet"></table></div>
     <div id="detMissing" class="sm" style="margin-top:6px"></div>
     <div class="bar" style="margin-top:8px">
@@ -408,7 +410,9 @@ function matchType(name){const s=' '+plain(name)+' ';let best=null,bl=0;for(cons
 
 /* ====================== state ====================== */
 function defSite(){return {project:'',location:'Ho Chi Minh City',by:'',date:today(),tOut:36,rhOut:55,alt:0,tAmb:32,rhAmb:65,tCeil:40,tGround:25,sf:10,sfDef:0,run:'',tCond:45,eta:0.45,cpLim:0,dtCond:9,sfp:0.12,fanFlow:6000};}
-function newFloor(name,label,h){return {id:uid(),name:name||'GF',label:label||'GROUND FLOOR',defH:h||3.5,notes:[]};}
+function newFloor(name,label,h,elev){return {id:uid(),name:name||'GF',label:label||'GROUND FLOOR',defH:h||3.5,elev:isFinite(+elev)&&elev!==''&&elev!=null?+elev:0,notes:[]};}
+const elevS=v=>{const x=isFinite(num(v))?num(v):0;return (x<0?'−':'+')+Math.abs(x).toFixed(3);};
+const LVF=(f,n)=>`<label class="f">Short name<input name="n" value="${esc(f?f.name:n+'F')}"></label><label class="f">Level text in the schedule<input name="l" value="${esc(f?f.label:'FLOOR '+n)}"></label><label class="f" title="Finished floor level of this level (m, relative to ±0.000)">Elevation FFL (m)<input name="e" type="number" step="0.001" value="${f?(isFinite(num(f.elev))?num(f.elev):0):''}" placeholder="e.g. 6.5"></label><label class="f">Default room height (m)<input name="h" type="number" step="0.1" value="${f?f.defH:3.5}"></label>`;
 let S=null;
 function blank(){const f=newFloor('GF','GROUND FLOOR',3.5);return {v:1,site:defSite(),floors:[f],rooms:[],cur:null,curFloor:f.id,systems:[],mats:clone(DEF_MATS),cons:clone(DEF_CONS),custProds:[]};}
 function newRoom(floorId,type){const fl=floorById(floorId)||S.floors[0];const r={uid:uid(),floor:fl.id,no:'',name:'',type:type||'chill',T:2,RH:90,L:6,W:5,height:fl.defH||3.5,area:'',run:'',
@@ -700,12 +704,12 @@ function renderRes(r,R){const seg=R.seg,f=1+R.sf;const tot=R.Eavg||1;
 
 /* ====================== aside: room list ====================== */
 function renderAside(){const box=$('#roomList');let h='';let tot=0;
- S.floors.forEach(f=>{const rs=S.rooms.filter(r=>r.floor===f.id);h+=`<div class="lv"><span>${esc(f.name)} · ${esc(f.label)}</span><span><button class="sm" data-fl="${f.id}" title="Rename level / default height">✎</button>${rs.length||S.floors.length===1?'':`<button class="sm dng" data-fld="${f.id}" title="Delete empty level">✕</button>`}</span></div>`;
+ S.floors.forEach(f=>{const rs=S.rooms.filter(r=>r.floor===f.id);h+=`<div class="lv"><span>${esc(f.name)} · ${esc(f.label)} <span class="mu" title="Finished floor level">FFL ${elevS(f.elev)}</span></span><span><button class="sm" data-fl="${f.id}" title="Rename level / default height">✎</button>${rs.length||S.floors.length===1?'':`<button class="sm dng" data-fld="${f.id}" title="Delete empty level">✕</button>`}</span></div>`;
   rs.forEach(r=>{const R=RC(r);tot+=R.des||0;h+=`<div class="ri ${r.uid===S.cur?'act':''}" data-r="${r.uid}"><b>${esc(r.no||'–')} ${esc(r.name||'(no name)')}</b><span class="k">${fmt(R.des,1)} kW</span><span class="t">${fmt(num(r.T),1)} °C · ${esc((TYPES[r.type]||{}).n||'')}</span><span class="t" style="text-align:right">${fmt(R.A,0)} m²</span></div>`;});
   if(!rs.length)h+=`<div class="hint" style="padding:2px 7px">no room</div>`;});
  box.innerHTML=h;$('#roomCnt').textContent=S.rooms.length;$('#totCap').textContent=fmt(tot,1)+' kW';
  $('#hdrProj').textContent=S.site.project?'· '+S.site.project:'';}
-$('#roomList').addEventListener('click',async e=>{const fl=e.target.closest('[data-fl]');if(fl){const f=floorById(fl.dataset.fl);const o=await ask(`<h3>Level</h3><label class="f">Short name<input name="n" value="${esc(f.name)}"></label><label class="f">Level text in the schedule<input name="l" value="${esc(f.label)}"></label><label class="f">Default room height (m)<input name="h" type="number" step="0.1" value="${f.defH}"></label>`);if(o){f.name=o.n||f.name;f.label=o.l||f.label;f.defH=+o.h||f.defH;commit(true);}return;}
+$('#roomList').addEventListener('click',async e=>{const fl=e.target.closest('[data-fl]');if(fl){const f=floorById(fl.dataset.fl);const o=await ask(`<h3>Level</h3>${LVF(f)}<p class="hint">Rooms keep their own height; the default height is used for new rooms and imported rooms without a height tag.</p>`);if(o){f.name=o.n||f.name;f.label=o.l||f.label;f.defH=+o.h||f.defH;if(o.e!==''&&isFinite(+o.e))f.elev=+o.e;commit(true);}return;}
  const fd=e.target.closest('[data-fld]');if(fd){S.floors=S.floors.filter(f=>f.id!==fd.dataset.fld);if(!floorById(S.curFloor))S.curFloor=S.floors[0].id;commit(true);return;}
  const it=e.target.closest('[data-r]');if(it){S.cur=it.dataset.r;S.curFloor=curRoom().floor;save();renderAside();renderForm();}});
 $('#bAddRoom').onclick=async()=>{const o=await ask(`<h3>New cold room</h3><div class="grid" style="grid-template-columns:1fr 1fr"><label class="f">Level<select name="f">${S.floors.map(f=>`<option value="${f.id}" ${f.id===S.curFloor?'selected':''}>${esc(f.name)} – ${esc(f.label)}</option>`).join('')}</select></label>
@@ -719,7 +723,7 @@ $('#bDelRoom').onclick=async()=>{const r=curRoom();if(!r)return;if(!await ask(`<
  const i=S.rooms.indexOf(r);S.rooms.splice(i,1);S.systems.forEach(s=>s.rooms=s.rooms.filter(u=>u!==r.uid));S.systems=S.systems.filter(s=>s.rooms.length);
  S.rooms.forEach(x=>{x.surf.forEach(s=>{if(s.adj==='room:'+r.uid){s.adj='amb';}});x.doors.forEach(d=>{if(d.to==='room:'+r.uid)d.to='amb';});});
  S.cur=(S.rooms[i]||S.rooms[i-1]||{}).uid||null;commit(true);};
-$('#bAddLv').onclick=async()=>{const n=S.floors.length+1;const o=await ask(`<h3>New level</h3><label class="f">Short name<input name="n" value="${n}F"></label><label class="f">Level text in the schedule<input name="l" value="FLOOR ${n}"></label><label class="f">Default room height (m)<input name="h" type="number" step="0.1" value="3.5"></label>`,'Add');if(!o)return;const f=newFloor(o.n,o.l,+o.h||3.5);S.floors.push(f);S.curFloor=f.id;commit(true);};
+$('#bAddLv').onclick=async()=>{const n=S.floors.length+1;const o=await ask(`<h3>New level</h3>${LVF(null,n)}`,'Add');if(!o)return;const f=newFloor(o.n,o.l,+o.h||3.5,o.e);S.floors.push(f);S.curFloor=f.id;commit(true);};
 $('#bImpLay').onclick=()=>showView('imp');
 
 /* ====================== form events ====================== */
@@ -760,9 +764,9 @@ function showView(v){$$('nav [data-v]').forEach(b=>b.classList.toggle('act',b.da
 $('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)showView(b.dataset.v);});
 
 /* ====================== summary ====================== */
-const SUMC=[['lv','Level'],['no','Room ID'],['name','Room name'],['type','Type'],['T','T °C'],['RH','RH %'],['A','Area m²'],['V','Volume m³'],['trans','Transm. kW'],['prod','Product kW'],['int','Internal kW'],['inf','Infiltr. kW'],['eq','Equipm. kW'],['avg','Avg load kW'],['kwh','kWh/day'],['run','Run h'],['des','Design kW'],['shr','SHR'],['wm3','W/m³'],['sst','SST °C'],['flow','Airflow m³/h'],['ev','Evaporators']];
+const SUMC=[['lv','Level'],['ffl','FFL m'],['no','Room ID'],['name','Room name'],['type','Type'],['T','T °C'],['RH','RH %'],['A','Area m²'],['V','Volume m³'],['trans','Transm. kW'],['prod','Product kW'],['int','Internal kW'],['inf','Infiltr. kW'],['eq','Equipm. kW'],['avg','Avg load kW'],['kwh','kWh/day'],['run','Run h'],['des','Design kW'],['shr','SHR'],['wm3','W/m³'],['sst','SST °C'],['flow','Airflow m³/h'],['ev','Evaporators']];
 function sumRows(lv){return S.rooms.filter(r=>!lv||r.floor===lv).map(r=>{const R=RC(r),f=1+R.sf,fl=floorById(r.floor)||{};const ev=evapOf(r,R);
- return {uid:r.uid,lv:fl.name,no:r.no,name:r.name,type:(TYPES[r.type]||{}).n,T:R.T,RH:R.ncRH?'NC':R.RH,A:R.A,V:R.V,trans:R.seg.trans.t*f,prod:R.seg.prod.t*f,int:R.seg.int.t*f,inf:R.seg.inf.t*f,eq:R.seg.eq.t,avg:R.Eavg,kwh:R.kwh,run:R.run,des:R.des,shr:R.SHR,wm3:R.wm3,sst:R.SST,flow:R.flow,ev:ev.n+' × '+fmt(ev.capU,1)+' kW'};});}
+ return {uid:r.uid,lv:fl.name,ffl:elevS(fl.elev),no:r.no,name:r.name,type:(TYPES[r.type]||{}).n,T:R.T,RH:R.ncRH?'NC':R.RH,A:R.A,V:R.V,trans:R.seg.trans.t*f,prod:R.seg.prod.t*f,int:R.seg.int.t*f,inf:R.seg.inf.t*f,eq:R.seg.eq.t,avg:R.Eavg,kwh:R.kwh,run:R.run,des:R.des,shr:R.SHR,wm3:R.wm3,sst:R.SST,flow:R.flow,ev:ev.n+' × '+fmt(ev.capU,1)+' kW'};});}
 const SUMD={T:1,A:1,V:1,trans:2,prod:2,int:2,inf:2,eq:2,avg:2,kwh:0,run:0,des:2,shr:2,wm3:0,sst:1,flow:0};
 function renderSum(){const sel=$('#sumLv');const v=sel.value;sel.innerHTML=`<option value="">All levels</option>`+S.floors.map(f=>`<option value="${f.id}" ${f.id===v?'selected':''}>${esc(f.name)} – ${esc(f.label)}</option>`).join('');
  const rows=sumRows(sel.value);const tot={};['A','V','trans','prod','int','inf','eq','avg','kwh','des','flow'].forEach(k=>tot[k]=rows.reduce((a,x)=>a+(x[k]||0),0));
@@ -925,11 +929,15 @@ function clearRowOv(key){const o=S.schOv||{};for(const k of Object.keys(o)){cons
 function ovGet(t,row,k){const o=(S.schOv||{})[t+'|'+row.key+'|'+k];return o==null?null:o;}
 function headRows(cols,bil){let r1='',r2='';for(let i=0;i<cols.length;){const g=cols[i][4];if(g){let j=i;while(j<cols.length&&cols[j][4]===g)j++;const [ge,gv]=g.split('|');r1+=`<th colspan="${j-i}">${esc(ge)}${bil&&gv?'<br>'+esc(gv):''}</th>`;for(let k=i;k<j;k++)r2+=`<th>${esc(cols[k][1])}${bil&&cols[k][2]?'<br>'+esc(cols[k][2]):''}${cols[k][3]?'<br>'+esc(cols[k][3]):''}</th>`;i=j;}
   else{r1+=`<th rowspan="2">${esc(cols[i][1])}${bil&&cols[i][2]?'<br>'+esc(cols[i][2]):''}${cols[i][3]?'<br>'+esc(cols[i][3]):''}</th>`;i++;}}return `<tr>${r1}</tr><tr>${r2}</tr>`;}
+const VNR=/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i,BIKEEP=['area','lv','code','no','model'];
+/* English only: drop the Vietnamese lines of the generated cell texts (user data – room names, levels, codes, typed cells – is kept) */
+function biV(v,bil,k){if(bil||typeof v!=='string'||BIKEEP.includes(k))return v;const L=v.split('\n');const e=L.filter(l=>!VNR.test(l));return e.length?e.join('\n'):v;}
+function schV(t,row,k,bil){const ov=ovGet(t,row,k);return ov!=null?ov:biV(row[k],bil,k);}
 function renderSch(){const bil=$('#optBil').checked;
  $('#sysList').innerHTML=S.systems.length?`<table class="ed"><thead><tr><th>#</th><th>System type</th><th>Code</th><th>Outdoor units</th><th>Rooms served</th><th>Required kW</th><th>Selected evap. kW</th><th>SST °C</th><th>Tc °C</th><th>Refrigerant</th><th>Catalogue model</th><th>Compressor kW</th><th>Heat rejection kW</th><th></th></tr></thead><tbody>${S.systems.map((s,i)=>{const c=sysCalc(s);return `<tr><td class="c">${i+1}</td><td>${ICON[s.type].replace('width="44" height="34"','width="30" height="22"')} ${esc(SYS[s.type].n)}</td><td>${esc(c.code||'–')}${isRk(s.type)?' / '+esc(c.ccode):''}</td><td class="c">${s.type==='evap'?'–':isRk(s.type)?(()=>{const sel=s.type==='rackw'?catSel(s,c):null;return c.qty+' rack × '+(sel&&!sel.na?sel.n:c.nComp)+' comp. + '+c.cqty+' cond.';})():c.qty+' × '+fmt(c.Q/c.qty,2)+' kW'}</td><td>${c.rs.map(r=>esc((r.no||'')+' '+(r.name||''))).join('<br>')}</td><td class="o">${fmt(c.Q,2)}</td><td class="o">${fmt(c.Qsel,1)}${c.Qsel<c.Q-0.01?' <span style="color:var(--bad)" title="selected evaporators below the required load">⚠</span>':''}</td><td class="o">${fmt(c.Te,1)}</td><td class="o">${fmt(c.Tc,0)}</td><td>${esc(c.refr)}</td>${(()=>{const sel=catSel(s,c),ok=sel&&!sel.na;return `<td>${ok?esc(sel.m)+' <span class="mu">'+fmt(sel.Q,1)+' kW'+(sel.under?' ⚠':'')+'</span>':sel&&sel.na?'<span style="color:var(--bad)">'+esc(sel.m)+' n/a</span>':'<span class="mu">–</span>'}</td><td class="o">${s.type==='evap'?'–':fmt(ok?sel.P*c.qty:c.P,2)}</td>`;})()}<td class="o">${s.type==='evap'?'–':fmt(c.THR,2)}</td><td><button class="sm" data-se="${s.id}">Edit</button> <button class="sm" data-smv="${s.id}" data-d="-1" title="Move up (order in the schedules)" aria-label="Move up">▲</button><button class="sm" data-smv="${s.id}" data-d="1" title="Move down (order in the schedules)" aria-label="Move down">▼</button> <button class="sm dng" data-sd="${s.id}">✕</button></td></tr>`;}).join('')}</tbody></table>`:'<p class="mu">No system yet. Press <b>+ Add system to schedule</b>, choose the system type and tick the rooms. Rows are generated from the room calculations and follow them when the loads change.</p>';
  const D=schData();let h='';
- for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<div class="card"><div class="schT">${en}${bil?' / '+vi:''}</div><div class="wrap"><table class="sch" data-t="${k}"><thead>${headRows(cols,bil)}</thead><tbody>${D[k].map(row=>`<tr>${cols.map(c=>{const ov=ovGet(k,row,c[0]);const v=ov??row[c[0]];return `<td contenteditable="${c[0]==='no'?'false':'true'}" data-k="${c[0]}" data-row="${esc(row.key)}" title="${QK[k]&&QK[k].includes(c[0])?'Quantity – changing it divides the capacity, airflow and power per unit':''}" class="${ov!=null?'ov':''} ${QK[k]&&QK[k].includes(c[0])?'qe':''} ${c[0]==='rem'||c[0]==='type'||c[0]==='area'?'l':''}" style="white-space:pre-line">${esc(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;}
- h+=`<div class="card sm"><b>NOTE / GHI CHÚ:</b><br>- PIPE SIZE MUST BE INSTALLED IN COMPLIANCE WITH BRAND NAME OF CONDENSING &amp; COOLING CAPACITY.${bil?'<br>- KÍCH THƯỚC ỐNG PHẢI ĐƯỢC LẮP ĐẶT PHÙ HỢP VỚI NHÀ CUNG CẤP MÁY VÀ CÔNG SUẤT.':''}<br>- DDC CONTROLLER OF CONDENSING UNIT MUST CONTROL FOR COOLING LOAD, HIGH, LOW, OIL PRESSURE PROTECTION.${bil?'<br>- BỘ ĐIỀU KHIỂN CỦA CỤM MÁY NÉN DÀN NGƯNG PHẢI ĐIỀU KHIỂN ĐƯỢC TẢI LẠNH, TỰ ĐỘNG BẢO VỆ ÁP SUẤT CAO, THẤP, DẦU.':''}<br><span class="mu">Estimates: compressor power from COP = ${fmt(num(S.site.eta),2)} × Carnot; heat rejection = capacity + compressor power; condenser airflow at Δt ${fmt(num(S.site.dtCond),0)} K; fan, defrost and drip-tray powers are estimates – replace them with the selected manufacturer data.</span></div>`;
+ for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<div class="card"><div class="schT">${en}${bil?' / '+vi:''}</div><div class="wrap"><table class="sch" data-t="${k}"><thead>${headRows(cols,bil)}</thead><tbody>${D[k].map(row=>`<tr>${cols.map(c=>{const ov=ovGet(k,row,c[0]);const v=ov??biV(row[c[0]],bil,c[0]);return `<td contenteditable="${c[0]==='no'?'false':'true'}" data-k="${c[0]}" data-row="${esc(row.key)}" title="${QK[k]&&QK[k].includes(c[0])?'Quantity – changing it divides the capacity, airflow and power per unit':''}" class="${ov!=null?'ov':''} ${QK[k]&&QK[k].includes(c[0])?'qe':''} ${c[0]==='rem'||c[0]==='type'||c[0]==='area'?'l':''}" style="white-space:pre-line">${esc(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;}
+ h+=`<div class="card sm"><b>NOTE${bil?' / GHI CHÚ':''}:</b><br>- PIPE SIZE MUST BE INSTALLED IN COMPLIANCE WITH BRAND NAME OF CONDENSING &amp; COOLING CAPACITY.${bil?'<br>- KÍCH THƯỚC ỐNG PHẢI ĐƯỢC LẮP ĐẶT PHÙ HỢP VỚI NHÀ CUNG CẤP MÁY VÀ CÔNG SUẤT.':''}<br>- DDC CONTROLLER OF CONDENSING UNIT MUST CONTROL FOR COOLING LOAD, HIGH, LOW, OIL PRESSURE PROTECTION.${bil?'<br>- BỘ ĐIỀU KHIỂN CỦA CỤM MÁY NÉN DÀN NGƯNG PHẢI ĐIỀU KHIỂN ĐƯỢC TẢI LẠNH, TỰ ĐỘNG BẢO VỆ ÁP SUẤT CAO, THẤP, DẦU.':''}<br><span class="mu">Estimates: compressor power from COP = ${fmt(num(S.site.eta),2)} × Carnot; heat rejection = capacity + compressor power; condenser airflow at Δt ${fmt(num(S.site.dtCond),0)} K; fan, defrost and drip-tray powers are estimates – replace them with the selected manufacturer data.</span></div>`;
  $('#schOut').innerHTML=h;}
 $('#optBil').onchange=renderSch;
 $('#sysList').addEventListener('click',e=>{const mv=e.target.closest('[data-smv]');if(mv){const i=S.systems.findIndex(s=>s.id===mv.dataset.smv),j=i+(+mv.dataset.d);if(i<0||j<0||j>=S.systems.length){toast(+mv.dataset.d<0?'Already at the top':'Already at the bottom');return;}[S.systems[i],S.systems[j]]=[S.systems[j],S.systems[i]];save();renderSch();return;}const ed=e.target.closest('[data-se]');if(ed){addSystem(S.systems.find(s=>s.id===ed.dataset.se));return;}const d=e.target.closest('[data-sd]');if(d){S.systems=S.systems.filter(s=>s.id!==d.dataset.sd);save();renderSch();}});
@@ -938,7 +946,7 @@ $('#schOut').addEventListener('focusout',e=>{const td=e.target.closest('td[conte
   if(t==='evap'){const r=row.room;r.eq.nEv=n;['capSel','flowSel','nFan','defKW','evCode'].forEach(x=>r.eq[x]='');}
   else if(t==='cu'||t==='wc')row.sys.cqty=n;else if(t==='rack'&&k==='cq')row.sys.nComp=n;else row.sys.qty=n;
   clearRowOv(row.key);calcAll();save();renderSch();if(curRoom())renderForm();return toast('Quantity '+n+' – capacity per unit recalculated');}
- if(!v||v===String(row[k]).trim())delete S.schOv[key];else S.schOv[key]=v;save();renderSch();});
+ if(!v||v===String(row[k]).trim()||v===String(biV(row[k],$('#optBil').checked,k)).trim())delete S.schOv[key];else S.schOv[key]=v;save();renderSch();});
 $('#schOut').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.isContentEditable){e.preventDefault();e.target.blur();}});
 
 /* ====================== XLSX writer (from the BOD app) ====================== */
@@ -1227,7 +1235,7 @@ function xlsSchedule(bk,bil){const D=schData();const st=bk.style;const sT=st({bd
  for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;const sh=bk.sheet(en.replace(' SCHEDULE','').slice(0,28));sh.paper=8;let r=1;sh.set(r,1,en+(bil?' / '+vi:''),sTi);r=3;
   let c=1;for(let i=0;i<cols.length;){const g=cols[i][4];if(g){let j=i;while(j<cols.length&&cols[j][4]===g)j++;const [ge,gv]=g.split('|');sh.box(r,c,r,c+j-i-1,ge+(bil&&gv?'\n'+gv:''),sH);for(let q=i;q<j;q++){sh.set(r+1,c+q-i,cols[q][1]+(bil&&cols[q][2]?'\n'+cols[q][2]:'')+(cols[q][3]?'\n'+cols[q][3]:''),sH);}c+=j-i;i=j;}
    else{sh.box(r,c,r+1,c,cols[i][1]+(bil&&cols[i][2]?'\n'+cols[i][2]:'')+(cols[i][3]?'\n'+cols[i][3]:''),sH);c++;i++;}}
-  r+=2;for(const row of D[k]){cols.forEach((cl,j)=>{let v=ovGet(k,row,cl[0])??row[cl[0]];const n=num(v);if(typeof v!=='number'&&String(v).trim()!==''&&/^-?\d+(\.\d+)?$/.test(String(v).replace(/,/g,'')))v=num(String(v).replace(/,/g,''));sh.set(r,j+1,v,cl[0]==='rem'||cl[0]==='area'||cl[0]==='type'?sTL:sT);});r++;}
+  r+=2;for(const row of D[k]){cols.forEach((cl,j)=>{let v=schV(k,row,cl[0],bil);const n=num(v);if(typeof v!=='number'&&String(v).trim()!==''&&/^-?\d+(\.\d+)?$/.test(String(v).replace(/,/g,'')))v=num(String(v).replace(/,/g,''));sh.set(r,j+1,v,cl[0]==='rem'||cl[0]==='area'||cl[0]==='type'?sTL:sT);});r++;}
   cols.forEach((cl,j)=>sh.cols[j+1]=cl[0]==='rem'||cl[0]==='type'?30:cl[0]==='area'?22:cl[0]==='code'?17:cl[0]==='lv'?13:9);}}
 function xlsRooms(bk){const st=bk.style;const sT=st({bd:all('thin')}),sTL=st({bd:all('thin'),h:'left'}),sH=st({b:1,bd:all('thin')}),sB=st({b:1,bd:all('thin'),h:'left',fill:'EEF2F7'}),sTi=st({b:1,sz:12,h:'left',wrap:false}),sN=st({h:'left',wrap:false});
  /* summary */
@@ -1279,7 +1287,7 @@ function printRoom(rooms){let h='';rooms.forEach((rm,ix)=>{const R=RC(rm),f=1+R.
  doPrint(h,'A4 portrait');}
 function printSum(){const rows=sumRows($('#sumLv').value);doPrint(pHead('Cold room refrigeration load – summary')+`<table style="width:100%"><tr><th>#</th>${SUMC.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${rows.map((x,i)=>`<tr><td>${i+1}</td>${SUMC.map(c=>`<td class="${c[0]==='name'?'l':''}">${c[0] in SUMD?(SUMD[c[0]]===0?thou(x[c[0]]):fmt(x[c[0]],SUMD[c[0]])):esc(x[c[0]])}</td>`).join('')}</tr>`).join('')}<tr><td colspan="17" class="l"><b>Total design capacity</b></td><td><b>${fmt(rows.reduce((a,x)=>a+x.des,0),2)}</b></td><td colspan="5"></td></tr></table>`+(S.systems.length?`<h3 style="margin:14px 0 6px">Equipment coordination</h3>`+coordHTML():''),'A3 landscape');}
 function printSch(){renderSch();const bil=$('#optBil').checked;const D=schData();let h=pHead('Refrigeration equipment schedule');
- for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<h3>${en}${bil?' / '+vi:''}</h3><table style="width:100%"><thead>${headRows(cols,bil)}</thead>${D[k].map(row=>`<tr>${cols.map(c=>`<td class="${c[0]==='rem'||c[0]==='area'||c[0]==='type'?'l':''}" style="white-space:pre-line">${esc(ovGet(k,row,c[0])??row[c[0]])}</td>`).join('')}</tr>`).join('')}</table>`;}
+ for(const [k,en,vi,cols] of TABLES){if(!D[k].length)continue;h+=`<h3>${en}${bil?' / '+vi:''}</h3><table style="width:100%"><thead>${headRows(cols,bil)}</thead>${D[k].map(row=>`<tr>${cols.map(c=>`<td class="${c[0]==='rem'||c[0]==='area'||c[0]==='type'?'l':''}" style="white-space:pre-line">${esc(schV(k,row,c[0],bil))}</td>`).join('')}</tr>`).join('')}</table>`;}
  doPrint(h,'A3 landscape');}
 $('#bSumP').onclick=printSum;$('#bSchP').onclick=printSch;
 $('#bPdf').onclick=()=>{const v=($('nav .act')||{}).dataset.v;if(v==='sum')return printSum();if(v==='sch')return printSch();if(v==='calc'&&curRoom())return printRoom([curRoom()]);printRoom(S.rooms);};
@@ -1327,12 +1335,12 @@ function renderMethod(){$('#v-met').innerHTML=`<div class="card"><h2 style="marg
 <tr><td>Shell &amp; tube condenser K (DP-200-6, standard design)</td><td>Nominal capacity at R134a, t<sub>c</sub> 40 °C, water 29 °C in, 2-pass; nominal / min. / max. water flow, Δp, weight, dimensions</td><td>Capacity × (t<sub>c</sub> − t<sub>w,in</sub>) / 11 K; heat rejection = Q + Q/COP; water flow = THR / (4.186 · Δt<sub>w</sub>); Δp ∝ flow<sup>1.8</sup>; smallest model with capacity ≥ THR and flow ≤ max. Not for NH₃ (copper tubes). Water-cooled default t<sub>c</sub> = t<sub>w,in</sub> + Δt<sub>w</sub> + 5 K (30 + 5 + 5 = 40 °C)</td></tr>
 <tr><td>Other refrigerants</td><td colspan="2">HFC/HFO not rated for a unit: capacity and COP scaled with the mean ratio between refrigerants in the ECOLITE tables (marked *). R290, R744 and R717 only with units rated for them.</td></tr></table>
 <p class="hint">Catalogue figures are corrected with simple factors – confirm the final selection in the BITZER SOFTWARE.</p>
-<h3>Import layout</h3><p>The layout reader is the one of the BOD app: DXF (closed polylines / hatches + room tags, or the area between wall lines), vector PDF (scale from “1:n” or calibration) and images (OCR, calibration). Room no, name, area, L × W (smallest rectangle around the room) and height (tag “H=3.5”) are read; the room type is chosen from the name (cấp đông → blast freezer, trữ đông → frozen storage, kho mát → cooler, đệm / xuất nhập → ante room, đóng gói / sản xuất → processing room). Re-importing matches rooms by number, name or position and keeps their load data.</p>
+<h3>Import layout</h3><p>Drawing tools: ▭ Rectangle and ⬠ Polygon snap to end points of the layout and of other rooms, align with the first / previous point (dashed guide) and show the live area; the polygon closes on the first point ◻ or on the closing corner ◇ (the point that lines up with the first and the last point), Shift = 90°, Backspace = undo the last point. A selected room shows its edge lengths: drag a corner ◻ or an edge ● (a rectangle stays a rectangle) or double-click ● to type the length. Hovering a room (on the plan or in the list) highlights it. Each level has an elevation FFL and a default room height; the target level of the import sets both.</p><p>The layout reader is the one of the BOD app: DXF (closed polylines / hatches + room tags, or the area between wall lines), vector PDF (scale from “1:n” or calibration) and images (OCR, calibration). Room no, name, area, L × W (smallest rectangle around the room) and height (tag “H=3.5”) are read; the room type is chosen from the name (cấp đông → blast freezer, trữ đông → frozen storage, kho mát → cooler, đệm / xuất nhập → ante room, đóng gói / sản xuất → processing room). Re-importing matches rooms by number, name or position and keeps their load data.</p>
 <h3>Limits</h3><ul><li>Floor heat gain uses a steady ground / sub-floor temperature, not the Chuangchid–Krarti slab method (Eq.4).</li><li>Packaging moisture sorption (Eq.12–13) is not included.</li><li>Product load assumes uniform loading (Eq.9); for non-uniform loading see Ch.28.</li><li>Schedule powers are estimates for coordination; final values come from the selected equipment.</li></ul></div>`;}
 
 /* ====================== bridge for the layout reader (BOD engine) ====================== */
 const B={$,$$,uid,esc,clone,num,evalExpr,fmt,fmtS,thou,normNo,normName,toast,download,ask,today,get S(){return S;},set S(v){S=v;},save,floorById,
- curFloor:()=>floorById(S.curFloor)||S.floors[0],curFloorId:()=>S.curFloor,newFloor,newRoom:(fid)=>newRoom(fid),matchType,applyType,
+ curFloor:()=>floorById(S.curFloor)||S.floors[0],curFloorId:()=>S.curFloor,newFloor,elevS,LVF,newRoom:(fid)=>newRoom(fid),matchType,applyType,
  render:()=>{commit(false);},renderRev:null,saveRevision:()=>({rev:''}),importBODxlsx:async()=>toast('For a room list in Excel: copy the cells and use “⇪ Paste list” on the Rooms tab',5000),
  afterApply:(ids)=>{calcAll();save();if(ids.length&&!curRoom())S.cur=ids[0];renderAside();}};
 window.__BOD=B;
@@ -1392,7 +1400,7 @@ B.parseTag=parseTag;
 /* ====================== workspace state ====================== */
 let W=null;          // current source
 let V={s:1,ox:0,oy:0};
-let tool='pan',sel=-1,drag=null,tmp=[];
+let tool='pan',sel=-1,drag=null,tmp=[],hov=-1,snapI=null,noClick=false;
 const cvB=$('#cvBase'),cvT=$('#cvTop'),host=$('#cv');
 /* ====================== DXF ====================== */
 function dxfStr(s){return String(s).replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16))).replace(/%%[cC]/g,'Ø').replace(/%%[dD]/g,'°').replace(/%%[pP]/g,'±').replace(/%%[uUoOkK]/g,'');}
@@ -1590,8 +1598,13 @@ $('#tDet').addEventListener('focusout',e=>{const td=e.target.closest('td[content
 $('#tDet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur();}});
 $('#tDet').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){W.rooms.splice(+b.dataset.del,1);sel=-1;match();renderDet();draw();return;}const tr=e.target.closest('tr[data-i]');if(tr&&!e.target.isContentEditable&&e.target.type!=='checkbox'){sel=+tr.dataset.i;renderDet();draw();focusRoom(W.rooms[sel]);}});
 $('#impAreaSrc').onchange=()=>{match();renderDet();draw();};
-$('#impFloor').onchange=async()=>{if($('#impFloor').value==='__new'){const n=B.S.floors.length+1;const o=await ask(`<h3>New level</h3><label class="f">Short name<input name="n" value="${n}F"></label><label class="f">Level text in the schedule<input name="l" value="FLOOR ${n}"></label><label class="f">Default room height (m)<input name="h" type="number" step="0.1" value="3.5"></label>`,'Add');if(o){const f=B.newFloor(o.n,o.l,+o.h||3.5);B.S.floors.push(f);B.save();B.render();impFloors(f.id);}else impFloors();}if(W){match();renderDet();}};
-function impFloors(sel2){const s=$('#impFloor');const v=sel2||s.value||B.curFloorId();s.innerHTML=B.S.floors.map(f=>`<option value="${f.id}" ${f.id===v?'selected':''}>${esc(f.name)} – ${esc(f.label)} (${B.S.rooms.filter(r=>r.floor===f.id).length} rooms)</option>`).join('')+'<option value="__new">+ New level…</option>';if(!B.floorById(s.value))s.value=B.curFloorId();}
+$('#tDet').addEventListener('mouseover',e=>{const tr=e.target.closest('tr[data-i]');if(tr&&W)setHov(+tr.dataset.i);});
+$('#tDet').addEventListener('mouseleave',()=>{if(W)setHov(-1);});
+$('#impFloor').onchange=async()=>{if($('#impFloor').value==='__new'){const n=B.S.floors.length+1;const o=await ask(`<h3>New level</h3>${B.LVF(null,n)}`,'Add');if(o){const f=B.newFloor(o.n,o.l,+o.h||3.5,o.e);B.S.floors.push(f);B.save();B.render();impFloors(f.id);}else impFloors();}if(W){match();renderDet();}};
+function impFloors(sel2){const s=$('#impFloor');const v=sel2||s.value||B.curFloorId();s.innerHTML=B.S.floors.map(f=>`<option value="${f.id}" ${f.id===v?'selected':''}>${esc(f.name)} – ${esc(f.label)} · FFL ${B.elevS(f.elev)} (${B.S.rooms.filter(r=>r.floor===f.id).length} rooms)</option>`).join('')+'<option value="__new">+ New level…</option>';if(!B.floorById(s.value))s.value=B.curFloorId();impLvInfo();}
+function impLvInfo(){const f=B.floorById($('#impFloor').value);const box=$('#impLvInfo');if(!box)return;if(!f){box.innerHTML='';return;}
+ box.innerHTML=`<label class="f" title="Finished floor level of the target level (m)">Level elevation FFL (m)<input id="impElev" type="number" step="0.001" value="${isFinite(num(f.elev))?num(f.elev):0}"></label><label class="f" title="Height given to imported rooms without an H= tag">Default room height (m)<input id="impDefH" type="number" step="0.1" value="${f.defH}"></label><span class="hint" style="align-self:end">Rooms go to <b>${esc(f.name)}</b> at FFL ${B.elevS(f.elev)} m, ceiling ≈ ${B.elevS((num(f.elev)||0)+num(f.defH))} m. Rename / delete levels in tab 1.</span>`;}
+$('#impLvInfo').addEventListener('change',e=>{const f=B.floorById($('#impFloor').value);if(!f)return;if(e.target.id==='impElev'&&isFinite(+e.target.value)&&e.target.value!=='')f.elev=+e.target.value;if(e.target.id==='impDefH'&&+e.target.value>0)f.defH=+e.target.value;B.save();B.render();impFloors(f.id);if(W){match();renderDet();}});
 B.impFloors=impFloors;
 /* ====================== apply (cold rooms) ====================== */
 $('#bApplyImp').onclick=async()=>{if(!W)return;const fl=B.floorById($('#impFloor').value);if(!fl)return toast('Choose the target level');const inc=W.rooms.filter(r=>r.inc);const rm=$$('.rmv:checked').map(x=>x.value);
@@ -1665,13 +1678,60 @@ function drawBase(){const dpr=window.devicePixelRatio||1,c=cvB.getContext('2d');
  else if($('#optShowTxt').checked&&W.texts){c.strokeStyle='rgba(28,126,214,.55)';c.lineWidth=1;for(const t of W.texts){const a=toS(t.bb[0],t.bb[1]),b=toS(t.bb[2],t.bb[3]);c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}}}
 const COL={new:'43,138,62',chg:'232,166,0',same:'28,126,214'};
 function drawTop(){const dpr=window.devicePixelRatio||1,c=cvT.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cvT.width,cvT.height);c.setTransform(dpr,0,0,dpr,0,0);if(!W){$('#cvInfo').textContent='Open a layout file to start.';return;}
- W.rooms.forEach((d,i)=>{const col=d.inc?(COL[d.st]||COL.new):'140,140,140';let cen=null;
-  if(d.pts){c.beginPath();d.pts.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.closePath();c.fillStyle=`rgba(${col},${i===sel?0.38:0.16})`;c.fill();c.strokeStyle=`rgba(${col},.95)`;c.lineWidth=i===sel?3:1.5;c.stroke();cen=centroid(d.pts);}
+ const order=W.rooms.map((d,i)=>i).filter(i=>i!==hov).concat(hov>=0&&W.rooms[hov]?[hov]:[]);
+ order.forEach(i=>{const d=W.rooms[i];const col=d.inc?(COL[d.st]||COL.new):'140,140,140';let cen=null;const H=i===hov;
+  if(d.pts){c.beginPath();d.pts.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.closePath();
+   if(H){c.save();c.shadowColor='rgba(230,73,0,.9)';c.shadowBlur=14;c.fillStyle='rgba(255,212,59,.55)';c.fill();c.restore();c.strokeStyle='#e64900';c.lineWidth=3.5;c.stroke();}
+   else{c.fillStyle=`rgba(${col},${i===sel?0.38:hov>=0?0.08:0.16})`;c.fill();c.strokeStyle=`rgba(${col},${hov>=0&&i!==sel?.5:.95})`;c.lineWidth=i===sel?3:1.5;c.stroke();}cen=centroid(d.pts);}
   else if(d.tags.length){const t=d.tags[0];cen=[t.x,t.y];}
-  if(cen){const s=toS(cen[0],cen[1]);const a=areaM(d);const lb=`${val(d,'no')||'?'} ${String(val(d,'name')||'').slice(0,22)}`;const lb2=isFinite(a)?fmt(a,1)+' m²':'— m²';c.font='bold 11px Arial';const w=Math.max(c.measureText(lb).width,c.measureText(lb2).width)+8;c.fillStyle=i===sel?'#12283f':'rgba(255,255,255,.88)';c.fillRect(s[0]-w/2,s[1]-15,w,29);c.strokeStyle=`rgb(${col})`;c.lineWidth=1;c.strokeRect(s[0]-w/2,s[1]-15,w,29);c.fillStyle=i===sel?'#fff':'#12283f';c.textAlign='center';c.textBaseline='middle';c.fillText(lb,s[0],s[1]-6);c.font='11px Arial';c.fillText(lb2,s[0],s[1]+7);if(d.warn){c.fillStyle='#c53030';c.fillText('⚠',s[0]+w/2+6,s[1]);}}});
- if(tmp.length){c.strokeStyle='#e8590c';c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();tmp.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});if(drag&&drag.hover){const s=toS(drag.hover[0],drag.hover[1]);c.lineTo(s[0],s[1]);}c.stroke();c.setLineDash([]);tmp.forEach(q=>{const s=toS(q[0],q[1]);c.fillStyle='#e8590c';c.fillRect(s[0]-3,s[1]-3,6,6);});}
- if(drag&&drag.rect){const a=toS(drag.rect[0],drag.rect[1]),b=toS(drag.rect[2],drag.rect[3]);c.strokeStyle='#e8590c';c.lineWidth=2;c.setLineDash([5,4]);c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);c.setLineDash([]);}
- const M=W.mPerU;$('#cvInfo').innerHTML=`${esc(W.file)} · ${W.rooms.length} rooms · ${isFinite(M)?'1 unit = '+fmt(M*1000,3)+' mm':'<b style="color:#c53030">not calibrated</b>'} · tool: <b>${tool}</b>${tool==='poly'?' (double-click / Enter to close, Esc to cancel)':tool==='cal'?' (click 2 points)':''}`;}
+  if(cen){const s=toS(cen[0],cen[1]);const a=areaM(d);const lb=`${val(d,'no')||'?'} ${String(val(d,'name')||'').slice(0,22)}`;const lb2=isFinite(a)?fmt(a,1)+' m²':'— m²';c.font='bold 11px Arial';const w=Math.max(c.measureText(lb).width,c.measureText(lb2).width)+8;c.fillStyle=H?'#e64900':i===sel?'#12283f':'rgba(255,255,255,.88)';c.fillRect(s[0]-w/2,s[1]-15,w,29);c.strokeStyle=H?'#e64900':`rgb(${col})`;c.lineWidth=1;c.strokeRect(s[0]-w/2,s[1]-15,w,29);c.fillStyle=i===sel||H?'#fff':'#12283f';c.textAlign='center';c.textBaseline='middle';c.fillText(lb,s[0],s[1]-6);c.font='11px Arial';c.fillText(lb2,s[0],s[1]+7);if(d.warn){c.fillStyle='#c53030';c.fillText('⚠',s[0]+w/2+6,s[1]);}}});
+ drawHandles(c);
+ if(tmp.length){const hv=drag&&drag.hover;c.strokeStyle='#e8590c';c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();tmp.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});if(hv){const s=toS(hv[0],hv[1]);c.lineTo(s[0],s[1]);}c.stroke();
+  if(tool==='poly'&&hv&&tmp.length>=2){const a=toS(hv[0],hv[1]),b=toS(tmp[0][0],tmp[0][1]);c.strokeStyle='rgba(232,89,12,.45)';c.setLineDash([2,4]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
+   const pp=snapI&&snapI.close?tmp.slice():tmp.concat([hv]);const ar=polyArea(pp);c.setLineDash([]);c.fillStyle='rgba(232,89,12,.10)';c.beginPath();pp.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.closePath();c.fill();
+   const M=W.mPerU;const t=isFinite(M)?fmt(ar*M*M,2)+' m²':'not calibrated';c.font='bold 12px Arial';const tw=c.measureText(t).width+10;c.fillStyle='#e8590c';c.fillRect(a[0]+12,a[1]+10,tw,18);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(t,a[0]+17,a[1]+19);}
+  c.setLineDash([]);tmp.forEach((q,k)=>{const s=toS(q[0],q[1]);c.fillStyle='#e8590c';const z=k===0&&tmp.length>=3?5:3;c.fillRect(s[0]-z,s[1]-z,2*z,2*z);});}
+ if(drag&&drag.rect){const a=toS(drag.rect[0],drag.rect[1]),b=toS(drag.rect[2],drag.rect[3]);c.strokeStyle='#e8590c';c.lineWidth=2;c.setLineDash([5,4]);c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);c.setLineDash([]);const M=W.mPerU;if(isFinite(M)){const lx=Math.abs(drag.rect[2]-drag.rect[0])*M,ly=Math.abs(drag.rect[3]-drag.rect[1])*M;const t=`${fmt(lx,2)} × ${fmt(ly,2)} m = ${fmt(lx*ly,2)} m²`;c.font='bold 12px Arial';const tw=c.measureText(t).width+10;c.fillStyle='#e8590c';c.fillRect(b[0]+12,b[1]+10,tw,18);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(t,b[0]+17,b[1]+19);}}
+ drawSnap(c);
+ const M=W.mPerU;$('#cvInfo').innerHTML=`${esc(W.file)} · ${W.rooms.length} rooms · ${isFinite(M)?'1 unit = '+fmt(M*1000,3)+' mm':'<b style="color:#c53030">not calibrated</b>'} · tool: <b>${tool}</b>${tool==='poly'?' (click the first point ◻ or the closing corner ◇ to close; double-click / Enter also closes; Shift = 90°; Esc cancels)':tool==='cal'?' (click 2 points)':''}${sel>=0&&W.rooms[sel]&&W.rooms[sel].pts&&!tmp.length?' · <b>edit</b>: drag ◻ corners or ● edges, double-click ● to type an edge length':''}`;}
+/* ---- edit handles, snapping ---- */
+function isAxRect(p){if(!p||p.length!==4)return false;const e=1e-6*Math.max(1,...p.map(q=>Math.abs(q[0])+Math.abs(q[1])));for(let k=0;k<4;k++){const a=p[k],b=p[(k+1)%4];if(Math.abs(a[0]-b[0])>e&&Math.abs(a[1]-b[1])>e)return false;}return true;}
+function edgeLenM(p,k){const a=p[k],b=p[(k+1)%p.length];return Math.hypot(b[0]-a[0],b[1]-a[1])*W.mPerU;}
+function drawHandles(c){if(sel<0||!W.rooms[sel]||!W.rooms[sel].pts||tmp.length||tool==='cal')return;const p=(drag&&drag.edit&&drag.edit.pts)||W.rooms[sel].pts;const M=W.mPerU;
+ c.save();if(drag&&drag.edit){c.strokeStyle='#e8590c';c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();p.forEach((q,k)=>{const s=toS(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1]);});c.closePath();c.stroke();c.setLineDash([]);}
+ p.forEach((q,k)=>{const n=p[(k+1)%p.length];const a=toS(q[0],q[1]),b=toS(n[0],n[1]);const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  if(isFinite(M)&&Math.hypot(b[0]-a[0],b[1]-a[1])>46){const t=fmt(edgeLenM(p,k),2)+' m';c.font='11px Arial';const tw=c.measureText(t).width+6;const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);let nx=-Math.sin(ang),ny=Math.cos(ang);const ce=toS(...centroid(p));if((m[0]+nx*14-ce[0])*nx+(m[1]+ny*14-ce[1])*ny<0){nx=-nx;ny=-ny;}c.fillStyle='rgba(255,255,255,.92)';const of=(14+Math.abs(nx)*tw/2);c.fillRect(m[0]+nx*of-tw/2,m[1]+ny*of-8,tw,16);c.fillStyle='#12283f';c.textAlign='center';c.textBaseline='middle';c.fillText(t,m[0]+nx*of,m[1]+ny*of);}
+  c.fillStyle='#fff';c.strokeStyle='#0b6bcb';c.lineWidth=2;c.beginPath();c.arc(m[0],m[1],5,0,7);c.fill();c.stroke();});
+ p.forEach(q=>{const a=toS(q[0],q[1]);c.fillStyle='#0b6bcb';c.fillRect(a[0]-4.5,a[1]-4.5,9,9);c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(a[0]-4.5,a[1]-4.5,9,9);});c.restore();}
+function hitHandle(mx,my){if(sel<0||!W.rooms[sel]||!W.rooms[sel].pts||tmp.length||tool==='cal')return null;const p=W.rooms[sel].pts;
+ for(let k=0;k<p.length;k++){const a=toS(p[k][0],p[k][1]);if(Math.hypot(a[0]-mx,a[1]-my)<=8)return {kind:'v',k};}
+ for(let k=0;k<p.length;k++){const a=toS(p[k][0],p[k][1]),b=toS(p[(k+1)%p.length][0],p[(k+1)%p.length][1]);if(Math.hypot((a[0]+b[0])/2-mx,(a[1]+b[1])/2-my)<=8)return {kind:'e',k};}return null;}
+function snapCands(){const out=[];W.rooms.forEach((d,i)=>{if(d.pts&&!(drag&&drag.edit&&drag.edit.i===i))d.pts.forEach(q=>out.push(q));});
+ if(W.kind==='dxf'&&W.vec){for(const pl of W.vec.polys){if(W.opt.bLay.has(pl.layer))pl.pts.forEach(q=>out.push(q));}const sg=W.vec.segs;if(sg.length<=240000)for(let k=0;k<sg.length;k+=2)out.push([sg[k],sg[k+1]]);}return out;}
+/* snap a drawing point: first point / closing corner (polygon), then a vertex or end point, then alignment with the first / previous point; Shift = orthogonal to the previous point */
+function snapPt(u,mx,my,e,from){let s=u.slice(),info=null;const R=10;const P=a=>toS(a[0],a[1]);const near=(a,r)=>{const q=P(a);return Math.hypot(q[0]-mx,q[1]-my)<=r;};
+ if(tool==='poly'&&tmp.length){const f=tmp[0],l=tmp[tmp.length-1];
+  if(tmp.length>=3&&near(f,12))return {p:f.slice(),info:{close:true,at:f,lb:'close polygon'}};
+  if(tmp.length>=2){for(const c of [[f[0],l[1]],[l[0],f[1]]]){if(near(c,11)&&!(Math.abs(c[0]-l[0])<1e-9&&Math.abs(c[1]-l[1])<1e-9))return {p:c,info:{corner:true,at:c,lb:'closing corner'}};}}}
+ if(e&&e.shiftKey&&from){const dx=Math.abs(u[0]-from[0]),dy=Math.abs(u[1]-from[1]);s=dx>dy?[u[0],from[1]]:[from[0],u[1]];return {p:s,info:{ortho:true,at:s}};}
+ if(!(e&&e.altKey)){let best=null,bd=R;for(const q of snapCands()){const a=P(q);const dd=Math.hypot(a[0]-mx,a[1]-my);if(dd<bd){bd=dd;best=q;}}if(best)return {p:best.slice(),info:{vtx:true,at:best,lb:'end point'}};
+  const refs=[];if(tool==='poly'&&tmp.length){refs.push(tmp[0],tmp[tmp.length-1]);}if(from)refs.push(from);const g={};
+  for(const r of refs){const a=P(r);if(Math.abs(a[0]-mx)<=7&&g.x==null){s[0]=r[0];g.x=r;}if(Math.abs(a[1]-my)<=7&&g.y==null){s[1]=r[1];g.y=r;}}if(g.x||g.y)info={align:g,at:s};}
+ return {p:s,info};}
+function drawSnap(c){if(!snapI||!snapI.at)return;const a=toS(snapI.at[0],snapI.at[1]);c.save();c.strokeStyle='#d6336c';c.lineWidth=2;
+ if(snapI.close){c.beginPath();c.rect(a[0]-8,a[1]-8,16,16);c.stroke();}else if(snapI.corner){c.beginPath();c.moveTo(a[0],a[1]-9);c.lineTo(a[0]+9,a[1]);c.lineTo(a[0],a[1]+9);c.lineTo(a[0]-9,a[1]);c.closePath();c.stroke();
+  if(tmp.length){const f=toS(tmp[0][0],tmp[0][1]),l=toS(tmp[tmp.length-1][0],tmp[tmp.length-1][1]);c.setLineDash([3,3]);c.beginPath();c.moveTo(l[0],l[1]);c.lineTo(a[0],a[1]);c.lineTo(f[0],f[1]);c.stroke();c.setLineDash([]);}}
+ else if(snapI.vtx){c.beginPath();c.rect(a[0]-6,a[1]-6,12,12);c.moveTo(a[0]-6,a[1]-6);c.lineTo(a[0]+6,a[1]+6);c.moveTo(a[0]+6,a[1]-6);c.lineTo(a[0]-6,a[1]+6);c.stroke();}
+ else if(snapI.align){c.setLineDash([4,4]);c.strokeStyle='rgba(214,51,108,.8)';c.lineWidth=1;for(const k of ['x','y']){const r=snapI.align[k];if(!r)continue;const b=toS(r[0],r[1]);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(a[0],a[1]);c.stroke();}c.setLineDash([]);c.beginPath();c.arc(a[0],a[1],5,0,7);c.stroke();}
+ else if(snapI.ortho){c.beginPath();c.arc(a[0],a[1],5,0,7);c.stroke();}
+ if(snapI.lb){c.font='bold 11px Arial';const tw=c.measureText(snapI.lb).width+8;c.fillStyle='#d6336c';c.fillRect(a[0]+10,a[1]-24,tw,16);c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(snapI.lb,a[0]+14,a[1]-16);}c.restore();}
+function editPts(ed,u){const o=ed.orig,p=o.map(q=>q.slice());const du=[u[0]-ed.u0[0],u[1]-ed.u0[1]];const n=o.length;
+ if(ed.kind==='v'){const k=ed.k;p[k]=[o[k][0]+du[0],o[k][1]+du[1]];if(isAxRect(o)){for(const j of [(k+3)%4,(k+1)%4]){if(Math.abs(o[j][0]-o[k][0])<Math.abs(o[j][1]-o[k][1]))p[j][0]=p[k][0];else p[j][1]=p[k][1];}}}
+ else{const k=ed.k,a=o[k],b=o[(k+1)%n];const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;const nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;const d=du[0]*nx+du[1]*ny;p[k]=[a[0]+nx*d,a[1]+ny*d];p[(k+1)%n]=[b[0]+nx*d,b[1]+ny*d];}
+ return p;}
+function setRoomPts(i,p){const d=W.rooms[i];const mr=minRect(p);d.pts=p;d.areaU=polyArea(p);d.Lu=mr.L;d.Wu=mr.W;d._fill=null;delete d.edit.area;delete d.edit.L;delete d.edit.W;const tx=curTexts().filter(t=>inPoly(t.x,t.y,p));if(tx.length&&!d.tags.length)d.tags=tx;match();renderDet();draw();}
+function hoverAt(mx,my){if(!W)return -1;const u=toU(mx,my);let best=-1,ba=Infinity;W.rooms.forEach((d,i)=>{if(d.pts&&inPoly(u[0],u[1],d.pts)){const a=polyArea(d.pts);if(a<ba){ba=a;best=i;}}});return best;}
+function setHov(i){if(i===hov)return;hov=i;$$('#tDet tr.hov').forEach(r=>r.classList.remove('hov'));if(i>=0){const tr=$(`#tDet tr[data-i="${i}"]`);tr&&tr.classList.add('hov');}drawTop();}
 function focusRoom(d){if(!d)return;let p=d.pts?centroid(d.pts):d.tags[0]?[d.tags[0].x,d.tags[0].y]:null;if(!p)return;const dpr=window.devicePixelRatio||1;const cw=cvB.width/dpr,ch=cvB.height/dpr;const s=toS(p[0],p[1]);if(s[0]<40||s[1]<40||s[0]>cw-40||s[1]>ch-40){V.ox+=cw/2-s[0];V.oy+=ch/2-s[1];}draw();}
 function setTool(t){tool=t;tmp=[];drag=null;$$('#cvBar [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));cvT.style.cursor=t==='pan'?'grab':'crosshair';drawTop();}
 $('#cvBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bFit')return fitView();if(b.dataset.t){if(!W)return toast('Open a layout first');if((b.dataset.t==='fill')&&W.kind==='img'&&!isFinite(W.mPerU))toast('Tip: calibrate first so that the door-gap closing is right.',3500);setTool(b.dataset.t);}});
@@ -1679,23 +1739,38 @@ $('#optShowTxt').onchange=draw;
 cvT.addEventListener('wheel',e=>{if(!W)return;e.preventDefault();const r=cvT.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const k=Math.exp(-e.deltaY*0.0015);V.ox=mx-(mx-V.ox)*k;V.oy=my-(my-V.oy)*k;V.s*=k;draw();},{passive:false});
 const mpos=e=>{const r=cvT.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
 cvT.addEventListener('mousedown',e=>{if(!W)return;const [mx,my]=mpos(e);const u=toU(mx,my);
+ if(e.button===0){const h=hitHandle(mx,my);if(h){drag={edit:Object.assign(h,{i:sel,orig:W.rooms[sel].pts.map(q=>q.slice()),u0:u,pts:null})};return;}}
  if(tool==='pan'||e.button===1){drag={pan:true,x:mx,y:my,ox:V.ox,oy:V.oy,moved:false};cvT.style.cursor='grabbing';return;}
- if(tool==='rect'){drag={rect:[u[0],u[1],u[0],u[1]]};return;}});
+ if(tool==='rect'){const sp=snapPt(u,mx,my,e,null);drag={rect:[sp.p[0],sp.p[1],sp.p[0],sp.p[1]]};return;}});
 cvT.addEventListener('mousemove',e=>{if(!W)return;const [mx,my]=mpos(e);const u=toU(mx,my);
  if(drag&&drag.pan){V.ox=drag.ox+mx-drag.x;V.oy=drag.oy+my-drag.y;if(Math.abs(mx-drag.x)+Math.abs(my-drag.y)>3)drag.moved=true;draw();return;}
- if(drag&&drag.rect){drag.rect[2]=u[0];drag.rect[3]=u[1];drawTop();return;}
- if((tool==='poly'||tool==='cal')&&tmp.length){drag={hover:u};drawTop();}});
+ if(drag&&drag.edit){const ed=drag.edit;const k=ed.kind==='v'?ed.k:null;let uu=u;if(k!=null){const sp=snapPt(u,mx,my,e,null);uu=sp.p;snapI=sp.info;}else snapI=null;ed.pts=editPts(ed,uu);drawTop();return;}
+ if(drag&&drag.rect){const sp=snapPt(u,mx,my,e,[drag.rect[0],drag.rect[1]]);snapI=sp.info&&!sp.info.ortho?sp.info:null;drag.rect[2]=sp.p[0];drag.rect[3]=sp.p[1];drawTop();return;}
+ if(drag&&drag.pan)return;
+ if((tool==='poly'||tool==='cal')&&tmp.length){const sp=snapPt(u,mx,my,e,tmp[tmp.length-1]);snapI=sp.info;drag={hover:sp.p};drawTop();return;}
+ if(tool==='poly'||tool==='rect'){const sp=snapPt(u,mx,my,e,null);const ni=sp.info&&sp.info.vtx?sp.info:null;if(ni||snapI){snapI=ni;drawTop();}}
+ const h=hitHandle(mx,my);cvT.style.cursor=h?(h.kind==='v'?'move':'grab'):tool==='pan'?'grab':'crosshair';
+ setHov(hoverAt(mx,my));});
+cvT.addEventListener('mouseleave',()=>{if(snapI){snapI=null;}setHov(-1);});
 window.addEventListener('mouseup',e=>{if(!W||!drag)return;const [mx,my]=mpos(e);
+ if(drag.edit){const ed=drag.edit;drag=null;snapI=null;noClick=!!ed.pts;setTimeout(()=>noClick=false,50);if(ed.pts&&polyArea(ed.pts)*V.s*V.s>25){setRoomPts(ed.i,ed.pts);}else drawTop();return;}
  if(drag.pan){const moved=drag.moved;drag=null;cvT.style.cursor=tool==='pan'?'grab':'crosshair';if(!moved&&e.target===cvT){const u=toU(mx,my);const i=W.rooms.findIndex(d=>d.pts&&inPoly(u[0],u[1],d.pts));sel=i;renderDet();drawTop();if(i>=0){const tr=$(`#tDet tr[data-i="${i}"]`);tr&&tr.scrollIntoView({block:'nearest'});}}return;}
- if(drag.rect){const r=drag.rect;drag=null;if(Math.abs(r[2]-r[0])*V.s<5||Math.abs(r[3]-r[1])*V.s<5){drawTop();return;}const pts=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];addManual(pts,'manual');}});
-cvT.addEventListener('click',async e=>{if(!W)return;const [mx,my]=mpos(e);const u=toU(mx,my);
+ if(drag.rect){const r=drag.rect;drag=null;snapI=null;if(Math.abs(r[2]-r[0])*V.s<5||Math.abs(r[3]-r[1])*V.s<5){drawTop();return;}const pts=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];addManual(pts,'manual');}});
+cvT.addEventListener('click',async e=>{if(!W||noClick)return;const [mx,my]=mpos(e);const u=toU(mx,my);
  if(tool==='cal'){tmp.push(u);if(tmp.length===2){const du=Math.hypot(tmp[1][0]-tmp[0][0],tmp[1][1]-tmp[0][1]);drawTop();const o=await ask(`<h3>Calibrate</h3><p class="sm">Distance between the 2 points on the drawing. Type the real length:</p><div class="bar"><input name="L" type="number" step="any" autofocus style="width:120px"><select name="u"><option>m</option><option>mm</option></select></div>`,'Set scale');tmp=[];if(o&&+o.L>0){const L=+o.L*(o.u==='mm'?0.001:1);W.mPerU=L/du;if(W.kind==='pdf')W.calib=W.mPerU;if(W.kind==='dxf'){toast('Scale of DXF overridden by calibration');}W.mask&&(W.mask.dil={});renderSrc();match();renderDet();toast('Scale set: 1 unit = '+fmt(W.mPerU*1000,3)+' mm');}setTool('pan');}else drawTop();return;}
  if(tool==='fill'){const ex=W.rooms.findIndex(d=>d.pts&&inPoly(u[0],u[1],d.pts));prog('Finding the room…');await new Promise(r=>setTimeout(r,10));const f=fillRoom(u[0],u[1]);prog('');if(!f){toast('No free area at this point');return;}if(f.leak){toast('The area is not closed (it leaks outside). Increase the door gap closing or draw the room with ▭ / ⬠.',5500);return;}
   if(ex>=0){const o=W.rooms[ex];Object.assign(o,{pts:f.pts,areaU:f.areaU,Lu:f.L,Wu:f.W,method:'click',_fill:f,warn:''});sel=ex;toast('Room re-measured');match();renderDet();draw();return;}
   const tx=curTexts().filter(t=>f.inside(t.x,t.y)&&!W.rooms.some(d=>d.tags.includes(t)&&d.pts));W.rooms=W.rooms.filter(d=>!(d.method==='text'&&d.tags.some(t=>tx.includes(t))));const d=mkRoom(tx,f,'click');d._fill=f;W.rooms.push(d);sel=W.rooms.length-1;match();renderDet();draw();return;}
- if(tool==='poly'){if(e.detail>1)return;tmp.push(u);drawTop();}});
-cvT.addEventListener('dblclick',e=>{if(tool==='poly'&&tmp.length>=3){const p=tmp.slice();tmp=[];addManual(p,'manual');}});
-window.addEventListener('keydown',e=>{if(!$('#v-imp').classList.contains('act')||e.target.isContentEditable||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'){tmp=[];drag=null;drawTop();}if(e.key==='Enter'&&tool==='poly'&&tmp.length>=3){const p=tmp.slice();tmp=[];addManual(p,'manual');}if(e.key==='Delete'&&sel>=0){W.rooms.splice(sel,1);sel=-1;match();renderDet();draw();}});
+ if(tool==='poly'){if(e.detail>1)return;const sp=snapPt(u,mx,my,e,tmp[tmp.length-1]);if(sp.info&&sp.info.close&&tmp.length>=3){const p=tmp.slice();tmp=[];snapI=null;drag=null;addManual(p,'manual');return;}
+  const l=tmp[tmp.length-1];if(l&&Math.hypot((sp.p[0]-l[0])*V.s,(sp.p[1]-l[1])*V.s)<2)return;tmp.push(sp.p);
+  if(sp.info&&sp.info.corner&&tmp.length>=4){const p=tmp.slice();tmp=[];snapI=null;drag=null;addManual(p,'manual');toast('Polygon closed at the corner');return;}drawTop();}});
+cvT.addEventListener('dblclick',async e=>{const [mx,my]=mpos(e);
+ if(tool==='poly'&&tmp.length>=3){const p=tmp.slice();tmp=[];snapI=null;addManual(p,'manual');return;}
+ const h=W&&hitHandle(mx,my);if(h&&h.kind==='e'){if(!isFinite(W.mPerU))return toast('Calibrate the drawing first');const d=W.rooms[sel],p=d.pts.map(q=>q.slice()),n=p.length,k=h.k;const cur=edgeLenM(p,k);
+  const o=await ask(`<h3>Edge length</h3><p class="sm">Edge ${k+1} of ${esc(val(d,'no')||'the room')} – now ${fmt(cur,3)} m. ${isAxRect(p)?'The opposite edge moves with it (the room stays a rectangle).':'The end corner of the edge moves along the edge.'}</p><label class="f">Length (m)<input name="L" type="number" step="any" value="${fmt(cur,3)}" autofocus></label>`,'Set');
+  if(!o||!(+o.L>0))return;const a=p[k],b=p[(k+1)%n];const dl=(+o.L-cur)/W.mPerU;const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
+  const mv=isAxRect(p)?[(k+1)%n,(k+2)%n]:[(k+1)%n];mv.forEach(j=>{p[j]=[p[j][0]+ux*dl,p[j][1]+uy*dl];});setRoomPts(sel,p);toast(`Edge set to ${fmt(+o.L,3)} m`);}});
+window.addEventListener('keydown',e=>{if(!$('#v-imp').classList.contains('act')||e.target.isContentEditable||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'){tmp=[];drag=null;snapI=null;drawTop();}if(e.key==='Backspace'&&tool==='poly'&&tmp.length){tmp.pop();drawTop();}if(e.key==='Enter'&&tool==='poly'&&tmp.length>=3){const p=tmp.slice();tmp=[];addManual(p,'manual');}if(e.key==='Delete'&&sel>=0){W.rooms.splice(sel,1);sel=-1;match();renderDet();draw();}});
 function addManual(pts,method){const a=polyArea(pts),mr=minRect(pts);const tx=curTexts().filter(t=>inPoly(t.x,t.y,pts));W.rooms=W.rooms.filter(d=>!(d.method==='text'&&d.tags.some(t=>tx.includes(t))));const d=mkRoom(tx,{pts,areaU:a,L:mr.L,W:mr.W},method);W.rooms.push(d);sel=W.rooms.length-1;match();renderDet();draw();}
 B.W=()=>W;B.detect=detect;B.V=()=>V;
 })();
