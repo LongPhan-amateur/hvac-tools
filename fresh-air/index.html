@@ -796,13 +796,352 @@ function newProject() {
 }
 
 function libraryFor(project) {
-  return [{edition:project.edition,name:'Office space',rp:2.5,ra:0.3,density:5,airClass:1,ref:EDITIONS[project.edition].rates},
-    ...project.library.filter(row=>row.edition===project.edition)];
+  const projectRates=project.library.filter(rate=>rate.edition===project.edition);
+  const projectNames=new Set(projectRates.map(rate=>norm(rate.name)));
+  return [
+    ...STANDARD_RATES[project.edition].filter(rate=>!projectNames.has(norm(rate.name))),
+    ...projectRates.map(rate=>({...rate,group:'Project rates'}))
+  ];
 }
 
-function findRate(project,room) {
-  return libraryFor(project).find(rate=>norm(rate.name)===norm(room.function));
-}
+// SI rate lookup from the adopted base editions. Values: label, Rp, Ra, density, Air Class, source note.
+// null preserves a blank or inapplicable value in the printed table.
+const OCCUPANCY_RATE_DATA = {
+  2010: [
+    ["Correctional", 12, [
+      ["Booking/waiting", 3.8, 0.3, 50, 2],
+      ["Cell", 2.5, 0.6, 25, 2],
+      ["Dayroom", 2.5, 0.3, 30, 1],
+      ["Guard stations", 2.5, 0.3, 15, 1],
+    ]],
+    ["Education", 12, [
+      ["Art classroom", 5, 0.9, 20, 2],
+      ["Classrooms (age 9 plus)", 5, 0.6, 35, 1],
+      ["Classrooms (ages 5 to 8)", 5, 0.6, 25, 1],
+      ["Computer lab", 5, 0.6, 25, 1],
+      ["Daycare (through age 4)", 5, 0.9, 25, 2],
+      ["Daycare sickroom", 5, 0.9, 25, 3],
+      ["Lecture classroom", 3.8, 0.3, 65, 1],
+      ["Lecture hall (fixed seats)", 3.8, 0.3, 150, 1],
+      ["Media center", 5, 0.6, 25, 1, "A"],
+      ["Multiuse assembly", 3.8, 0.3, 100, 1],
+      ["Music/theater/dance", 5, 0.3, 35, 1],
+      ["Science laboratories", 5, 0.9, 25, 2],
+      ["University/college laboratories", 5, 0.9, 25, 2],
+      ["Wood/metal shop", 5, 0.9, 20, 2],
+    ]],
+    ["Food service", 12, [
+      ["Bars, cocktail lounges", 3.8, 0.9, 100, 2],
+      ["Cafeteria/fast-food dining", 3.8, 0.9, 100, 2],
+      ["Kitchen (cooking)", 3.8, 0.6, 20, 2],
+      ["Restaurant dining rooms", 3.8, 0.9, 70, 2],
+    ]],
+    ["General", 12, [
+      ["Break rooms", 2.5, 0.3, 25, 1],
+      ["Coffee stations", 2.5, 0.3, 20, 1],
+      ["Conference/meeting", 2.5, 0.3, 50, 1],
+      ["Corridors", null, 0.3, null, 1],
+      ["Occupiable storage rooms for liquids or gels", 2.5, 0.6, 2, 2, "B"],
+    ]],
+    ["Lodging", 12, [
+      ["Barracks sleeping areas", 2.5, 0.3, 20, 1],
+      ["Bedroom/living room", 2.5, 0.3, 10, 1],
+      ["Laundry rooms within dwelling units", 2.5, 0.6, 10, 1],
+      ["Laundry rooms, central", 2.5, 0.6, 10, 2],
+      ["Lobbies/prefunction", 3.8, 0.3, 30, 1],
+      ["Multipurpose assembly", 2.5, 0.3, 120, 1],
+    ]],
+    ["Office", 13, [
+      ["Breakrooms (office)", 2.5, 0.6, 50, 1],
+      ["Main entry lobbies", 2.5, 0.3, 10, 1],
+      ["Occupiable storage rooms for dry materials", 2.5, 0.3, 2, 1],
+      ["Office space", 2.5, 0.3, 5, 1],
+      ["Reception areas", 2.5, 0.3, 30, 1],
+      ["Telephone/data entry", 2.5, 0.3, 60, 1],
+    ]],
+    ["Industrial and other", 13, [
+      ["Bank vaults/safe deposit", 2.5, 0.3, 5, 2],
+      ["Banks or bank lobbies", 3.8, 0.3, 15, 1],
+      ["Computer (not printing)", 2.5, 0.3, 4, 1],
+      ["General manufacturing (excludes heavy industrial and chemical processes)", 5, 0.9, 7, 3],
+      ["Pharmacy (prep. area)", 2.5, 0.9, 10, 2],
+      ["Photo studios", 2.5, 0.6, 10, 1],
+      ["Shipping/receiving", 5, 0.6, 2, 2, "B"],
+      ["Sorting, packing, light assembly", 3.8, 0.6, 7, 2],
+      ["Telephone closets", null, 0, null, 1],
+      ["Transportation waiting", 3.8, 0.3, 100, 1],
+      ["Warehouses", 5, 0.3, null, 2, "B"],
+    ]],
+    ["Public assembly", 13, [
+      ["Auditorium seating area", 2.5, 0.3, 150, 1],
+      ["Courtrooms", 2.5, 0.3, 70, 1],
+      ["Legislative chambers", 2.5, 0.3, 50, 1],
+      ["Libraries (public assembly)", 2.5, 0.6, 10, 1],
+      ["Lobbies", 2.5, 0.3, 150, 1],
+      ["Museums (children’s)", 3.8, 0.6, 40, 1],
+      ["Museums/galleries", 3.8, 0.3, 40, 1],
+      ["Places of religious worship", 2.5, 0.3, 120, 1],
+    ]],
+    ["Residential", 13, [
+      ["Common corridors", null, 0.3, null, 1],
+      ["Dwelling unit", 2.5, 0.3, null, 1, "FG"],
+    ]],
+    ["Retail", 13, [
+      ["Barbershop", 3.8, 0.3, 25, 2],
+      ["Mall common areas", 3.8, 0.3, 40, 1],
+      ["Sales (except as below)", 3.8, 0.6, 15, 2],
+    ]],
+    ["Retail", 14, [
+      ["Beauty and nail salons", 10, 0.6, 25, 2],
+      ["Coin-operated laundries", 3.8, 0.6, 20, 2],
+      ["Pet shops (animal areas)", 3.8, 0.9, 10, 2],
+      ["Supermarket", 3.8, 0.3, 8, 1],
+    ]],
+    ["Sports and entertainment", 14, [
+      ["Bowling alley (seating)", 5, 0.6, 40, 1],
+      ["Disco/dance floors", 10, 0.3, 100, 2],
+      ["Gambling casinos", 3.8, 0.9, 120, 1],
+      ["Game arcades", 3.8, 0.9, 20, 1],
+      ["Gym, stadium (play area)", null, 1.5, 30, 2],
+      ["Health club/aerobics room", 10, 0.3, 40, 2],
+      ["Health club/weight rooms", 10, 0.3, 10, 2],
+      ["Spectator areas", 3.8, 0.3, 150, 1],
+      ["Sports arena (play area)", null, 1.5, null, 1, "E"],
+      ["Stages, studios", 5, 0.3, 70, 1, "D"],
+      ["Swimming (pool and deck)", null, 2.4, null, 2, "C"],
+    ]],
+  ],
+  2016: [
+    ["Correctional", 13, [
+      ["Booking/waiting", 3.8, 0.3, 50, 2],
+      ["Cell", 2.5, 0.6, 25, 2],
+      ["Dayroom", 2.5, 0.3, 30, 1],
+      ["Guard stations", 2.5, 0.3, 15, 1],
+    ]],
+    ["Education", 13, [
+      ["Art classroom", 5, 0.9, 20, 2],
+      ["Classrooms (age 9 plus)", 5, 0.6, 35, 1],
+      ["Classrooms (ages 5 to 8)", 5, 0.6, 25, 1],
+      ["Computer lab", 5, 0.6, 25, 1],
+      ["Daycare (through age 4)", 5, 0.9, 25, 2],
+      ["Daycare sickroom", 5, 0.9, 25, 3],
+      ["Lecture classroom", 3.8, 0.3, 65, 1, "H"],
+      ["Lecture hall (fixed seats)", 3.8, 0.3, 150, 1, "H"],
+      ["Media center", 5, 0.6, 25, 1, "A"],
+      ["Multiuse assembly", 3.8, 0.3, 100, 1, "H"],
+      ["Music/theater/dance", 5, 0.3, 35, 1, "H"],
+      ["Science laboratories", 5, 0.9, 25, 2],
+      ["University/college laboratories", 5, 0.9, 25, 2],
+      ["Wood/metal shop", 5, 0.9, 20, 2],
+    ]],
+    ["Food service", 13, [
+      ["Bars, cocktail lounges", 3.8, 0.9, 100, 2],
+      ["Cafeteria/fast-food dining", 3.8, 0.9, 100, 2],
+      ["Kitchen (cooking)", 3.8, 0.6, 20, 2],
+      ["Restaurant dining rooms", 3.8, 0.9, 70, 2],
+    ]],
+    ["General", 14, [
+      ["Break rooms", 2.5, 0.3, 25, 1, "H"],
+      ["Coffee stations", 2.5, 0.3, 20, 1, "H"],
+      ["Conference/meeting", 2.5, 0.3, 50, 1, "H"],
+      ["Corridors", null, 0.3, null, 1, "H"],
+      ["Occupiable storage rooms for liquids or gels", 2.5, 0.6, 2, 2, "B"],
+    ]],
+    ["Lodging", 14, [
+      ["Barracks sleeping areas", 2.5, 0.3, 20, 1, "H"],
+      ["Bedroom/living room", 2.5, 0.3, 10, 1, "H"],
+      ["Laundry rooms within dwelling units", 2.5, 0.6, 10, 1],
+      ["Laundry rooms, central", 2.5, 0.6, 10, 2],
+      ["Lobbies/prefunction", 3.8, 0.3, 30, 1, "H"],
+      ["Multipurpose assembly", 2.5, 0.3, 120, 1, "H"],
+    ]],
+    ["Office", 14, [
+      ["Breakrooms (office)", 2.5, 0.6, 50, 1],
+      ["Main entry lobbies", 2.5, 0.3, 10, 1, "H"],
+      ["Occupiable storage rooms for dry materials", 2.5, 0.3, 2, 1],
+      ["Office space", 2.5, 0.3, 5, 1, "H"],
+      ["Reception areas", 2.5, 0.3, 30, 1, "H"],
+      ["Telephone/data entry", 2.5, 0.3, 60, 1, "H"],
+    ]],
+    ["Industrial and other", 15, [
+      ["Bank vaults/safe deposit", 2.5, 0.3, 5, 2, "H"],
+      ["Banks or bank lobbies", 3.8, 0.3, 15, 1, "H"],
+      ["Computer (not printing)", 2.5, 0.3, 4, 1, "H"],
+      ["Freezer and refrigerated spaces (<50°F [10°C])", 5, 0, 0, 2, "E"],
+      ["General manufacturing (excludes heavy industrial and chemical processes)", 5, 0.9, 7, 3],
+      ["Pharmacy (prep. area)", 2.5, 0.9, 10, 2],
+      ["Photo studios", 2.5, 0.6, 10, 1],
+      ["Shipping/receiving", 5, 0.6, 2, 2, "B"],
+      ["Sorting, packing, light assembly", 3.8, 0.6, 7, 2],
+      ["Telephone closets", null, 0, null, 1],
+      ["Transportation waiting", 3.8, 0.3, 100, 1, "H"],
+      ["Warehouses", 5, 0.3, null, 2, "B"],
+    ]],
+    ["Public assembly", 15, [
+      ["Auditorium seating area", 2.5, 0.3, 150, 1, "H"],
+      ["Courtrooms", 2.5, 0.3, 70, 1, "H"],
+      ["Legislative chambers", 2.5, 0.3, 50, 1, "H"],
+      ["Libraries (public assembly)", 2.5, 0.6, 10, 1],
+      ["Lobbies", 2.5, 0.3, 150, 1, "H"],
+      ["Museums (children’s)", 3.8, 0.6, 40, 1],
+      ["Museums/galleries", 3.8, 0.3, 40, 1, "H"],
+      ["Places of religious worship", 2.5, 0.3, 120, 1, "H"],
+    ]],
+    ["Residential", 16, [
+      ["Common corridors", null, 0.3, null, 1, "H"],
+      ["Dwelling unit", 2.5, 0.3, null, 1, "FGH"],
+    ]],
+    ["Retail", 16, [
+      ["Barbershop", 3.8, 0.3, 25, 2, "H"],
+      ["Beauty and nail salons", 10, 0.6, 25, 2],
+      ["Coin-operated laundries", 3.8, 0.6, 20, 2],
+      ["Mall common areas", 3.8, 0.3, 40, 1, "H"],
+      ["Pet shops (animal areas)", 3.8, 0.9, 10, 2],
+      ["Sales (except as below)", 3.8, 0.6, 15, 2],
+      ["Supermarket", 3.8, 0.3, 8, 1, "H"],
+    ]],
+    ["Sports and entertainment", 16, [
+      ["Bowling alley (seating)", 5, 0.6, 40, 1],
+      ["Disco/dance floors", 10, 0.3, 100, 2, "H"],
+      ["Gambling casinos", 3.8, 0.9, 120, 1],
+      ["Game arcades", 3.8, 0.9, 20, 1],
+      ["Gym, sports arena (play area)", 10, 0.9, 7, 2, "E"],
+      ["Health club/aerobics room", 10, 0.3, 40, 2],
+      ["Health club/weight rooms", 10, 0.3, 10, 2],
+      ["Spectator areas", 3.8, 0.3, 150, 1, "H"],
+      ["Stages, studios", 5, 0.3, 70, 1, "DH"],
+      ["Swimming (pool and deck)", null, 2.4, null, 2, "C"],
+    ]],
+  ],
+  2022: [
+    ["Animal care", 17, [
+      ["Animal exam room (veterinary office)", 5, 0.6, 20, 2],
+      ["Animal imaging (MRI/CT/PET)", 5, 0.9, 20, 3],
+      ["Animal operating rooms", 5, 0.9, 20, 3],
+      ["Animal postoperative recovery room", 5, 0.9, 20, 3],
+      ["Animal preparation rooms", 5, 0.9, 20, 3],
+      ["Animal procedure room", 5, 0.9, 20, 3],
+      ["Animal surgery scrub", 5, 0.9, 20, 3],
+      ["Large-animal holding room", 5, 0.9, 20, 3],
+      ["Necropsy", 5, 0.9, 20, 3],
+      ["Small-animal-cage room (static cages)", 5, 0.9, 20, 3],
+      ["Small-animal-cage room (ventilated cages)", 5, 0.9, 20, 3],
+    ]],
+    ["Correctional", 17, [
+      ["Booking/waiting", 3.8, 0.3, 50, 2],
+      ["Cell", 2.5, 0.6, 25, 2],
+      ["Dayroom", 2.5, 0.3, 30, 1],
+      ["Guard stations", 2.5, 0.3, 15, 1],
+    ]],
+    ["Education", 17, [
+      ["Art classroom", 5, 0.9, 20, 2],
+      ["Classrooms (age 9 plus)", 5, 0.6, 35, 1],
+      ["Classrooms (ages 5 to 8)", 5, 0.6, 25, 1],
+      ["Computer lab", 5, 0.6, 25, 1],
+      ["Daycare (through age 4)", 5, 0.9, 25, 2],
+      ["Daycare sickroom", 5, 0.9, 25, 3],
+      ["Lecture classroom", 3.8, 0.3, 65, 1, "OS"],
+      ["Lecture hall (fixed seats)", 3.8, 0.3, 150, 1, "OS"],
+      ["Libraries (education)", 2.5, 0.6, 10, null],
+      ["Media center", 5, 0.6, 25, 1],
+      ["Multiuse assembly", 3.8, 0.3, 100, 1, "OS"],
+      ["Music/theater/dance", 5, 0.3, 35, 1, "OS"],
+      ["Science laboratories", 5, 0.9, 25, 2],
+      ["University/college laboratories", 5, 0.9, 25, 2],
+      ["Wood/metal shop", 5, 0.9, 20, 2],
+    ]],
+    ["Food service", 17, [
+      ["Bars, cocktail lounges", 3.8, 0.9, 100, 2],
+    ]],
+    ["Food service", 18, [
+      ["Cafeteria/fast-food dining", 3.8, 0.9, 100, 2],
+      ["Kitchen (cooking)", 3.8, 0.6, 20, 2],
+      ["Restaurant dining rooms", 3.8, 0.9, 70, 2],
+    ]],
+    ["General", 18, [
+      ["Break rooms", 2.5, 0.3, 25, 1, "OS"],
+      ["Coffee stations", 2.5, 0.3, 20, 1, "OS"],
+      ["Conference/meeting", 2.5, 0.3, 50, 1, "OS"],
+      ["Corridors", null, 0.3, null, 1, "OS"],
+      ["Occupiable storage rooms for liquids or gels", 2.5, 0.6, 2, 2],
+    ]],
+    ["Lodging", 18, [
+      ["Barracks sleeping areas", 2.5, 0.3, 20, 1, "OS"],
+      ["Bedroom/living room", 2.5, 0.3, 10, 1, "OS"],
+      ["Laundry rooms within dwelling units", 2.5, 0.6, 10, 1],
+      ["Laundry rooms, central", 2.5, 0.6, 10, 2],
+      ["Lobbies/prefunction", 3.8, 0.3, 30, 1, "OS"],
+      ["Multipurpose assembly", 2.5, 0.3, 120, 1, "OS"],
+    ]],
+    ["Industrial and other", 18, [
+      ["Bank vaults/safe deposit", 2.5, 0.3, 5, 2, "OS"],
+      ["Banks or bank lobbies", 3.8, 0.3, 15, 1, "OS"],
+      ["Computer (not printing)", 2.5, 0.3, 4, 1, "OS"],
+      ["Freezer and refrigerated spaces (<50°F [10°C])", 5, 0, 0, 2],
+      ["Manufacturing (hazardous materials not used)", 5, 0.9, 7, 2],
+      ["Manufacturing (hazardous materials used, excludes heavy industrial and chemical processes)", 5, 0.9, 7, 3],
+      ["Pharmacy (prep. area)", 2.5, 0.9, 10, 2],
+      ["Photo studios", 2.5, 0.6, 10, 1],
+      ["Shipping/receiving", 5, 0.6, 2, 2],
+      ["Sorting, packing, light assembly", 3.8, 0.6, 7, 2],
+      ["Telephone closets", null, 0, null, 1],
+      ["Transportation waiting", 3.8, 0.3, 100, 1, "OS"],
+      ["Warehouses", 5, 0.3, null, 2],
+    ]],
+    ["Office", 18, [
+      ["Breakrooms (office)", 2.5, 0.6, 50, 1],
+      ["Main entry lobbies", 2.5, 0.3, 10, 1, "OS"],
+    ]],
+    ["Office", 19, [
+      ["Occupiable storage rooms for dry materials", 2.5, 0.3, 2, 1],
+      ["Office space", 2.5, 0.3, 5, 1, "OS"],
+      ["Reception areas", 2.5, 0.3, 30, 1, "OS"],
+      ["Telephone/data entry", 2.5, 0.3, 60, 1, "OS"],
+    ]],
+    ["Public assembly", 19, [
+      ["Auditorium seating area", 2.5, 0.3, 150, 1, "OS"],
+      ["Courtrooms", 2.5, 0.3, 70, 1, "OS"],
+      ["Legislative chambers", 2.5, 0.3, 50, 1, "OS"],
+      ["Libraries (public assembly)", 2.5, 0.6, 10, 1],
+      ["Lobbies", 2.5, 0.3, 150, 1, "OS"],
+      ["Museums (children’s)", 3.8, 0.6, 40, 1],
+      ["Museums/galleries", 3.8, 0.3, 40, 1, "OS"],
+      ["Places of religious worship", 2.5, 0.3, 120, 1, "OS"],
+    ]],
+    ["Residential", 19, [
+      ["Common corridors", null, 0.3, null, 1, "OS"],
+    ]],
+    ["Retail", 19, [
+      ["Barbershop", 3.8, 0.3, 25, 2, "OS"],
+      ["Beauty and nail salons", 10, 0.6, 25, 2],
+      ["Coin-operated laundries", 3.8, 0.6, 20, 2],
+      ["Mall common areas", 3.8, 0.3, 40, 1, "OS"],
+      ["Pet shops (animal areas)", 3.8, 0.9, 10, 2],
+      ["Sales (except as below)", 3.8, 0.6, 15, 2],
+      ["Supermarket", 3.8, 0.3, 8, 1, "OS"],
+    ]],
+    ["Sports and entertainment", 19, [
+      ["Bowling alley (seating)", 5, 0.6, 40, 1],
+      ["Disco/dance floors", 10, 0.3, 100, 2, "OS"],
+      ["Gambling casinos", 3.8, 0.9, 120, 1],
+      ["Game arcades", 3.8, 0.9, 20, 1],
+      ["Gym, sports arena (play area)", 10, 0.9, 7, 2],
+      ["Health club/aerobics room", 10, 0.3, 40, 2],
+      ["Health club/weight rooms", 10, 0.3, 10, 2],
+      ["Spectator areas", 3.8, 0.3, 150, 1, "OS"],
+      ["Stages, studios", 5, 0.3, 70, 1, "OS"],
+      ["Swimming (pool and deck)", null, 2.4, null, 2],
+    ]],
+  ],
+};
+
+const STANDARD_RATES = Object.fromEntries(Object.entries(OCCUPANCY_RATE_DATA).map(([edition, sections])=>[
+  edition,
+  sections.flatMap(([group,page,rows])=>rows.map(([name,rp,ra,density,airClass,note])=>{
+    const noteRef=note==='OS' ? ' · Occupied standby (OS)' : note ? ' · Note '+[...note].join(', ') : '';
+    return {name,rp,ra,density,airClass,group,note,ref:`ASHRAE 62.1-${edition} ${EDITIONS[edition].rates}, p. ${page}${noteRef}`};
+  }))
+]));
 
 function getEz(zone) {
   const presets={'Ceiling cooling':1,'Ceiling heating / floor return':1,'Ceiling heating ≥ 8 K / ceiling return':0.8,'Floor heating / ceiling return':0.7};
@@ -851,12 +1190,13 @@ function evaluateProject(project) {
   const uplift=nn(project.uplift);
   const factor=uplift===null ? null : 1+uplift/100;
   const zones=new Map();
+  const rates=new Map(libraryFor(project).map(rate=>[norm(rate.name),rate]));
   const rooms=project.rooms.map(room=>{
-    const rate=findRate(project,room);
+    const rate=rates.get(norm(room.function));
     const area=pos(room.area);
     const people=room.defaultPeople && area!==null && nn(rate?.density)!==null ? area*nn(rate.density)/100 : nn(room.people);
     const rp=nn(rate?.rp),ra=nn(rate?.ra);
-    const qp=people!==null && rp!==null ? people*rp : null;
+    const qp=rate?.rp===null ? 0 : people!==null && rp!==null ? people*rp : null;
     const qa=area!==null && ra!==null ? area*ra : null;
     const zoneKey=room.zone || room.key;
     if (!zones.has(zoneKey)) {
@@ -1075,10 +1415,13 @@ function field(label,name,value='',type='text',attributes='') {
 function numeric(label,name,value,attributes='min="0"') {
   return field(label,name,value,'number',`step="any" ${attributes}`);
 }
+function selectOption(key,text,value) {
+  return `<option value="${esc(key)}"${key===value?' selected':''}>${esc(text)}</option>`;
+}
 function select(label,name,options,value) {
   return `<label class="field">${esc(label)}<select name="${name}">${options.map(option=>{
     const [key,text]=Array.isArray(option)?option:[option,option];
-    return `<option value="${esc(key)}"${key===value?' selected':''}>${esc(text)}</option>`;
+    return selectOption(key,text,value);
   }).join('')}</select></label>`;
 }
 function check(label,name,checked) {
@@ -1106,10 +1449,25 @@ function basisForm() {
     <input id="rates-file" type="file" accept=".json,application/json" hidden>`;
 }
 
+function occupancyField(room,rate) {
+  const groups=new Map();
+  for (const {group,name} of libraryFor(project)) {
+    if (!groups.has(group)) groups.set(group,[]);
+    groups.get(group).push(name);
+  }
+  const value=rate?.name || room.function;
+  const unresolved=!rate&&room.function
+    ? selectOption(room.function,room.function+' (review for this edition)',value) : '';
+  const options=[...groups].map(([group,names])=>`<optgroup label="${esc(group)}">${names.map(name=>selectOption(name,name,value)).join('')}</optgroup>`).join('');
+  const rateInfo=rate
+    ? `<small>${esc(rate.ref)}<br>Rp ${format(rate.rp)} L/s·person · Ra ${format(rate.ra)} L/s·m² · Default density ${format(rate.density)} people/100 m²${rate.note?.includes('F')?'<br>Enter the design population using the dwelling-unit note.':''}</small>`
+    : `<small>Select an occupancy rate for ASHRAE 62.1-${esc(project.edition)} to calculate outdoor airflow.</small>`;
+  return `<label class="field">Occupancy function<select name="function">${selectOption('','Select occupancy',value)}${unresolved}${options}</select></label>${rateInfo}`;
+}
+
 function roomsForm() {
   const room=currentRoom();
-  const options=libraryFor(project).map(row=>row.name);
-  const known=room && options.some(name=>norm(name)===norm(room.function));
+  const rate=evaluated.rooms.find(item=>item.key===room?.key)?.rate;
   const key=room?.zone||room?.key;
   const zone={...EMPTY_ZONE,...mode().zones[key]};
   const criteria={...EMPTY_CRITERIA,...mode().criteria[room?.key]};
@@ -1117,7 +1475,7 @@ function roomsForm() {
   const assignment=[['','Select system'],...mode().systems.map(system=>[system.key,system.id])];
   const form=room ? `<form data-form="room">
     ${field('Room ID','id',room.id)}${field('Room name','name',room.name)}${field('Floor','floor',room.floor)}
-    ${select('Occupancy function','function',[['','Select occupancy'],...options,...(!known&&room.function?[[room.function,room.function+' (map rate)']]:[])],room.function)}
+    ${occupancyField(room,rate)}
     <div class="fields two">${numeric('Area (m²)','area',room.area)}${numeric('Clear height (m)','height',room.height)}</div>
     ${numeric('Volume override (m³)','volume',room.volume)}${numeric('Design people','people',room.people)}
     ${check('Use standard default density where permitted','defaultPeople',room.defaultPeople)}
@@ -1229,7 +1587,8 @@ const tables = () => {
       ['outdoor',tr('Outdoor CO₂ (ppm)','CO₂ ngoài trời (ppm)'),'',nn(project.co2Outdoor)],
       ['emission',tr('CO₂ generation (L/s per person)','Phát thải CO₂ (L/s·người)'),'',pos(project.co2Emission)],
       ...rooms.map(r=>['room-'+r.key,r.id,[r.source,r.design.criteria.source,r.rate?.ref].filter(Boolean).join(' · '),
-        r.rate ? `Rp ${r.rate.rp} / Ra ${r.rate.ra}${r.rate.airClass!==''?' / Air Class '+r.rate.airClass:''}` : word('missing')]),
+        r.rate ? `Rp ${format(r.rate.rp)} / Ra ${format(r.rate.ra)}${r.rate.airClass?' / Air Class '+r.rate.airClass:''}`
+          : r.function ? tr('Review occupancy for this edition','Kiểm tra lại công năng theo phiên bản') : word('missing')]),
       ...systems.filter(s=>s.issue||s.targetIssue||s.outdoorMismatch||s.capacityMismatch).map(s=>['sys-'+s.key,s.id,s.source,
         [word(s.issue),word(s.targetIssue),s.outdoorMismatch?word('outdoorMismatch'):'',s.capacityMismatch?word('capacityMismatch'):''].filter(Boolean).join(' · ')])
     ].map(([key,...cells])=>({key,cells}))}
@@ -1296,12 +1655,16 @@ function editorSchedule(items,type) {
 
 function basisOverview() {
   const edition=EDITIONS[project.edition];
+  const rates=libraryFor(project);
   return `<div class="kpis"><section class="kpi">Selected standard<strong>62.1-${project.edition}</strong></section>
     <section class="kpi">Rooms<strong>${evaluated.rooms.length}</strong></section><section class="kpi">${esc(project.scenario)} systems<strong>${evaluated.systems.length}</strong></section></div>
-    <section class="panel"><h2>Occupancy rates</h2><p class="inline-help muted">Office space is included as a sample. Add verified project rates from ${esc(edition.rates)} for other functions. Rates are stored per edition.</p>
-    <div class="table-wrap"><table class="compact"><thead><tr><th>Function</th><th>Rp (L/s·person)</th><th>Ra (L/s·m²)</th><th>People / 100 m²</th><th>Air Class</th><th>Reference</th></tr></thead>
-    <tbody>${libraryFor(project).map(rate=>`<tr><td>${esc(rate.name)}</td><td>${format(rate.rp)}</td><td>${format(rate.ra)}</td><td>${format(rate.density)}</td><td>${esc(rate.airClass)}</td><td>${esc(rate.ref)}</td></tr>`).join('')}</tbody></table></div>
-    <details><summary>Rate library JSON format</summary><p class="muted">Supply an array of entries with edition, name, rp, ra and ref. Optional fields: density (people per 100 m²) and airClass. Import only project-verified rates.</p></details></section>`;
+    <section class="panel"><h2>Occupancy rates</h2>
+    <p class="inline-help muted">ASHRAE 62.1-${project.edition} · ${esc(edition.rates)} · SI values from the base edition. See the referenced notes and project addenda before using a rate.</p>
+    <label class="field">Search by function or group<input type="search" id="rate-search"></label>
+    <small id="rate-count" role="status">${rates.length} of ${rates.length} rates</small>
+    <div class="table-wrap"><table class="compact"><thead><tr><th>Function</th><th>Group</th><th>Rp (L/s·person)</th><th>Ra (L/s·m²)</th><th>People / 100 m²</th><th>Air Class</th><th>Reference</th></tr></thead>
+    <tbody>${rates.map(rate=>`<tr data-rate-row><td>${esc(rate.name)}</td><td>${esc(rate.group)}</td><td>${format(rate.rp)}</td><td>${format(rate.ra)}</td><td>${format(rate.density)}</td><td>${esc(rate.airClass||'—')}</td><td>${esc(rate.ref)}</td></tr>`).join('')}</tbody></table></div>
+    <details><summary>Rate library JSON format</summary><p class="muted">Supply an array of entries with edition, name, rp, ra and ref. Optional fields: density (people per 100 m²) and airClass. A verified project rate takes precedence over a built-in rate with the same name and edition.</p></details></section>`;
 }
 
 function methodContent() {
@@ -1564,7 +1927,7 @@ function addRate() {
     numeric('Default people per 100 m²','density')+field('Air Class','airClass')+
     field('Source / approved equivalent category','ref','ASHRAE 62.1-'+project.edition+' '+EDITIONS[project.edition].rates),values=>{
     const row=validateRate({edition:project.edition,...values});
-    if (libraryFor(project).some(rate=>norm(rate.name)===norm(row.name))) throw new Error('An occupancy rate already uses this name for this edition.');
+    if (project.library.some(rate=>rate.edition===row.edition && norm(rate.name)===norm(row.name))) throw new Error('A project rate already uses this name for this edition.');
     project.library.push(row);
   });
 }
@@ -1574,7 +1937,6 @@ async function importRates(file) {
   if (!Array.isArray(data)||!data.length) throw new Error('The rate library must be a nonempty array.');
   const incoming=data.map(validateRate);
   const known=new Set(project.library.map(row=>row.edition+'|'+norm(row.name)));
-  Object.keys(EDITIONS).forEach(edition=>known.add(edition+'|office space'));
   for (const row of incoming) {
     const id=row.edition+'|'+norm(row.name);
     if (known.has(id)) throw new Error(`Duplicate occupancy rate: ${row.name} (${row.edition}).`);
@@ -1635,7 +1997,7 @@ function saveInput(target) {
       target.value=room.id;recordNotice('Room ID must be unique.',true);return;
     }
     room[key]=key==='zone'?(value||room.key):value;
-    rerender=key==='zone';
+    rerender=key==='zone' || key==='function';
   } else if (scope==='zone'&&room) {
     const zoneKey=room.zone||room.key;
     const zone=mode().zones[zoneKey]??={...EMPTY_ZONE};
@@ -1652,6 +2014,10 @@ function saveInput(target) {
   storeProject();
   if (rerender) render();
   else refreshOutput();
+  if (key==='edition') {
+    const unresolved=evaluated.rooms.filter(room=>room.function&&!room.rate).length;
+    recordNotice(`ASHRAE 62.1-${project.edition} rates applied.${unresolved?` Review occupancy for ${unresolved} room(s).`:''}`,unresolved>0);
+  }
 }
 
 $('#new-project').onclick=()=>{
@@ -1703,6 +2069,18 @@ document.addEventListener('click',event=>{
     view.order=ordered;
   }
   storeProject();rerenderSummary(table);
+});
+
+document.addEventListener('input',event=>{
+  if (event.target.id!=='rate-search') return;
+  const query=norm(event.target.value);
+  const rows=$$('[data-rate-row]');
+  let count=0;
+  for (const row of rows) {
+    row.hidden=!norm(row.cells[0].textContent+' '+row.cells[1].textContent).includes(query);
+    if (!row.hidden) count++;
+  }
+  $('#rate-count').textContent=`${count} of ${rows.length} rates`;
 });
 
 document.addEventListener('change',event=>{
