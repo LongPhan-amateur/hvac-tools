@@ -52,12 +52,27 @@ textarea{min-height:100px;resize:vertical}
 .kpi strong{display:block;font-size:1.55rem;font-variant-numeric:tabular-nums}
 .summary h3{margin:0}
 .summary .meta{margin:.45rem 0;color:var(--muted);font-size:.85rem}
+.system-sheet{background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:0}
+.system-heading{padding:.85rem 1rem;background:#e3f3ee;border-radius:7px 7px 0 0;border-bottom:1px solid var(--line)}
+.system-heading h3{margin:0;font-size:1.15rem;overflow-wrap:anywhere}
+.system-heading p{margin:0;color:var(--muted)}
+.system-content{padding:.85rem;min-width:0}
+.system-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:0;margin:0}
+.system-metrics div{border:1px solid var(--line);padding:.4rem .6rem;margin:-1px 0 0 -1px}
+.system-metrics dt{font-size:.83rem;color:var(--muted)}
+.system-metrics dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.system-content>.check,.summary>header+.check{margin:.55rem 0 0}
+.project-tables summary{cursor:pointer;font-weight:600}
+.project-tables .stack{margin-top:.75rem}
+.unassigned-heading{margin:0}
 .table-wrap{max-height:510px;overflow:auto;border:1px solid var(--line);margin-top:.55rem}
 table{border-spacing:0;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:.45rem .53rem;border-right:1px solid var(--line);border-bottom:1px solid var(--line);vertical-align:middle}
 th{background:#eaf0f2}
 td{background:white}
 .table-wrap th{position:sticky;top:0;z-index:2}
+.table-wrap .group-heading th{position:static;background:#e3f3ee}
+.table-wrap .totals td{background:#eaf0f2;font-weight:600}
 .table-wrap .pin1,.table-wrap .pin2{position:sticky;left:0;z-index:1}
 .table-wrap .pin1{min-width:9rem;width:9rem;max-width:9rem;overflow-wrap:anywhere}
 .table-wrap .pin2{left:9rem;min-width:11rem;width:11rem;max-width:11rem;overflow-wrap:anywhere}
@@ -71,7 +86,7 @@ td{background:white}
 td.number{text-align:right;white-space:nowrap}
 .tools{white-space:nowrap}
 .tools button{min-height:27px;padding:0 .35rem}
-.table-wrap .pass{color:#145c44}.table-wrap .fail{color:var(--bad)}.table-wrap .pending{color:#82530d}
+.table-wrap .pass,.system-metrics .pass{color:#145c44}.table-wrap .fail,.system-metrics .fail{color:var(--bad)}.table-wrap .pending,.system-metrics .pending{color:#82530d}
 .note{border-left:3px solid #699b91;background:#eff6f5;padding:.7rem .85rem;margin:.4rem 0}
 .notice{min-height:1.5em;margin:.75rem 0 0;color:var(--accent);font-weight:600}
 .notice.error{color:var(--bad)}
@@ -80,12 +95,29 @@ dialog::backdrop{background:#122c39a0}
 dialog footer{margin-top:.8rem}
 dialog input[type=checkbox]{width:auto}
 dialog.wide{width:min(94vw,1200px)}
+.assignment-toolbar{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:.75rem}
+.assignment-toolbar+.bar{margin-top:.5rem}
+.assignment-board{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.6fr);gap:.75rem;margin-top:.75rem}
+.assignment-board>section,.assignment-systems{min-width:0}
+.assignment-systems{display:grid;gap:.6rem;align-content:start;max-height:48vh;overflow:auto;padding-right:.15rem}
+.assignment-drop{border:1px solid var(--line);border-radius:6px;background:#f6f9f9;padding:.6rem;min-width:0}
+.assignment-drop.drop-active{outline:2px solid var(--accent);background:var(--accent-soft)}
+.assignment-drop h3{margin:0;overflow-wrap:anywhere}
+.assignment-list{display:grid;gap:.35rem;align-content:start;min-height:3.25rem;max-height:40vh;overflow:auto;margin-top:.4rem}
+.assignment-systems .assignment-list{max-height:none}
+.room-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem;align-items:center;border:1px solid var(--line);border-radius:5px;background:white;padding:.35rem .5rem;cursor:grab;overflow-wrap:anywhere}
+.room-card:active{cursor:grabbing}
+.room-card.selected{border-color:var(--accent);background:#eff9f6}
+.room-card small{display:block}
+#assignment-error{color:var(--accent);margin:.45rem 0;min-height:1.4em}
+#assignment-error.error{color:var(--bad)}
 .import-frame{width:100%;height:min(67vh,720px);border:1px solid var(--line)}
 .preview input{min-width:6rem}
 .preview table{min-width:900px}
 .inline-help{max-width:75ch}
 [hidden],#print-output{display:none!important}
 @media(max-width:820px){.workspace{grid-template-columns:1fr}.tabs button{padding:.65rem .6rem}.summary{padding:.75rem}}
+@media(max-width:620px){.assignment-board,.assignment-toolbar{grid-template-columns:1fr}.assignment-systems,.assignment-list{max-height:30vh}}
 @media(max-width:430px){.fields.two,.kpis{grid-template-columns:1fr}}
 @page{size:A3 landscape;margin:12mm}
 @media print{
@@ -98,6 +130,7 @@ dialog.wide{width:min(94vw,1200px)}
  #print-output thead{display:table-header-group}
  #print-output th,#print-output td{border:1px solid black;background:white;color:black;text-align:center;padding:4pt;overflow-wrap:anywhere;white-space:pre-line}
  #print-output tr{break-inside:avoid}
+ #print-output .print-group{break-after:avoid}
 }
 </style>
 </head>
@@ -153,6 +186,22 @@ dialog.wide{width:min(94vw,1200px)}
 <dialog id="edit-dialog">
   <h2 id="edit-heading"></h2><form id="edit-form" class="stack"></form>
   <div id="edit-error" class="notice error"></div>
+</dialog>
+<dialog id="assignment-dialog" class="wide" aria-labelledby="assignment-title">
+  <div class="bar space"><h2 id="assignment-title">Assign rooms to systems</h2><button type="button" data-close="assignment-dialog">Close</button></div>
+  <p id="assignment-help" class="muted"></p>
+  <div class="assignment-toolbar">
+    <label class="field">Find rooms<input id="assignment-search" type="search"></label>
+    <label class="field">Move selected rooms to<select id="assignment-target"></select></label>
+  </div>
+  <div class="bar">
+    <button id="assignment-select-all" type="button">Select visible rooms</button>
+    <button id="assignment-clear" type="button">Clear selection</button>
+    <button id="assignment-apply" type="button" class="primary">Move selected rooms</button>
+    <small id="assignment-count" aria-live="polite"></small>
+  </div>
+  <div id="assignment-board" class="assignment-board"></div>
+  <div id="assignment-error" role="status"></div>
 </dialog>
 <script id="bod-excel">
 // BOD XLSX reader, room-sheet mapper and workbook writer from bod/index.html (70343ca).
@@ -1306,7 +1355,7 @@ const WORDS = {
   pending:['Pending review','Chờ kiểm tra'],missing:['Missing input','Thiếu dữ liệu'],
   ashrae:['ASHRAE 62.1','ASHRAE 62.1'],co2:['CO₂ Limit','Giới hạn CO₂'],ach:['Air Change','Số lần thay gió'],
   exhaust:['Exhaust Make-up','Gió bù quạt hút'],
-  noZones:['Assign zones in Rooms & Zones','Gán zone trong Rooms & Zones'],
+  noZones:['Assign rooms to this system in Systems & Scenarios','Gán phòng vào hệ này trong Systems & Scenarios'],
   singleZone:['Single-zone system must serve one zone','Hệ một zone phải phục vụ đúng một zone'],
   zoneInputs:['Review room data, ventilation zone or Ez','Kiểm tra dữ liệu phòng, zone hoặc Ez'],
   population:['Review concurrent occupancy Ps','Kiểm tra số người đồng thời Ps'],
@@ -1366,11 +1415,11 @@ function parseProject(raw) {
     };
   }
   if (isRecord(raw.views)) for (const [key,view] of Object.entries(raw.views)) {
-    if (!safeKey(key)||!isRecord(view)) continue;
+    if (!/^[A-Za-z0-9_-]{1,200}$/.test(key)||Object.hasOwn(Object.prototype,key)||!isRecord(view)) continue;
     p.views[key]={
       order:Array.isArray(view.order)?view.order.filter(value=>typeof value==='string'):[],
       filters:isRecord(view.filters)?Object.fromEntries(Object.entries(view.filters).filter(([column,value])=>/^\d+$/.test(column)&&typeof value==='string')):{},
-      collapsed:view.collapsed===true
+      collapsed:view.collapsed===true,simple:view.simple===true
     };
   }
   return p;
@@ -1508,7 +1557,7 @@ function systemsForm() {
   const system=currentSystem();
   return `<h2>Systems &amp; Scenarios</h2>
     <form data-form="view">${select('Operating scenario','scenario',SCENARIOS,project.scenario)}</form><hr class="rule">
-    ${action('Add system','system-new','primary')}<hr class="rule">
+    <div class="bar">${action('Add system','system-new','primary')}${action('Assign rooms to system','system-assign')}</div><hr class="rule">
     ${system?`<form data-form="system">
       ${field('System ID','id',system.id)}${select('Ventilation system type','type',TYPES,system.type)}
       ${numeric('Outdoor air intake provided (L/s)','provided',system.provided)}
@@ -1516,7 +1565,7 @@ function systemsForm() {
       ${numeric('Concurrent system population Ps','ps',system.ps)}
       ${check('Assume all zones at design occupancy','simultaneous',system.simultaneous)}
       ${numeric('System primary airflow Vps (L/s)','vps',system.vps)}
-    </form><hr class="rule">${action('Remove system','system-remove','danger')}`:'<p class="muted">Add a system, then assign its zones in Rooms &amp; Zones.</p>'}`;
+    </form><hr class="rule">${action('Remove system','system-remove','danger')}`:'<p class="muted">Add a system, then use Assign rooms to system to connect its rooms.</p>'}`;
 }
 
 function resultsForm() {
@@ -1538,22 +1587,34 @@ function sideEditor() {
 const col=(en,vi,air=false)=>({en,vi,air});
 const roomColumns=[col('Room ID','Mã phòng'),col('Room Name','Tên phòng'),col('Area (m²)','Diện tích (m²)'),col('Volume (m³)','Thể tích (m³)'),col('People','Số người'),col('Function','Công năng'),
   col('ASHRAE 62.1 Outdoor Air','Gió tươi theo ASHRAE 62.1',true),col('Outdoor Air for CO₂ < 1000 ppm','Gió tươi theo CO₂ < 1000 ppm',true)];
+const statusCell=id=>({text:word(id),tone:statusTone[id]});
+const systemType=type=>word(['single','doas','mixed'][TYPES.indexOf(type)]);
+const scenarioLabel=()=>word({Cooling:'cooling',Heating:'heating','Part load':'partload'}[project.scenario]);
+const areaOfZones=zones=>zones.length ? totalKnown(zones.flatMap(zone=>zone.rooms.map(room=>room.area))) : null;
+const zonePopulation=zones=>zones.length ? totalKnown(zones.map(zone=>zone.people)) : null;
+function systemPopulation(system) {
+  return system.type===TYPES[2]&&!system.simultaneous ? nn(system.ps) : zonePopulation(system.zones);
+}
+function systemNotes(system) {
+  return [word(system.issue),word(system.targetIssue),system.outdoorMismatch?word('outdoorMismatch'):'',
+    system.capacityMismatch?word('capacityMismatch'):'',system.source].filter(Boolean).join(' · ');
+}
+function zoneCheck(zone,system,check) {
+  if (!zone.validGroup||zone.voz===null||!system) return statusCell('review');
+  return check&&!check.ignored ? statusCell(checkFlow(check.actual,check.min)) : word('na');
+}
+function assignedZonesStatus(system) {
+  if (!system.zones.length) return statusCell('review');
+  return system.zones.every(zone=>zone.voz!==null) ? word('yes') : statusCell('review');
+}
+
 const tables = () => {
   const {rooms,zones,systems}=evaluated;
   const getRoomCells = room=>[
     room.id,room.name,room.area,room.design.volume,room.people,room.function,flow(room.voz),
     room.design.co2Applies ? (flow(room.design.co2)??word('review')) : word('na')
   ];
-  const status=(id)=>({text:word(id),tone:statusTone[id]});
   return [
-    {key:'system-summary',title:col('System Summary','Tổng hợp hệ thống'),columns:[
-      col('System ID','Mã hệ'),col('Type','Loại hệ'),col('Zones','Số zone'),col('D','D'),col('Vou','Vou',true),
-      col('Max Zpz','Zpz lớn nhất'),col('Ev','Ev'),col('Vot Minimum','Vot tối thiểu',true),col('Vot Target','Vot mục tiêu',true),
-      col('Intake Provided','Gió ngoài thực cấp',true),col('Minimum Status','Kiểm mức tối thiểu'),
-      col('Target Status','Kiểm mức mục tiêu'),col('Notes','Ghi chú')
-    ],rows:systems.map(s=>({key:s.key,cells:[s.id,word(['single','doas','mixed'][TYPES.indexOf(s.type)]),s.zones.length,
-      s.d,flow(s.vou),s.maxZpz,s.ev,flow(s.vot),flow(s.target),flow(nn(s.provided)),status(s.minimumStatus),status(s.targetStatus),
-      [word(s.issue),word(s.targetIssue),s.outdoorMismatch?word('outdoorMismatch'):'',s.capacityMismatch?word('capacityMismatch'):'',s.source].filter(Boolean).join(' · ')]}))},
     {key:'zone-schedule',title:col('Zone Schedule','Bảng ventilation zone'),columns:[
       col('Zone ID','Mã zone'),col('System','Hệ thống'),col('People','Số người'),col('People Component','Thành phần theo người',true),
       col('Area Component','Thành phần theo diện tích',true),col('Vbz','Vbz',true),col('Ez','Ez'),col('Voz Minimum','Voz tối thiểu',true),
@@ -1564,11 +1625,11 @@ const tables = () => {
       const c=s?.checks.find(c=>c.zone===z);
       return {key:z.key,cells:[z.id,s?.id||word('noSystem'),z.people,flow(z.qp),flow(z.qa),flow(z.vbz),z.ez,flow(z.voz),flow(z.target),flow(z.provided),
         flow(z.vpz),s?.type===TYPES[2]&&project.edition==='2022'?flow(c?.min):null,
-        !z.validGroup||z.voz===null?status('review'):c&&!c.ignored?status(checkFlow(c.actual,c.min)):s?word('na'):status('review'),flow(z.selection),z.settings.source]};
+        zoneCheck(z,s,c),flow(z.selection),z.settings.source]};
     })},
     {key:'co2-sensor',title:col('Room Outdoor Air & CO₂ Sensor','Gió tươi và cảm biến CO₂ theo phòng'),columns:[
       ...roomColumns,col('Square Meter per Person (m²/person)','Mật độ (m²/người)'),col('CO₂ Sensor','Cảm biến CO₂')
-    ],rows:rooms.map(r=>({key:r.key,cells:[...getRoomCells(r),r.people===0?word('na'):r.design.density,status(r.design.sensor)]}))},
+    ],rows:rooms.map(r=>({key:r.key,cells:[...getRoomCells(r),r.people===0?word('na'):r.design.density,statusCell(r.design.sensor)]}))},
     {key:'room-selection',title:col('Room Outdoor Air Selection','Chọn lưu lượng gió tươi theo phòng'),columns:[
       ...roomColumns,col('Outdoor Air by Air Change','Gió tươi theo số lần thay gió',true),
       col('Outdoor Air for Exhaust Make-up','Gió tươi bù quạt hút',true),
@@ -1589,11 +1650,96 @@ const tables = () => {
       ...rooms.map(r=>['room-'+r.key,r.id,[r.source,r.design.criteria.source,r.rate?.ref].filter(Boolean).join(' · '),
         r.rate ? `Rp ${format(r.rate.rp)} / Ra ${format(r.rate.ra)}${r.rate.airClass?' / Air Class '+r.rate.airClass:''}`
           : r.function ? tr('Review occupancy for this edition','Kiểm tra lại công năng theo phiên bản') : word('missing')]),
-      ...systems.filter(s=>s.issue||s.targetIssue||s.outdoorMismatch||s.capacityMismatch).map(s=>['sys-'+s.key,s.id,s.source,
-        [word(s.issue),word(s.targetIssue),s.outdoorMismatch?word('outdoorMismatch'):'',s.capacityMismatch?word('capacityMismatch'):''].filter(Boolean).join(' · ')])
+      ...systems.filter(s=>s.issue||s.targetIssue||s.outdoorMismatch||s.capacityMismatch).map(s=>['sys-'+s.key,s.id,s.source,systemNotes(s)])
     ].map(([key,...cells])=>({key,cells}))}
   ];
 };
+
+const scenarioKey=()=>norm(project.scenario).replaceAll(' ','-');
+const sheetViewKey=system=>`system-view-${scenarioKey()}-${system.key}`;
+const simpleLabel=()=>tr('Show simple view','Hiện chế độ đơn giản');
+function simpleControl(key) {
+  return `<label class="check"><input type="checkbox" data-simple-view="${esc(key)}"${viewFor(key).simple?' checked':''}>${simpleLabel()}</label>`;
+}
+
+function systemOverview() {
+  const systems=evaluated.systems;
+  const simpleKey='system-summary-view';
+  const simple=viewFor(simpleKey).simple;
+  const fields=[
+    [col('System ID','Mã hệ'),s=>s.id],
+    [col('Type','Loại hệ'),s=>systemType(s.type)],
+    [col('Assigned zones included','Zone đã gán được tính'),assignedZonesStatus],
+    [col('Operating scenario','Chế độ'),scenarioLabel],
+    [col('System Area (m²)','Diện tích hệ (m²)'),s=>areaOfZones(s.zones),true],
+    [col('System Population Ps','Số người trong hệ Ps'),systemPopulation,true],
+    ...(!simple?[
+      [col('D','D'),s=>s.d],[col('Vou','Vou',true),s=>flow(s.vou)],
+      [col('Max Zpz','Zpz lớn nhất'),s=>s.maxZpz],[col('Ev','Ev'),s=>s.ev]
+    ]:[]),
+    [col('Vot Minimum','Vot tối thiểu',true),s=>flow(s.vot),true],
+    [col('Vot Target','Vot mục tiêu',true),s=>flow(s.target),true],
+    [col('Intake Provided','Gió ngoài thực cấp',true),s=>flow(nn(s.provided)),true],
+    [col('Intake Check','Kiểm tra tại cửa lấy gió'),s=>statusCell(checkFlow(nn(s.provided),s.vot))],
+    [col('Minimum Status','Kiểm mức tối thiểu'),s=>statusCell(s.minimumStatus)],
+    [col('Target Status','Kiểm mức mục tiêu'),s=>statusCell(s.targetStatus)],
+    [col('Zone Check','Kiểm tra zone'),s=>{
+      const checks=s.checks.filter(check=>!check.ignored);
+      return checks.length?statusCell(mergeStatus(checks.map(check=>checkFlow(check.actual,check.min)))):word('na');
+    }],
+    ...(!simple?[[col('Notes','Ghi chú'),systemNotes]]:[])
+  ];
+  return {
+    key:simple?'system-summary-simple':'system-summary',title:col('System Summary','Tổng hợp hệ thống'),simpleKey,
+    groups:[
+      {key:TYPES[0],label:tr('Single-zone systems','Hệ một zone')},
+      {key:TYPES[2],label:tr('Multiple-zone recirculating systems','Hệ tuần hoàn nhiều zone')},
+      {key:TYPES[1],label:tr('100% outdoor air systems','Hệ 100% gió ngoài')}
+    ],
+    columns:fields.map(([column])=>column),
+    rows:systems.map(system=>({key:system.key,group:system.type,cells:fields.map(([,value])=>value(system))})),
+    total:systems.length ? fields.map(([,value,add],i)=>i===0?tr('All systems total','Tổng tất cả các hệ'):add?totalKnown(systems.map(value)):'') : null
+  };
+}
+
+function systemZoneTable(system,simple) {
+  const mixed=system.type===TYPES[2];
+  const allOutdoor=system.type===TYPES[1];
+  const fields=[
+    [col('Zone ID','Mã zone'),z=>z.id],
+    [col('Occupancy function','Công năng'),z=>[...new Set(z.rooms.map(room=>room.function).filter(Boolean))].join(' / ')],
+    ...(!simple?[[col('Rooms','Phòng'),z=>z.rooms.map(room=>room.id).join(', ')]]:[]),
+    [col('Zone area Az (m²)','Diện tích zone Az (m²)'),z=>areaOfZones([z])],
+    ...(!simple?[[col('Uses default density','Dùng mật độ mặc định'),z=>{
+      const used=z.rooms.filter(room=>room.defaultPeople&&room.area!==null&&room.rate?.density!=null).length;
+      return used===z.rooms.length?word('yes'):used?tr('Mixed','Kết hợp'):tr('No','Không');
+    }]]:[]),
+    [col('Zone population Pz','Số người trong zone Pz'),z=>z.people],
+    ...(!simple?[
+      [col('Rp (L/s·person)','Rp (L/s·người)'),z=>z.validGroup?z.rooms[0].rate?.rp??null:null],
+      [col('Ra (L/s·m²)','Ra (L/s·m²)'),z=>z.validGroup?z.rooms[0].rate?.ra??null:null],
+      [col('People component','Thành phần theo người',true),z=>flow(z.qp)],
+      [col('Area component','Thành phần theo diện tích',true),z=>flow(z.qa)],
+      [col('Vbz','Vbz',true),z=>flow(z.vbz)]
+    ]:[]),
+    [col('Ez','Ez'),z=>z.ez],
+    [col('Voz Minimum','Voz tối thiểu',true),z=>flow(z.voz)],
+    ...(!simple?[[col('Voz Target','Voz mục tiêu',true),z=>flow(z.target)]]:[]),
+    ...(allOutdoor?[[col('Voz Provided','Gió ngoài thực cấp tại zone',true),z=>flow(z.provided)]]:[]),
+    ...(mixed?[[col('Vpz Provided','Gió sơ cấp thực cấp',true),z=>flow(z.vpz)]]:[]),
+    ...(mixed&&project.edition==='2022'?[[col('Vpz, min','Gió sơ cấp tối thiểu',true),(z,c)=>flow(c?.min)]]:[]),
+    ...(mixed&&!simple&&project.edition!=='2022'?[[col('Zpz','Zpz'),z=>z.vpz>0&&z.voz!==null?z.voz/z.vpz:null]]:[]),
+    [col('Zone Check','Kiểm tra zone'),(z,c)=>zoneCheck(z,system,c)],
+    ...(!simple?[[col('Source','Nguồn'),z=>z.settings.source]]:[])
+  ];
+  const checks=new Map(system.checks.map(check=>[check.zone.key,check]));
+  return {
+    key:`system-zones-${scenarioKey()}-${system.key}${simple?'-simple':''}`,
+    scope:system.id,title:col('Zone Schedule','Bảng ventilation zone'),
+    columns:fields.map(([column])=>column),
+    rows:system.zones.map(zone=>({key:zone.key,cells:fields.map(([,value])=>value(zone,checks.get(zone.key)))}))
+  };
+}
 
 function labelColumn(column) {
   const unit=column.air?` (${project.units})`:'';
@@ -1602,7 +1748,8 @@ function labelColumn(column) {
 const getCellValue=value=>isRecord(value)?value.text:value;
 const showCell=value=>typeof value==='number'?format(value):String(getCellValue(value)??'—');
 const valueId=value=>JSON.stringify(getCellValue(value)??null);
-const viewFor=key=>project.views[key]??={order:[],filters:{},collapsed:false};
+const viewFor=(key,collapsed=false)=>project.views[key]??={order:[],filters:{},collapsed,simple:false};
+const displayedTables=new Map();
 function visibleRows(table,applyFilter=true) {
   const view=viewFor(table.key);
   const index=new Map(view.order.map((key,i)=>[key,i]));
@@ -1610,8 +1757,18 @@ function visibleRows(table,applyFilter=true) {
   return applyFilter ? ordered.filter(row=>Object.entries(view.filters).every(([column,value])=>valueId(row.cells[column])===value)) : ordered;
 }
 
+function tableGroups(table,rows) {
+  if (!table.groups) return [{rows}];
+  return table.groups.map(group=>({...group,rows:rows.filter(row=>row.group===group.key)})).filter(group=>group.rows.length);
+}
+
+function renderCells(cells) {
+  return cells.map((value,index)=>`<td class="${index<2?'pin'+(index+1):''} ${typeof value==='number'?'number':''} ${value?.tone||''}">${esc(showCell(value))}</td>`).join('');
+}
+
 function makeSummary(table) {
-  const view=viewFor(table.key);
+  displayedTables.set(table.key,table);
+  const view=viewFor(table.key,table.initiallyCollapsed);
   const rows=visibleRows(table);
   const colWidth=`${Math.max(36,table.columns.length*8.2)}rem`;
   const tools=`<button type="button" data-collapse>${view.collapsed?tr('Expand','Mở bảng'):tr('Collapse','Thu gọn')}</button>
@@ -1624,32 +1781,33 @@ function makeSummary(table) {
       <select data-filter="${i}" aria-label="${esc(tr('Filter','Lọc')+' '+column.en)}"><option value="">${tr('All','Tất cả')}</option>
       ${[...choices.entries()].map(([key,text])=>`<option value="${esc(key)}"${view.filters[i]===key?' selected':''}>${esc(text)}</option>`).join('')}</select></th>`;
   }).join('');
-  const body=rows.map((row,i)=>`<tr data-row="${esc(row.key)}">${row.cells.map((value,colIndex)=>`<td class="${colIndex<2?'pin'+(colIndex+1):''} ${typeof value==='number'?'number':''} ${value?.tone||''}">${esc(showCell(value))}</td>`).join('')}
+  const body=tableGroups(table,rows).map(group=>(group.label?`<tr class="group-heading"><th colspan="${table.columns.length+1}">${esc(group.label)}</th></tr>`:'')+group.rows.map((row,i)=>`<tr data-row="${esc(row.key)}">${renderCells(row.cells)}
     <td class="tools"><button type="button" data-move="-1" aria-label="Move row up"${i===0?' disabled':''}>▲</button>
-    <button type="button" data-move="1" aria-label="Move row down"${i===rows.length-1?' disabled':''}>▼</button></td></tr>`).join('');
+    <button type="button" data-move="1" aria-label="Move row down"${i===group.rows.length-1?' disabled':''}>▼</button></td></tr>`).join('')).join('');
   return `<section class="summary" data-summary="${table.key}">
     <header class="bar space"><h3>${esc(tr(table.title.en,table.title.vi))}</h3><div class="bar">${tools}</div></header>
-    <div class="meta">${esc(basisCaption())} · ${rows.length} / ${table.rows.length} ${tr('rows','dòng')}
+    ${table.simpleKey?simpleControl(table.simpleKey):''}
+    <div class="meta">${esc(tableCaption(table))} · ${rows.length} / ${table.rows.length} ${tr('rows','dòng')}
     ${Object.keys(view.filters).length?` · <button type="button" data-clear>${tr('Clear filters','Bỏ lọc')}</button>`:''}</div>
     <div class="table-wrap"${view.collapsed?' hidden':''}><table style="--table-width:${colWidth}">
     <thead><tr>${headers}<th scope="col">${tr('Order','Thứ tự')}</th></tr></thead>
-    <tbody>${body||`<tr><td colspan="${table.columns.length+1}">${tr('No rows to show','Không có dòng để hiển thị')}</td></tr>`}</tbody></table></div>
+    <tbody>${body||`<tr><td colspan="${table.columns.length+1}">${tr('No rows to show','Không có dòng để hiển thị')}</td></tr>`}</tbody>
+    ${table.total?`<tfoot><tr class="totals">${renderCells(table.total)}<td></td></tr></tfoot>`:''}</table></div>
   </section>`;
 }
 
 function basisCaption() {
   return [project.title||tr('Untitled project','Dự án chưa đặt tên'),tr('Rev','Phiên bản')+' '+project.revision,
-    'ASHRAE 62.1-'+project.edition,word({Cooling:'cooling',Heating:'heating','Part load':'partload'}[project.scenario]),project.units].join(' · ');
+    'ASHRAE 62.1-'+project.edition,scenarioLabel(),project.units].join(' · ');
 }
+function tableCaption(table) { return [basisCaption(),table.scope].filter(Boolean).join(' · '); }
 
-function editorSchedule(items,type) {
-  if (!items.length) return '<p class="muted">No rows yet.</p>';
-  const room=type==='room';
+function editorSchedule(rooms) {
+  if (!rooms.length) return '<p class="muted">No rows yet.</p>';
   return `<div class="table-wrap"><table class="compact"><thead><tr>
-    <th>${room?'Room ID':'System ID'}</th><th>${room?'Name':'Type'}</th><th>${room?'Area (m²)':'Zones'}</th>
-    <th>${room?'Outdoor air':'Intake minimum'} (${project.units})</th><th></th></tr></thead><tbody>${items.map(item=>
-      `<tr><td>${esc(item.id)}</td><td>${esc(room?item.name:item.type)}</td><td>${format(room?item.area:item.zones.length)}</td>
-      <td>${format(flow(room?item.voz:item.vot))}</td><td><button type="button" data-edit="${type}" data-key="${esc(item.key)}">Edit ${esc(item.id)}</button></td></tr>`).join('')}
+    <th>Room ID</th><th>Name</th><th>Area (m²)</th><th>Outdoor air (${project.units})</th><th></th></tr></thead><tbody>${rooms.map(room=>
+      `<tr><td>${esc(room.id)}</td><td>${esc(room.name)}</td><td>${format(room.area)}</td>
+      <td>${format(flow(room.voz))}</td><td><button type="button" data-edit="room" data-key="${esc(room.key)}">Edit ${esc(room.id)}</button></td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -1689,12 +1847,72 @@ function methodContent() {
     <p><a href="https://www.ashrae.org/technical-resources/standards-and-guidelines/standards-addenda">ASHRAE addenda</a> · <a href="https://www.ashrae.org/File%20Library/About/Position%20Documents/PD_IndoorCarbonDioxide_2025.pdf">ASHRAE indoor CO₂ position document</a></p></div></section>`;
 }
 
+function systemMetrics(system,simple) {
+  const airUnit=` (${project.units})`;
+  const fields=[
+    [tr('System area As (m²)','Diện tích hệ As (m²)'),areaOfZones(system.zones)],
+    [tr('System population Ps','Số người trong hệ Ps'),systemPopulation(system)],
+    ...(!simple&&system.type===TYPES[2]?[
+      [tr('Sum of zone populations','Tổng số người các zone'),zonePopulation(system.zones)],
+      ['D',system.d],['Vou'+airUnit,flow(system.vou)],['Vps'+airUnit,flow(nn(system.vps))],
+      ...(project.edition!=='2022'?[[tr('Maximum Zpz','Zpz lớn nhất'),system.maxZpz]]:[]),
+      [tr('Efficiency method','Phương pháp tính hiệu suất'),EDITIONS[project.edition].ev],['Ev',system.ev]
+    ]:[]),
+    ['Vot Minimum'+airUnit,flow(system.vot)],['Vot Target'+airUnit,flow(system.target)],
+    [tr('Intake provided','Gió ngoài thực cấp')+airUnit,flow(nn(system.provided))],
+    [tr('Minimum status','Kiểm mức tối thiểu'),statusCell(system.minimumStatus)],
+    [tr('Target status','Kiểm mức mục tiêu'),statusCell(system.targetStatus)]
+  ];
+  return `<dl class="system-metrics">${fields.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd class="${value?.tone||''}">${esc(showCell(value))}</dd></div>`).join('')}</dl>`;
+}
+
+function roomReports(projectTables,scope,key,roomKeys) {
+  return projectTables.filter(table=>table.key==='co2-sensor'||table.key==='room-selection').map(table=>makeSummary({
+    ...table,scope,key:`${key}-${table.key}`,initiallyCollapsed:true,
+    rows:table.rows.filter(row=>roomKeys.has(row.key))
+  })).join('');
+}
+
+function systemSheet(system,projectTables) {
+  const key=sheetViewKey(system);
+  const simple=viewFor(key).simple;
+  const roomKeys=new Set(system.zones.flatMap(zone=>zone.rooms.map(room=>room.key)));
+  const notes=systemNotes(system);
+  return `<section class="system-sheet" data-system-sheet="${esc(system.key)}">
+    <header class="system-heading bar space"><div><p>${esc(systemType(system.type))} · ${esc(scenarioLabel())}</p><h3>${esc(system.id)}</h3></div>
+    ${tab==='systems'?`<button type="button" data-edit="system" data-key="${esc(system.key)}">Edit system</button>`:''}</header>
+    <div class="system-content stack">
+      ${simpleControl(key)}
+      <small>${tr('Assigned zones included','Zone đã gán được tính')} · ${esc(showCell(assignedZonesStatus(system)))}</small>
+      ${makeSummary(systemZoneTable(system,simple))}
+      ${systemMetrics(system,simple)}
+      ${notes?`<p class="note">${esc(notes)}</p>`:''}
+      ${projectTables&&roomKeys.size?roomReports(projectTables,system.id,`system-rooms-${scenarioKey()}-${system.key}`,roomKeys):''}
+    </div>
+  </section>`;
+}
+
+function resultsOverview() {
+  const projectTables=tables();
+  const assigned=new Set(evaluated.systems.flatMap(system=>system.zones.flatMap(zone=>zone.rooms.map(room=>room.key))));
+  const remaining=new Set(evaluated.rooms.filter(room=>!assigned.has(room.key)).map(room=>room.key));
+  const unassigned=tr('Unassigned rooms','Phòng chưa gán hệ');
+  return makeSummary(systemOverview())+
+    evaluated.systems.map(system=>systemSheet(system,projectTables)).join('')+
+    (remaining.size?`<section class="panel stack"><h3 class="unassigned-heading">${esc(unassigned)}</h3>
+      ${roomReports(projectTables,unassigned,`unassigned-${scenarioKey()}`,remaining)}</section>`:'')+
+    `<details class="panel project-tables"><summary>${tr('Project-wide tables','Bảng toàn dự án')}</summary>
+    <div class="stack">${projectTables.map(makeSummary).join('')}</div></details>`;
+}
+
 function output() {
+  displayedTables.clear();
   if (tab==='basis') return basisOverview();
-  if (tab==='rooms') return `<section class="panel"><h2>Room schedule</h2>${editorSchedule(evaluated.rooms,'room')}</section>`;
-  if (tab==='systems') return `<section class="panel"><h2>${esc(project.scenario)} systems</h2>${editorSchedule(evaluated.systems,'system')}</section>`;
+  if (tab==='rooms') return `<section class="panel"><h2>Room schedule</h2>${editorSchedule(evaluated.rooms)}</section>`;
+  if (tab==='systems') return evaluated.systems.length?evaluated.systems.map(system=>systemSheet(system)).join(''):
+    '<section class="panel"><h2>No systems in this scenario</h2><p class="muted">Add a system, then assign rooms.</p></section>';
   if (tab==='method') return methodContent();
-  return tables().map(makeSummary).join('');
+  return resultsOverview();
 }
 
 function render() {
@@ -1724,8 +1942,11 @@ function rerenderSummary(table) {
 }
 
 function exportData(table) {
-  return {name:tr(table.title.en,table.title.vi),caption:basisCaption(),basis:project.basis,
-    columns:table.columns.map(labelColumn),rows:visibleRows(table).map(row=>row.cells.map(getCellValue))};
+  return {name:tr(table.title.en,table.title.vi),caption:tableCaption(table),basis:project.basis,
+    columns:table.columns.map(labelColumn),groups:tableGroups(table,visibleRows(table)),
+    total:table.total,filename:fileStem()+'-'+(table.scope?
+      `${table.scope}-${project.scenario}-${table.title.en}`.replace(/[^\p{L}\p{N}._-]+/gu,'-')+ (table.key.endsWith('-simple')?'-simple':'')
+      :table.key)};
 }
 
 const EXPORT = {
@@ -1747,20 +1968,32 @@ const EXPORT = {
       sheet.cols[c+1]=c<2?25:21;
       sheet.set(4,c+1,column,header);
     });
-    data.rows.forEach((row,r)=>{
-      sheet.rh[r+5]=project.language==='bilingual'?32:25;
-      row.forEach((value,c)=>sheet.set(r+5,c+1,value,typeof value==='number'?number:text));
-    });
-    download(fileStem()+'-'+table.key+'.xlsx',book.blob());
+    let rowNumber=5;
+    function writeRow(cells,labelStyle=text) {
+      sheet.rh[rowNumber]=project.language==='bilingual'?32:25;
+      cells.map(getCellValue).forEach((value,c)=>sheet.set(rowNumber,c+1,value,typeof value==='number'?number:labelStyle));
+      rowNumber++;
+    }
+    for (const group of data.groups) {
+      if (group.label) {
+        sheet.box(rowNumber,1,rowNumber,width,group.label,header);
+        rowNumber++;
+      }
+      group.rows.forEach(row=>writeRow(row.cells));
+    }
+    if (data.total) writeRow(data.total,header);
+    download(data.filename+'.xlsx',book.blob());
   },
   pdf(table) {
     const data=exportData(table);
     const previousTitle=document.title;
     const cleanup=()=>{document.title=previousTitle;};
-    document.title=fileStem()+'-'+table.key;
+    document.title=data.filename;
+    const printRow=cells=>'<tr>'+cells.map(value=>`<td>${esc(showCell(value))}</td>`).join('')+'</tr>';
     $('#print-output').innerHTML=`<h1>${esc(data.name)}</h1><p>${esc(data.caption)}${data.basis?'\n'+esc(data.basis):''}</p>
       <table><thead><tr>${data.columns.map(value=>`<th>${esc(value)}</th>`).join('')}</tr></thead>
-      <tbody>${data.rows.map(row=>'<tr>'+row.map(value=>`<td>${esc(showCell(value))}</td>`).join('')+'</tr>').join('')}</tbody></table>`;
+      <tbody>${data.groups.map(group=>(group.label?`<tr class="print-group"><th colspan="${data.columns.length}">${esc(group.label)}</th></tr>`:'')+
+        group.rows.map(row=>printRow(row.cells)).join('')).join('')}${data.total?printRow(data.total):''}</tbody></table>`;
     window.addEventListener('afterprint',cleanup,{once:true});
     window.print();
   }
@@ -1980,6 +2213,169 @@ function loadSample() {
   activeRoom='a';activeSystem='ahu';storeProject();render();recordNotice('Sample project loaded.');
 }
 
+const assignmentDialog=$('#assignment-dialog');
+const assignmentBoard=$('#assignment-board');
+const selectedZones=new Set();
+let draggedZones=null;
+let activeDropTarget=null;
+
+function assignmentMessage(message,error=false) {
+  const notice=$('#assignment-error');
+  notice.textContent=message;
+  notice.classList.toggle('error',error);
+}
+
+function syncAssignmentSelection() {
+  for (const card of assignmentBoard.querySelectorAll('[data-assignment-zone]')) {
+    const selected=selectedZones.has(card.dataset.assignmentZone);
+    card.querySelector('input').checked=selected;
+    card.classList.toggle('selected',selected);
+  }
+  const rooms=evaluated.zones.filter(zone=>selectedZones.has(zone.key)).reduce((count,zone)=>count+zone.rooms.length,0);
+  $('#assignment-count').textContent=`${rooms} room(s) selected`;
+  $('#assignment-apply').disabled=!rooms||!$('#assignment-target').value;
+  $('#assignment-clear').disabled=!rooms;
+}
+
+function filterAssignmentRooms() {
+  const query=norm($('#assignment-search').value);
+  for (const card of assignmentBoard.querySelectorAll('[data-assignment-zone]')) card.hidden=!norm(card.textContent).includes(query);
+  $('#assignment-select-all').disabled=!assignmentBoard.querySelector('[data-assignment-zone]:not([hidden])');
+}
+
+function assignmentCard(room) {
+  const zoneInfo=room.zone.rooms.length>1?`Zone ${room.zone.id}`:'';
+  const context=[room.floor?('Floor '+room.floor):'',zoneInfo].filter(Boolean).join(' · ');
+  return `<div class="room-card" draggable="true" data-assignment-zone="${esc(room.zone.key)}" data-room-card="${esc(room.key)}">
+    <input type="checkbox" aria-label="Select room ${esc(room.id)}">
+    <div><strong>${esc(room.id)}</strong>${room.name?' · '+esc(room.name):''}${context?`<small>${esc(context)}</small>`:''}</div>
+  </div>`;
+}
+
+function renderAssignmentBoard() {
+  const systems=evaluated.systems;
+  const bySystem=new Map([['',[]],...systems.map(system=>[system.key,[]])]);
+  for (const room of evaluated.rooms) (bySystem.get(room.zone.settings.system)||bySystem.get('')).push(room);
+  const list=(rooms,empty)=>`<div class="assignment-list">${rooms.length?rooms.map(assignmentCard).join(''):`<small>${empty}</small>`}</div>`;
+  const unassigned=bySystem.get('');
+  const target=$('#assignment-target');
+  const previous=target.value;
+  target.innerHTML='<option value="">Choose a destination</option><option value="@unassigned">Unassigned rooms</option>'+
+    systems.map(system=>selectOption(system.key,system.id,previous)).join('');
+  if(previous==='@unassigned') target.value=previous;
+  assignmentBoard.innerHTML=`<section class="assignment-drop" data-drop-system="">
+    <h3>Unassigned rooms</h3><small>${unassigned.length} room(s)</small>
+    ${list(unassigned,'Drop a room here to remove its system assignment.')}</section>
+    <div class="assignment-systems">${systems.length?systems.map(system=>{
+      const rooms=bySystem.get(system.key);
+      return `<section class="assignment-drop" data-drop-system="${esc(system.key)}">
+        <h3>${esc(system.id)}</h3><small>${esc(systemType(system.type))} · ${rooms.length} room(s)</small>
+        ${list(rooms,'Drop rooms here.')}</section>`;
+    }).join(''):'<p class="muted">Add a system in this scenario to start assigning rooms.</p>'}</div>`;
+  filterAssignmentRooms();
+  syncAssignmentSelection();
+}
+
+function openAssignments() {
+  selectedZones.clear();
+  $('#assignment-search').value='';
+  $('#assignment-target').value='';
+  $('#assignment-help').textContent=`${project.scenario}. Drag a room to a system, or select several rooms and choose a destination. Rooms in the same ventilation zone move together.`;
+  assignmentMessage('');
+  renderAssignmentBoard();
+  assignmentDialog.showModal();
+}
+
+function moveAssignedRooms(keys,targetKey) {
+  const zones=evaluated.zones.filter(zone=>keys.has(zone.key));
+  const system=evaluated.systems.find(candidate=>candidate.key===targetKey);
+  if (!zones.length||targetKey&&!system) return;
+  if (system?.type===TYPES[0]&&new Set([...system.zones,...zones].map(zone=>zone.key)).size>1) {
+    assignmentMessage(`${system.id} can serve one ventilation zone. Unassign its existing zone or choose one zone for an empty system.`,true);
+    return;
+  }
+  const changed=zones.filter(zone=>zone.settings.system!==targetKey);
+  for (const zone of changed) {
+    const settings=mode().zones[zone.key]??={...EMPTY_ZONE};
+    settings.system=targetKey;
+  }
+  if (system) activeSystem=system.key;
+  const roomCount=changed.reduce((count,zone)=>count+zone.rooms.length,0);
+  const message=roomCount===0?'The selected rooms are already at this destination.':
+    system?`Assigned ${roomCount} room(s) to ${system.id} in ${project.scenario}.`:`Unassigned ${roomCount} room(s) in ${project.scenario}.`;
+  selectedZones.clear();
+  storeProject();
+  render();
+  renderAssignmentBoard();
+  assignmentMessage(message);
+  recordNotice(message);
+}
+
+function setDropTarget(target) {
+  if (activeDropTarget===target) return;
+  activeDropTarget?.classList.remove('drop-active');
+  activeDropTarget=target;
+  activeDropTarget?.classList.add('drop-active');
+}
+
+$('#assignment-search').oninput=filterAssignmentRooms;
+$('#assignment-target').onchange=syncAssignmentSelection;
+$('#assignment-select-all').onclick=()=>{
+  for (const card of assignmentBoard.querySelectorAll('[data-assignment-zone]:not([hidden])')) selectedZones.add(card.dataset.assignmentZone);
+  syncAssignmentSelection();
+};
+$('#assignment-clear').onclick=()=>{selectedZones.clear();syncAssignmentSelection();};
+$('#assignment-apply').onclick=()=>{
+  const destination=$('#assignment-target').value;
+  if (destination) moveAssignedRooms(selectedZones,destination==='@unassigned'?'':destination);
+};
+assignmentDialog.addEventListener('close',()=>{
+  draggedZones=null;
+  setDropTarget(null);
+  $('[data-action="system-assign"]')?.focus({preventScroll:true});
+});
+assignmentBoard.addEventListener('change',event=>{
+  const card=event.target.closest('[data-assignment-zone]');
+  if (!card||event.target.type!=='checkbox') return;
+  const key=card.dataset.assignmentZone;
+  if (event.target.checked) selectedZones.add(key);
+  else selectedZones.delete(key);
+  syncAssignmentSelection();
+});
+assignmentBoard.addEventListener('dragstart',event=>{
+  const card=event.target.closest('[data-assignment-zone]');
+  if (!card) return;
+  const key=card.dataset.assignmentZone;
+  if (!selectedZones.has(key)) {
+    selectedZones.clear();
+    selectedZones.add(key);
+  }
+  draggedZones=new Set(selectedZones);
+  event.dataTransfer.effectAllowed='move';
+  event.dataTransfer.setData('text/plain','Move selected rooms');
+  syncAssignmentSelection();
+});
+assignmentBoard.addEventListener('dragover',event=>{
+  const target=event.target.closest('[data-drop-system]');
+  if (!draggedZones||!target) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect='move';
+  setDropTarget(target);
+});
+assignmentBoard.addEventListener('dragleave',event=>{
+  if (activeDropTarget&&!activeDropTarget.contains(event.relatedTarget)) setDropTarget(null);
+});
+assignmentBoard.addEventListener('drop',event=>{
+  const target=event.target.closest('[data-drop-system]');
+  if (!draggedZones||!target) return;
+  event.preventDefault();
+  const keys=draggedZones;
+  draggedZones=null;
+  setDropTarget(null);
+  moveAssignedRooms(keys,target.dataset.dropSystem);
+});
+assignmentBoard.addEventListener('dragend',()=>{draggedZones=null;setDropTarget(null);});
+
 function setTab(name) { tab=name;render(); }
 function saveInput(target) {
   const scope=target.closest('[data-form]')?.dataset.form;
@@ -2038,7 +2434,7 @@ $('#project-file').onchange=async event=>{
 
 const ACTIONS={
   sample:loadSample, 'room-new':addRoom, 'room-remove':removeRoom, 'system-new':addSystem,
-  'system-remove':removeSystem, 'rate-new':addRate, paste:()=>$('#paste-dialog').showModal(),
+  'system-remove':removeSystem, 'system-assign':openAssignments, 'rate-new':addRate, paste:()=>$('#paste-dialog').showModal(),
   layout:layoutImport, 'excel-import':()=>$('#excel-file').click(),'rate-import':()=>$('#rates-file').click()
 };
 document.addEventListener('click',event=>{
@@ -2054,13 +2450,15 @@ document.addEventListener('click',event=>{
   }
   const summary=button.closest('[data-summary]');
   if (!summary) return;
-  const table=tables().find(item=>item.key===summary.dataset.summary);
+  const table=displayedTables.get(summary.dataset.summary);
   const view=viewFor(table.key);
   if (data.export) {EXPORT[data.export](table);return;}
   if ('collapse' in data) view.collapsed=!view.collapsed;
   else if ('clear' in data) view.filters={};
   else if (data.move) {
-    const rows=visibleRows(table),id=button.closest('tr').dataset.row;
+    const id=button.closest('tr').dataset.row;
+    const group=table.rows.find(row=>row.key===id)?.group;
+    const rows=visibleRows(table).filter(row=>row.group===group);
     const from=rows.findIndex(row=>row.key===id),to=from+Number(data.move);
     if (to<0||to>=rows.length) return;
     const ordered=visibleRows(table,false).map(row=>row.key);
@@ -2085,6 +2483,13 @@ document.addEventListener('input',event=>{
 
 document.addEventListener('change',event=>{
   const target=event.target;
+  if (target.dataset.simpleView!==undefined) {
+    const key=target.dataset.simpleView;
+    viewFor(key).simple=target.checked;
+    storeProject();refreshOutput();
+    $(`[data-simple-view="${key}"]`)?.focus({preventScroll:true});
+    return;
+  }
   if (target.id==='excel-file') {
     const file=target.files[0];target.value='';
     if (file) importWorkbook(file).catch(error=>recordNotice('Excel import failed: '+error.message,true));
@@ -2097,7 +2502,7 @@ document.addEventListener('change',event=>{
   }
   const summary=target.closest('[data-summary]');
   if (summary && target.dataset.filter!==undefined) {
-    const table=tables().find(item=>item.key===summary.dataset.summary);
+    const table=displayedTables.get(summary.dataset.summary);
     const view=viewFor(table.key);
     if (target.value) view.filters[target.dataset.filter]=target.value;
     else delete view.filters[target.dataset.filter];
@@ -2128,8 +2533,12 @@ $('#workspace').addEventListener('pointerover',event=>{
   if (!cell) return;
   const table=cell.closest('table');
   clearCross(table);
+  if (cell.colSpan!==1) return;
   [...cell.parentElement.cells].forEach(c=>c.classList.add('cross'));
-  for (const row of table.rows) row.cells[cell.cellIndex]?.classList.add('cross');
+  for (const row of table.rows) {
+    const match=row.cells[cell.cellIndex];
+    if (match?.colSpan===1) match.classList.add('cross');
+  }
 });
 $('#workspace').addEventListener('pointerout',event=>{
   const table=event.target.closest('[data-summary] table');
