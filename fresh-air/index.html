@@ -83,6 +83,12 @@ td{background:white}
 .table-wrap table.compact{table-layout:auto;min-width:100%}
 .table-wrap tbody tr:hover td,.table-wrap .cross{font-weight:700;background:#eff9f6}
 .table-wrap th.cross{font-weight:800}
+.table-wrap tbody tr.critical-zone td{background:#dcefd4}
+.table-wrap tr.critical-zone td:first-child{box-shadow:inset 3px 0 #42733c;font-weight:700}
+.guide-nav{display:grid;gap:.6rem}
+.guide-step{scroll-margin-top:4rem}
+.guide-step h2{margin-top:0}
+.guide-step p + p{margin-bottom:0}
 td.number{text-align:right;white-space:nowrap}
 .tools{white-space:nowrap}
 .tools button{min-height:27px;padding:0 .35rem}
@@ -131,6 +137,7 @@ dialog.wide{width:min(94vw,1200px)}
  #print-output th,#print-output td{border:1px solid black;background:white;color:black;text-align:center;padding:4pt;overflow-wrap:anywhere;white-space:pre-line}
  #print-output tr{break-inside:avoid}
  #print-output .print-group{break-after:avoid}
+ #print-output tr.critical-zone td{background:#dcefd4;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 </style>
 </head>
@@ -152,6 +159,7 @@ dialog.wide{width:min(94vw,1200px)}
       <button id="tab-systems" role="tab" type="button" data-tab="systems">Systems &amp; Scenarios</button>
       <button id="tab-results" role="tab" type="button" data-tab="results">Results &amp; Export</button>
       <button id="tab-method" role="tab" type="button" data-tab="method">Method &amp; SOP</button>
+      <button id="tab-guide" role="tab" type="button" data-tab="guide">User Guide / Hướng dẫn</button>
     </nav>
   </div>
 </header>
@@ -814,9 +822,10 @@ const ROOM_FIELDS = ['id','name','floor','area','height','volume','people','func
 const SCENARIOS = ['Cooling','Heating','Part load'];
 const STORAGE = 'hvac-fresh-air-v1';
 const TYPES = ['Single zone','100% outdoor air','Multiple-zone recirculating'];
+const PATHS = [['single','Single supply (e.g. single-duct VAV)'],['secondary','Secondary recirculation (e.g. fan-powered VAV)']];
 const EMPTY_ROOM = {id:'',name:'',floor:'',area:'',height:'',volume:'',people:'',function:'',source:'',defaultPeople:false};
-const EMPTY_ZONE = {id:'',system:'',setup:'Ceiling cooling',ez:'',vpz:'',provided:'',source:''};
-const EMPTY_SYSTEM = {id:'',type:TYPES[0],ps:'',simultaneous:false,provided:'',vps:'',source:''};
+const EMPTY_ZONE = {id:'',system:'',setup:'Ceiling cooling',ez:'',vpz:'',vdz:'',er:'',provided:'',source:''};
+const EMPTY_SYSTEM = {id:'',type:TYPES[0],ps:'',simultaneous:false,provided:'',vps:'',source:'',evMethod:'',interpolate:false,airPath:'single'};
 const EMPTY_CRITERIA = {co2:'inherit',co2Outdoor:'',co2Emission:'',achApplies:false,ach:'',exhaustApplies:false,exhaust:'',source:''};
 
 const num = value => {
@@ -1281,61 +1290,145 @@ function evaluateProject(project) {
   return {rooms,zones:[...zones.values()],systems};
 }
 
-function tableEfficiency(zpz) {
-  const bands=[[0.15,1],[0.25,0.9],[0.35,0.8],[0.45,0.7],[0.55,0.6]];
-  return bands.find(([limit])=>atLeast(limit,zpz))?.[1] ?? null;
+const EV_BANDS = [[0.15,1],[0.25,0.9],[0.35,0.8],[0.45,0.7],[0.55,0.6]];
+const selectedEvMethod=(edition,system)=>system.evMethod==='appendix'?'appendix':edition==='2022'?'simplified':'table';
+
+function tableEfficiency(zpz,interpolate) {
+  if (!atLeast(0.55,zpz)) return null;
+  if (interpolate) return 1-Math.max(0,zpz-0.15);
+  return EV_BANDS.find(([limit])=>atLeast(limit,zpz))[1];
+}
+
+// Invert the selected Ev procedure at the outdoor air intake entered for this condition.
+function allowableTableFraction(requiredEv,interpolate) {
+  if (!atLeast(1,requiredEv)) return null;
+  if (interpolate) return Math.min(0.55,1.15-requiredEv);
+  return EV_BANDS.findLast(([,ev])=>atLeast(ev,requiredEv))?.[0] ?? null;
+}
+
+function ventilationZone(zone,secondary) {
+  const vpz=pos(zone.vpz),vdz=pos(zone.settings.vdz),er=nn(zone.settings.er);
+  const zpz=zone.voz!==null&&vpz!==null?zone.voz/vpz:null;
+  const ep=secondary&&vpz!==null&&vdz!==null&&atLeast(vdz,vpz) ? Math.min(1,vpz/vdz) : null;
+  const fa=ep!==null&&er!==null?ep+(1-ep)*er:null;
+  const fc=ep!==null&&er!==null&&zone.ez!==null?1-(1-zone.ez)*(1-er)*(1-ep):null;
+  return {zone,zpz,evz:null,ep,er,fa,fc,min:null,target:null,actual:zone.vpz,critical:false};
+}
+
+function evaluateVentilation(result,scale,markCritical=false) {
+  const {method,checks,d,xs}=result;
+  if (method==='simplified') {
+    if (markCritical && checks.length && checks.every(c=>c.zone.voz!==null&&pos(c.actual)!==null)) {
+      const largest=Math.max(...checks.map(c=>c.zpz));
+      checks.forEach(c=>{ c.critical=largest>0&&closeEnough(c.zpz,largest); });
+    }
+    return {ev:d<0.60?0.88*d+0.22:0.75};
+  }
+  if (checks.some(c=>c.zpz===null)) return {issue:'primary'};
+  if (method==='table') {
+    const largest=Math.max(...checks.map(c=>c.zpz));
+    if (markCritical) checks.forEach(c=>{ c.critical=largest>0&&closeEnough(c.zpz,largest); });
+    const ev=tableEfficiency(largest*scale,result.interpolate);
+    return ev===null?{issue:'appendix'}:{ev};
+  }
+  if (xs===null) return {issue:'systemPrimary'};
+  if (!atLeast(1,xs*scale)) return {issue:'capacityMismatch'};
+  if (result.secondary&&checks.some(c=>!(c.fa>0)||!(c.fc>0))) return {issue:'secondaryInputs'};
+  const efficiency=checks.map(c=>result.secondary?
+    (c.fa+xs*scale*c.ep-c.zpz*scale*c.ep*c.fc)/c.fa : 1+scale*(xs-c.zpz));
+  const ev=Math.min(...efficiency);
+  if (markCritical) checks.forEach((c,i)=>{
+    c.evz=efficiency[i];
+    c.critical=closeEnough(c.evz,ev);
+  });
+  if (checks.some(c=>!atLeast(1,c.zpz*scale))) return {issue:'outdoorExceedsZonePrimary'};
+  return ev>0?{ev}:{issue:'invalidEv'};
+}
+
+function minimumVavFlow(result,check,intake,scale) {
+  if (check.zone.voz===null || scale===null) return {flow:null,status:'review'};
+  const required=check.zone.voz*scale;
+  if (result.method==='simplified') return {flow:1.5*required};
+  if (required===0) return {flow:0};
+  if (result.vou===null) return {flow:null,status:'review'};
+  if (intake===null) return {flow:null,status:'unchecked'};
+  if ((intake===0&&result.vou>0)||(result.vps!==null&&!atLeast(result.vps,intake))) return {flow:null,status:'fail'};
+  const requiredEv=intake===0?0:result.vou*scale/intake;
+  if (result.method==='table') {
+    const zAllow=allowableTableFraction(requiredEv,result.interpolate);
+    return zAllow>0 ? {flow:required/zAllow} : {flow:null,status:'fail'};
+  }
+  if (result.xs===null) return {flow:null,status:'review'};
+  if (result.secondary) {
+    if (!(check.fa>0)||!(check.fc>0)||check.zpz===null) return {flow:null,status:'review'};
+    const evz=(check.fa+result.xs*scale*check.ep-check.zpz*scale*check.ep*check.fc)/check.fa;
+    return {flow:null,status:atLeast(evz,requiredEv)&&atLeast(1,check.zpz*scale)?'pass':'fail'};
+  }
+  const zAllow=Math.min(1,1+result.xs*scale-requiredEv);
+  return zAllow>0&&!closeEnough(zAllow,0) ? {flow:required/zAllow} : {flow:null,status:'fail'};
 }
 
 function calculateSystem(edition,system,zones,factor) {
-  const result={...system,zones,d:null,vou:null,ev:null,maxZpz:null,vot:null,target:null,issue:'',checks:[]};
+  const mixed=system.type===TYPES[2];
+  const method=mixed?selectedEvMethod(edition,system):null;
+  const secondary=method==='appendix'&&system.airPath==='secondary';
+  const result={...system,zones,method,secondary,d:null,vou:null,xs:null,ev:null,maxZpz:null,vot:null,target:null,
+    vps:pos(system.vps),issue:'',targetIssue:'',checks:mixed?zones.map(zone=>ventilationZone(zone,secondary)):[]};
   const intake=nn(system.provided);
   const areaPeopleValid=zones.length && zones.every(zone=>zone.voz!==null);
   if (!zones.length) result.issue='noZones';
   else if (system.type===TYPES[0] && zones.length!==1) result.issue='singleZone';
   else if (!areaPeopleValid) result.issue='zoneInputs';
-  else if (system.type!==TYPES[2]) {
+  else if (!mixed) {
     result.vot=sum(zones.map(zone=>zone.voz));
     result.target=factor!==null ? result.vot*factor : null;
   } else {
     const population=totalKnown(zones.map(zone=>zone.people));
     const ps=system.simultaneous ? population : nn(system.ps);
-    if (population===null || population===0 || ps===null || ps>population) result.issue='population';
+    if (population===null || ps===null || !atLeast(population,ps)) result.issue='population';
     else {
-      result.d=ps/population;
+      result.d=population===0?1:Math.min(1,ps/population);
       result.vou=result.d*sum(zones.map(zone=>zone.qp))+sum(zones.map(zone=>zone.qa));
-      if (edition==='2022') {
-        result.ev=result.d<0.60 ? 0.88*result.d+0.22 : 0.75;
-        result.vot=result.vou/result.ev;
-        result.target=factor!==null ? result.vot*factor : null;
-      } else if (zones.some(zone=>zone.vpz===null || zone.vpz===0)) result.issue='primary';
-      else {
-        result.maxZpz=Math.max(...zones.map(zone=>zone.voz/zone.vpz));
-        result.ev=tableEfficiency(result.maxZpz);
-        if (result.ev===null) result.issue='appendix';
-        else result.vot=result.vou/result.ev;
-        if (factor!==null && result.vot!==null) {
-          const targetEv=tableEfficiency(result.maxZpz*factor);
-          if (targetEv===null) result.targetIssue='appendix';
-          else result.target=result.vou*factor/targetEv;
-        }
+      if (result.vps!==null) result.xs=result.vou/result.vps;
+      if (result.checks.every(c=>c.zpz!==null)) result.maxZpz=Math.max(...result.checks.map(c=>c.zpz));
+      const base=evaluateVentilation(result,1,true);
+      result.ev=base.ev??null;
+      result.issue=base.issue??'';
+      if (base.ev) result.vot=result.vou/base.ev;
+      if (factor!==null&&base.ev) {
+        const target=factor===1?base:evaluateVentilation(result,factor);
+        result.targetIssue=target.issue??'';
+        if (target.ev) result.target=result.vou*factor/target.ev;
       }
     }
   }
-  result.checks=zones.map(zone=>{
-    if (system.type===TYPES[1]) return {zone,min:zone.voz,target:zone.target,actual:zone.provided};
-    if (system.type===TYPES[2] && edition==='2022') return {zone,min:zone.voz===null?null:1.5*zone.voz,target:zone.target===null?null:1.5*zone.target,actual:zone.vpz};
-    return {zone,min:null,target:null,actual:null,ignored:true};
-  });
-  const status=(threshold,key)=>mergeStatus([
-    checkFlow(intake,threshold),...result.checks.filter(check=>!check.ignored).map(check=>checkFlow(check.actual,check[key]))
+  if (system.type===TYPES[1]) result.checks=zones.map(zone=>({zone,min:zone.voz,target:zone.target,actual:zone.provided}));
+  if (mixed) for (const c of result.checks) {
+    const base=minimumVavFlow(result,c,intake,1);
+    const target=minimumVavFlow(result,c,intake,factor);
+    c.min=base.flow;c.minStatus=base.status;
+    c.target=target.flow;c.targetStatus=target.status;
+  }
+  result.vavSum=mixed&&zones.length ? totalKnown(result.checks.map(c=>c.min)) : null;
+  result.enteredMinima=mixed&&zones.length ? totalKnown(zones.map(zone=>zone.vpz)) : null;
+  const targetMinima=mixed&&zones.length ? totalKnown(result.checks.map(c=>c.target)) : null;
+  const exceedsVps=value=>result.vps!==null&&value!==null&&!atLeast(result.vps,value);
+  const status=(threshold,key,minima,uncorrected)=>mergeStatus([checkFlow(intake,threshold),
+    ...result.checks.map(check=>ventilationCheck(check,key)),
+    ...(mixed&&[intake,threshold,uncorrected,result.enteredMinima,minima].some(exceedsVps)?['fail']:[])
   ]);
-  result.minimumStatus=status(result.vot,'min');
-  result.targetStatus=status(result.target,'target');
+  const targetUncorrected=factor!==null&&result.vou!==null?result.vou*factor:null;
+  result.capacityMismatch=mixed&&[intake,result.vou,result.vot,targetUncorrected,result.target].some(exceedsVps);
+  result.vavMismatch=mixed&&[result.enteredMinima,result.vavSum,targetMinima].some(exceedsVps);
+  result.minimumStatus=status(result.vot,'min',result.vavSum,result.vou);
+  result.targetStatus=status(result.target,'target',targetMinima,targetUncorrected);
   result.outdoorMismatch=system.type===TYPES[1] && zones.length && intake!==null &&
     zones.every(zone=>zone.provided!==null) && !closeEnough(intake,sum(zones.map(zone=>zone.provided)));
-  const vps=nn(system.vps);
-  result.capacityMismatch=system.type===TYPES[2] && vps!==null && [intake,result.vot,result.target].some(value=>value!==null && !atLeast(vps,value));
   return result;
+}
+
+function ventilationCheck(check,key='min') {
+  return check[key+'Status']??checkFlow(check.actual,check[key]);
 }
 </script>
 <script id="fresh-air-ui">
@@ -1359,8 +1452,13 @@ const WORDS = {
   singleZone:['Single-zone system must serve one zone','Hệ một zone phải phục vụ đúng một zone'],
   zoneInputs:['Review room data, ventilation zone or Ez','Kiểm tra dữ liệu phòng, zone hoặc Ez'],
   population:['Review concurrent occupancy Ps','Kiểm tra số người đồng thời Ps'],
-  primary:['Enter positive Vpz for every zone','Nhập Vpz dương cho từng zone'],
-  appendix:['Appendix A required','Cần tính theo Phụ lục A'],
+  primary:['Enter the lowest expected positive Vpz for every zone','Nhập Vpz thấp nhất dự kiến và lớn hơn 0 cho từng zone'],
+  systemPrimary:['Appendix A needs the highest expected system Vps','Phụ lục A cần Vps cao nhất dự kiến của hệ'],
+  secondaryInputs:['Enter Vdz ≥ Vpz and Er for every zone using secondary recirculation','Nhập Vdz ≥ Vpz và Er cho từng zone có tuần hoàn thứ cấp'],
+  appendix:['Max Zpz exceeds 0.55. Select Appendix A or revise VAV setpoints.','Zpz lớn nhất vượt 0,55. Chọn Phụ lục A hoặc điều chỉnh lưu lượng cài đặt VAV.'],
+  outdoorExceedsZonePrimary:['Zone outdoor air exceeds zone primary airflow','Gió ngoài yêu cầu tại zone vượt gió sơ cấp của zone'],
+  invalidEv:['Zone efficiency is zero or negative. Review VAV airflow and air paths.','Hiệu suất zone bằng 0 hoặc âm. Kiểm tra lưu lượng VAV và đường gió.'],
+  vavMismatch:['Sum of zone VAV minimum flows exceeds system Vps','Tổng lưu lượng VAV tối thiểu vượt Vps của hệ'],
   outdoorMismatch:['Intake and sum of zone outdoor air differ','Intake và tổng gió ngoài tại zone khác nhau'],
   capacityMismatch:['Outdoor air exceeds system primary airflow','Gió ngoài vượt gió sơ cấp của hệ'],
   noSystem:['Zone has no system assigned','Zone chưa gán hệ'],
@@ -1519,6 +1617,7 @@ function roomsForm() {
   const rate=evaluated.rooms.find(item=>item.key===room?.key)?.rate;
   const key=room?.zone||room?.key;
   const zone={...EMPTY_ZONE,...mode().zones[key]};
+  const assignedMixed=mode().systems.find(s=>s.key===zone.system&&s.type===TYPES[2]);
   const criteria={...EMPTY_CRITERIA,...mode().criteria[room?.key]};
   const zoneOptions=[['','Separate zone for this room'],...evaluated.zones.filter(z=>z.key!==room?.key).map(z=>[z.key,z.id||'(unnamed)'])];
   const assignment=[['','Select system'],...mode().systems.map(system=>[system.key,system.id])];
@@ -1537,6 +1636,9 @@ function roomsForm() {
     ${select('Air distribution','setup',['Ceiling cooling','Ceiling heating / floor return','Ceiling heating ≥ 8 K / ceiling return','Floor heating / ceiling return','User specified'],zone.setup)}
     ${numeric('User-specified Ez','ez',zone.ez)}
     ${numeric('Zone primary airflow Vpz (L/s)','vpz',zone.vpz)}
+    ${assignedMixed?'<small class="muted">For VAV, enter the lowest occupied primary airflow expected in this scenario.</small>':''}
+    ${assignedMixed?.airPath==='secondary'&&selectedEvMethod(project.edition,assignedMixed)==='appendix'?
+      numeric('Zone discharge airflow Vdz at Vpz (L/s)','vdz',zone.vdz)+numeric('Secondary recirculation fraction Er','er',zone.er):''}
     ${numeric('Outdoor air delivered (L/s)','provided',zone.provided)}
     ${field('Distribution / delivered airflow source','source',zone.source)}
   </form><hr class="rule"><h3>Room design criteria</h3><form data-form="criteria">
@@ -1555,6 +1657,8 @@ function roomsForm() {
 
 function systemsForm() {
   const system=currentSystem();
+  const method=system&&selectedEvMethod(project.edition,system);
+  const baseMethod=project.edition==='2022'?'simplified':'table';
   return `<h2>Systems &amp; Scenarios</h2>
     <form data-form="view">${select('Operating scenario','scenario',SCENARIOS,project.scenario)}</form><hr class="rule">
     <div class="bar">${action('Add system','system-new','primary')}${action('Assign rooms to system','system-assign')}</div><hr class="rule">
@@ -1562,9 +1666,15 @@ function systemsForm() {
       ${field('System ID','id',system.id)}${select('Ventilation system type','type',TYPES,system.type)}
       ${numeric('Outdoor air intake provided (L/s)','provided',system.provided)}
       ${field('Intake airflow source / test condition','source',system.source)}
-      ${numeric('Concurrent system population Ps','ps',system.ps)}
-      ${check('Assume all zones at design occupancy','simultaneous',system.simultaneous)}
-      ${numeric('System primary airflow Vps (L/s)','vps',system.vps)}
+      ${system.type===TYPES[2]?`
+        ${select('System ventilation efficiency method (Ev)','evMethod',[[baseMethod,evMethodLabel(baseMethod,false)],['appendix','Appendix A']],method)}
+        ${method==='table'?check('Interpolate between table values','interpolate',system.interpolate):''}
+        ${method==='appendix'?select('Air distribution path','airPath',PATHS,system.airPath):''}
+        ${numeric('Concurrent system population Ps','ps',system.ps)}
+        ${check('Assume all zones at design occupancy','simultaneous',system.simultaneous)}
+        ${numeric('System primary airflow Vps (L/s)','vps',system.vps)}
+        <small class="muted">For VAV, use the highest expected Vps for the condition assessed. Enter the planned or measured outdoor intake for the VAV minimum check.</small>
+      `:''}
     </form><hr class="rule">${action('Remove system','system-remove','danger')}`:'<p class="muted">Add a system, then use Assign rooms to system to connect its rooms.</p>'}`;
 }
 
@@ -1578,7 +1688,8 @@ function resultsForm() {
 
 function sideEditor() {
   const forms={basis:basisForm,rooms:roomsForm,systems:systemsForm,results:resultsForm,
-    method:()=>'<h2>Method &amp; SOP</h2><p class="muted">Ventilation Rate Procedure, room selection and design verification.</p>'};
+    method:()=>'<h2>Method &amp; SOP</h2><p class="muted">Ventilation Rate Procedure, room selection and design verification.</p>',
+    guide:()=>`<h2>User Guide / Hướng dẫn</h2><nav class="guide-nav" aria-label="Guide steps / Các bước"><a href="#guide-1">1. Basis / Cơ sở</a><a href="#guide-2">2. Rooms / Phòng</a><a href="#guide-3">3. Systems / Hệ thống</a><a href="#guide-4">4. VAV sizing / Chọn lưu lượng VAV</a><a href="#guide-5">5. Export / Xuất kết quả</a></nav>`};
   return forms[tab]();
 }
 </script>
@@ -1588,6 +1699,20 @@ const col=(en,vi,air=false)=>({en,vi,air});
 const roomColumns=[col('Room ID','Mã phòng'),col('Room Name','Tên phòng'),col('Area (m²)','Diện tích (m²)'),col('Volume (m³)','Thể tích (m³)'),col('People','Số người'),col('Function','Công năng'),
   col('ASHRAE 62.1 Outdoor Air','Gió tươi theo ASHRAE 62.1',true),col('Outdoor Air for CO₂ < 1000 ppm','Gió tươi theo CO₂ < 1000 ppm',true)];
 const statusCell=id=>({text:word(id),tone:statusTone[id]});
+function evMethodLabel(method,translate=true) {
+  if (method==='appendix') return translate?tr('Appendix A','Phụ lục A'):'Appendix A';
+  if (method==='simplified') return (translate?tr('Simplified Procedure','Phương pháp đơn giản'):'Simplified Procedure')+' · '+EDITIONS[project.edition].ev;
+  return method==='table'?EDITIONS[project.edition].ev:'';
+}
+function systemMethod(system) {
+  return evMethodLabel(system.method)+(system.method==='table'&&system.interpolate?' · '+tr('Interpolated','Nội suy'):'');
+}
+function criticalLabel(system) {
+  return system.method==='simplified'?tr('Limiting VAV zone','Zone giới hạn VAV'):tr('Critical zone','Zone chi phối');
+}
+function criticalZones(system) {
+  return system.checks.filter(check=>check.critical).map(check=>check.zone.id).join(', ');
+}
 const systemType=type=>word(['single','doas','mixed'][TYPES.indexOf(type)]);
 const scenarioLabel=()=>word({Cooling:'cooling',Heating:'heating','Part load':'partload'}[project.scenario]);
 const areaOfZones=zones=>zones.length ? totalKnown(zones.flatMap(zone=>zone.rooms.map(room=>room.area))) : null;
@@ -1597,11 +1722,11 @@ function systemPopulation(system) {
 }
 function systemNotes(system) {
   return [word(system.issue),word(system.targetIssue),system.outdoorMismatch?word('outdoorMismatch'):'',
-    system.capacityMismatch?word('capacityMismatch'):'',system.source].filter(Boolean).join(' · ');
+    system.capacityMismatch?word('capacityMismatch'):'',system.vavMismatch?word('vavMismatch'):'',system.source].filter(Boolean).join(' · ');
 }
 function zoneCheck(zone,system,check) {
   if (!zone.validGroup||zone.voz===null||!system) return statusCell('review');
-  return check&&!check.ignored ? statusCell(checkFlow(check.actual,check.min)) : word('na');
+  return check ? statusCell(ventilationCheck(check)) : word('na');
 }
 function assignedZonesStatus(system) {
   if (!system.zones.length) return statusCell('review');
@@ -1623,8 +1748,8 @@ const tables = () => {
     ],rows:zones.map(z=>{
       const s=systems.find(s=>s.key===z.settings.system);
       const c=s?.checks.find(c=>c.zone===z);
-      return {key:z.key,cells:[z.id,s?.id||word('noSystem'),z.people,flow(z.qp),flow(z.qa),flow(z.vbz),z.ez,flow(z.voz),flow(z.target),flow(z.provided),
-        flow(z.vpz),s?.type===TYPES[2]&&project.edition==='2022'?flow(c?.min):null,
+      return {key:z.key,critical:c?.critical,cells:[c?.critical?z.id+' · '+criticalLabel(s):z.id,s?.id||word('noSystem'),z.people,flow(z.qp),flow(z.qa),flow(z.vbz),z.ez,flow(z.voz),flow(z.target),flow(z.provided),
+        flow(z.vpz),s?.type===TYPES[2]?flow(c?.min):null,
         zoneCheck(z,s,c),flow(z.selection),z.settings.source]};
     })},
     {key:'co2-sensor',title:col('Room Outdoor Air & CO₂ Sensor','Gió tươi và cảm biến CO₂ theo phòng'),columns:[
@@ -1650,7 +1775,7 @@ const tables = () => {
       ...rooms.map(r=>['room-'+r.key,r.id,[r.source,r.design.criteria.source,r.rate?.ref].filter(Boolean).join(' · '),
         r.rate ? `Rp ${format(r.rate.rp)} / Ra ${format(r.rate.ra)}${r.rate.airClass?' / Air Class '+r.rate.airClass:''}`
           : r.function ? tr('Review occupancy for this edition','Kiểm tra lại công năng theo phiên bản') : word('missing')]),
-      ...systems.filter(s=>s.issue||s.targetIssue||s.outdoorMismatch||s.capacityMismatch).map(s=>['sys-'+s.key,s.id,s.source,systemNotes(s)])
+      ...systems.filter(s=>s.issue||s.targetIssue||s.outdoorMismatch||s.capacityMismatch||s.vavMismatch).map(s=>['sys-'+s.key,s.id,s.source,systemNotes(s)])
     ].map(([key,...cells])=>({key,cells}))}
   ];
 };
@@ -1673,9 +1798,12 @@ function systemOverview() {
     [col('Operating scenario','Chế độ'),scenarioLabel],
     [col('System Area (m²)','Diện tích hệ (m²)'),s=>areaOfZones(s.zones),true],
     [col('System Population Ps','Số người trong hệ Ps'),systemPopulation,true],
+    [col('Ev Method','Phương pháp Ev'),systemMethod],
+    [col('Governing VAV zone','Zone giới hạn VAV'),criticalZones],
     ...(!simple?[
       [col('D','D'),s=>s.d],[col('Vou','Vou',true),s=>flow(s.vou)],
-      [col('Max Zpz','Zpz lớn nhất'),s=>s.maxZpz],[col('Ev','Ev'),s=>s.ev]
+      [col('Max Zpz','Zpz lớn nhất'),s=>s.maxZpz],[col('Xs','Xs'),s=>s.xs],[col('Ev','Ev'),s=>s.ev],
+      [col('Sum of VAV min setpoints','Tổng lưu lượng cài tối thiểu VAV',true),s=>flow(s.vavSum)]
     ]:[]),
     [col('Vot Minimum','Vot tối thiểu',true),s=>flow(s.vot),true],
     [col('Vot Target','Vot mục tiêu',true),s=>flow(s.target),true],
@@ -1684,8 +1812,7 @@ function systemOverview() {
     [col('Minimum Status','Kiểm mức tối thiểu'),s=>statusCell(s.minimumStatus)],
     [col('Target Status','Kiểm mức mục tiêu'),s=>statusCell(s.targetStatus)],
     [col('Zone Check','Kiểm tra zone'),s=>{
-      const checks=s.checks.filter(check=>!check.ignored);
-      return checks.length?statusCell(mergeStatus(checks.map(check=>checkFlow(check.actual,check.min)))):word('na');
+      return s.checks.length?statusCell(mergeStatus(s.checks.map(check=>ventilationCheck(check)))):word('na');
     }],
     ...(!simple?[[col('Notes','Ghi chú'),systemNotes]]:[])
   ];
@@ -1706,7 +1833,7 @@ function systemZoneTable(system,simple) {
   const mixed=system.type===TYPES[2];
   const allOutdoor=system.type===TYPES[1];
   const fields=[
-    [col('Zone ID','Mã zone'),z=>z.id],
+    [col('Zone ID','Mã zone'),(z,c)=>c?.critical?z.id+' · '+criticalLabel(system):z.id],
     [col('Occupancy function','Công năng'),z=>[...new Set(z.rooms.map(room=>room.function).filter(Boolean))].join(' / ')],
     ...(!simple?[[col('Rooms','Phòng'),z=>z.rooms.map(room=>room.id).join(', ')]]:[]),
     [col('Zone area Az (m²)','Diện tích zone Az (m²)'),z=>areaOfZones([z])],
@@ -1726,18 +1853,31 @@ function systemZoneTable(system,simple) {
     [col('Voz Minimum','Voz tối thiểu',true),z=>flow(z.voz)],
     ...(!simple?[[col('Voz Target','Voz mục tiêu',true),z=>flow(z.target)]]:[]),
     ...(allOutdoor?[[col('Voz Provided','Gió ngoài thực cấp tại zone',true),z=>flow(z.provided)]]:[]),
-    ...(mixed?[[col('Vpz Provided','Gió sơ cấp thực cấp',true),z=>flow(z.vpz)]]:[]),
-    ...(mixed&&project.edition==='2022'?[[col('Vpz, min','Gió sơ cấp tối thiểu',true),(z,c)=>flow(c?.min)]]:[]),
-    ...(mixed&&!simple&&project.edition!=='2022'?[[col('Zpz','Zpz'),z=>z.vpz>0&&z.voz!==null?z.voz/z.vpz:null]]:[]),
+    ...(mixed?[
+      [col('Vpz Entered','Gió sơ cấp đã nhập',true),z=>flow(z.vpz)],
+      ...(!system.secondary?[[col('Vpz Minimum','Gió sơ cấp tối thiểu',true),(z,c)=>flow(c?.min)]]:[]),
+      [col('Zpz','Zpz'),(z,c)=>c?.zpz],
+      ...(system.method==='appendix'?[[col('Evz','Evz'),(z,c)=>c?.evz]]:[])
+    ]:[]),
+    ...(mixed&&!simple?[
+      ...(!system.secondary?[[col('Vpz Target','Gió sơ cấp mục tiêu',true),(z,c)=>flow(c?.target)]]:[]),
+      ...(system.secondary?[
+        [col('Vdz','Vdz',true),z=>flow(pos(z.settings.vdz))],[col('Ep','Ep'),(z,c)=>c?.ep],[col('Er','Er'),(z,c)=>c?.er]
+      ]:[])
+    ]:[]),
     [col('Zone Check','Kiểm tra zone'),(z,c)=>zoneCheck(z,system,c)],
+    ...(mixed&&!simple?[[col('Zone Target Check','Kiểm tra mục tiêu tại zone'),(z,c)=>statusCell(ventilationCheck(c,'target'))]]:[]),
     ...(!simple?[[col('Source','Nguồn'),z=>z.settings.source]]:[])
   ];
   const checks=new Map(system.checks.map(check=>[check.zone.key,check]));
   return {
     key:`system-zones-${scenarioKey()}-${system.key}${simple?'-simple':''}`,
-    scope:system.id,title:col('Zone Schedule','Bảng ventilation zone'),
+    scope:system.id,captionNote:systemMethod(system),title:col('Zone Schedule','Bảng ventilation zone'),
     columns:fields.map(([column])=>column),
-    rows:system.zones.map(zone=>({key:zone.key,cells:fields.map(([,value])=>value(zone,checks.get(zone.key)))}))
+    rows:system.zones.map(zone=>{
+      const check=checks.get(zone.key);
+      return {key:zone.key,critical:check?.critical,cells:fields.map(([,value])=>value(zone,check))};
+    })
   };
 }
 
@@ -1781,7 +1921,7 @@ function makeSummary(table) {
       <select data-filter="${i}" aria-label="${esc(tr('Filter','Lọc')+' '+column.en)}"><option value="">${tr('All','Tất cả')}</option>
       ${[...choices.entries()].map(([key,text])=>`<option value="${esc(key)}"${view.filters[i]===key?' selected':''}>${esc(text)}</option>`).join('')}</select></th>`;
   }).join('');
-  const body=tableGroups(table,rows).map(group=>(group.label?`<tr class="group-heading"><th colspan="${table.columns.length+1}">${esc(group.label)}</th></tr>`:'')+group.rows.map((row,i)=>`<tr data-row="${esc(row.key)}">${renderCells(row.cells)}
+  const body=tableGroups(table,rows).map(group=>(group.label?`<tr class="group-heading"><th colspan="${table.columns.length+1}">${esc(group.label)}</th></tr>`:'')+group.rows.map((row,i)=>`<tr data-row="${esc(row.key)}"${row.critical?' class="critical-zone"':''}>${renderCells(row.cells)}
     <td class="tools"><button type="button" data-move="-1" aria-label="Move row up"${i===0?' disabled':''}>▲</button>
     <button type="button" data-move="1" aria-label="Move row down"${i===group.rows.length-1?' disabled':''}>▼</button></td></tr>`).join('')).join('');
   return `<section class="summary" data-summary="${table.key}">
@@ -1800,7 +1940,7 @@ function basisCaption() {
   return [project.title||tr('Untitled project','Dự án chưa đặt tên'),tr('Rev','Phiên bản')+' '+project.revision,
     'ASHRAE 62.1-'+project.edition,scenarioLabel(),project.units].join(' · ');
 }
-function tableCaption(table) { return [basisCaption(),table.scope].filter(Boolean).join(' · '); }
+function tableCaption(table) { return [basisCaption(),table.scope,table.captionNote].filter(Boolean).join(' · '); }
 
 function editorSchedule(rooms) {
   if (!rooms.length) return '<p class="muted">No rows yet.</p>';
@@ -1833,7 +1973,9 @@ function methodContent() {
     <p>Select the adopted edition. Use ${esc(edition.rates)} for Rp and Ra and ${esc(edition.ez)} for Ez.</p>
     <p><strong>${esc(edition.zone)}</strong> · Vbz = Rp × Pz + Ra × Az. Voz = Vbz / Ez.</p>
     <p><strong>${esc(edition.systems)}</strong> · Single zone: Vot = Voz. 100% outdoor air: Vot = ΣVoz. Multiple-zone recirculating: D = Ps / ΣPz; Vou = D × Σ(Rp × Pz) + Σ(Ra × Az); Vot = Vou / Ev.</p>
-    <p><strong>${esc(edition.ev)}</strong> · ${project.edition==='2022'?'Ev = 0.88 × D + 0.22 below D = 0.60; otherwise 0.75. Check Vpz ≥ 1.5 × Voz.':'Use the upper-limit band for the largest Zpz = Voz / Vpz. Above 0.55, use Appendix A outside this calculator.'}</p>
+    <p><strong>${esc(edition.ev)}</strong> · ${project.edition==='2022'?'Simplified Procedure: Ev = 0.88 × D + 0.22 below D = 0.60, and 0.75 otherwise. Each zone requires Vpz ≥ 1.5 × Voz.':'Compare the largest Zpz = Voz / Vpz against the table. The app uses the upper band unless interpolation is enabled. Above 0.55, choose Appendix A or revise the VAV minimums.'}</p>
+    <p><strong>Appendix A</strong> · Xs = Vou / Vps. For single supply, Evz = 1 + Xs − Zpz. For secondary recirculation, Ep = Vpz / Vdz, Fa = Ep + (1 − Ep) × Er, Fc = 1 − (1 − Ez) × (1 − Er) × (1 − Ep), and Evz = 1 + Ep × (Xs − Zpz × Fc) / Fa. The lowest Evz sets Ev. The critical zone is recalculated for each condition.</p>
+    <p><strong>VAV minimum sizing</strong> · With the entered intake Qₒₐ, a single-supply system needs Ev ≥ Vou / Qₒₐ. For Appendix A, Vpz,min = Voz / min(1, 1 + Xs − Vou / Qₒₐ) where that denominator is positive. The table method uses the largest Zpz permitted at the required Ev. For secondary recirculation, adjust Vpz and Vdz together and recalculate at the new operating point. The sum of zone setpoints is an airflow check at minimum ventilation. Select Vps separately from the system load and operating condition.</p>
     ${zone?`<p class="note">${esc(zone.id)} · Vbz = ${format(zone.qp)} + ${format(zone.qa)} = ${format(zone.vbz)} L/s. Voz = ${format(zone.vbz)} / ${format(zone.ez)} = ${format(zone.voz)} L/s.</p>`:''}
     ${system?`<p class="note">${esc(system.id)} · Vot = ${system.ev?`${format(system.vou)} / ${format(system.ev)} = `:''}${format(system.vot)} L/s.</p>`:''}</div>
     <div><h2>Room selection and review</h2><ol>
@@ -1847,16 +1989,47 @@ function methodContent() {
     <p><a href="https://www.ashrae.org/technical-resources/standards-and-guidelines/standards-addenda">ASHRAE addenda</a> · <a href="https://www.ashrae.org/File%20Library/About/Position%20Documents/PD_IndoorCarbonDioxide_2025.pdf">ASHRAE indoor CO₂ position document</a></p></div></section>`;
 }
 
+function guideContent() {
+  const steps=[
+    ['Set the design basis','Thiết lập cơ sở tính',
+      'Go to Project &amp; Basis. Enter the project name and revision, select the adopted ASHRAE 62.1 edition, and confirm the airflow units. Enter the outdoor CO₂ and generation assumptions if the CO₂ criterion applies. Record the source under Basis / source document.',
+      'Vào Project &amp; Basis. Nhập tên dự án và lần sửa đổi, chọn phiên bản ASHRAE 62.1 áp dụng và kiểm tra đơn vị lưu lượng. Nếu dùng tiêu chí CO₂, nhập nồng độ CO₂ ngoài trời và suất phát thải. Ghi nguồn trong Basis / source document.'],
+    ['Enter rooms and ventilation zones','Nhập phòng và zone thông gió',
+      'Go to Rooms &amp; Zones. Add rooms manually or import from Excel, DXF, PDF or an image. Verify each room ID, function, area and design occupancy. Choose the air distribution or enter Ez. Group rooms only when they share the required zone properties. Review CO₂, outdoor-air ACH and exhaust make-up inputs as applicable.',
+      'Vào Rooms &amp; Zones. Thêm phòng thủ công hoặc nhập từ Excel, DXF, PDF hay ảnh. Kiểm tra mã phòng, công năng, diện tích và số người thiết kế. Chọn kiểu cấp gió hoặc nhập Ez. Chỉ gộp các phòng đáp ứng cùng điều kiện của zone. Kiểm tra các đầu vào CO₂, số lần thay gió ngoài và gió bù quạt hút khi áp dụng.'],
+    ['Create and assign systems','Tạo hệ và gán phòng',
+      'Go to Systems &amp; Scenarios. Select Cooling, Heating or Part load. Add each system with the correct type. Open Assign rooms to system, tick one or more rooms and drag them to a system, or choose a destination and click Move selected rooms. Rooms in the same ventilation zone move together. Repeat for each condition you need to verify.',
+      'Vào Systems &amp; Scenarios. Chọn Cooling, Heating hoặc Part load. Tạo từng hệ theo đúng loại. Mở Assign rooms to system, tick một hoặc nhiều phòng và kéo vào hệ đích, hoặc chọn hệ rồi bấm Move selected rooms. Các phòng chung zone sẽ chuyển cùng nhau. Lặp lại cho từng chế độ cần kiểm tra.'],
+    ['Check the critical zone and VAV minimums','Kiểm tra zone chi phối và lưu lượng VAV tối thiểu',
+      'For a multiple-zone recirculating system, select the Ev method. Use Table 6-3 (2010), Table 6.2.5.2 (2016), or the Simplified Procedure (2022) as applicable. Appendix A is available in all three editions. Select the actual supply path when using Appendix A. For secondary recirculation, also enter Vdz and Er for each assigned zone.<br><br>Enter Ps or select simultaneous occupancy. In Rooms &amp; Zones, enter each zone’s lowest expected occupied Vpz for this scenario. In Systems &amp; Scenarios, enter the highest expected system Vps for the same condition and the planned or measured outdoor intake. Read the green rows. The table method marks the highest Zpz. Appendix A marks the lowest Evz. The 2022 Simplified Procedure marks the zone with the highest required-to-entered Vpz ratio and derives Ev from occupancy diversity.<br><br>Compare Vot Minimum with Intake Provided. For single supply, compare Vpz Entered with Vpz Minimum. For secondary recirculation, review Zone Check and recalculate after adjusting Vpz and Vdz. Check the sum of VAV minimum setpoints against system Vps. Use the system airflow from the load calculation for fan selection and verify ventilation again at the chosen settings.',
+      'Với hệ tuần hoàn nhiều zone, chọn phương pháp tính Ev. Dùng Table 6-3 (2010), Table 6.2.5.2 (2016) hoặc Simplified Procedure (2022) theo phiên bản áp dụng. Appendix A có ở cả ba bản. Khi dùng Appendix A, chọn đúng đường cấp gió. Nếu có tuần hoàn thứ cấp, nhập thêm Vdz và Er cho từng zone đã gán.<br><br>Nhập Ps hoặc chọn giả thiết tất cả zone cùng đạt số người thiết kế. Trong Rooms &amp; Zones, nhập Vpz thấp nhất dự kiến khi từng zone có người ở chế độ đang xét. Trong Systems &amp; Scenarios, nhập Vps cao nhất dự kiến của hệ cho cùng điều kiện và lưu lượng gió ngoài thiết kế hoặc đo được. Đọc các hàng tô xanh. Phương pháp bảng đánh dấu Zpz lớn nhất. Appendix A đánh dấu Evz thấp nhất. Simplified Procedure 2022 đánh dấu zone có tỷ số Vpz yêu cầu trên Vpz đã nhập lớn nhất và tính Ev từ hệ số đồng thời.<br><br>So sánh Vot Minimum với Intake Provided. Với hệ một đường cấp, so sánh Vpz Entered với Vpz Minimum. Với tuần hoàn thứ cấp, xem Zone Check và tính lại sau khi điều chỉnh Vpz và Vdz. Đối chiếu tổng lưu lượng cài VAV tối thiểu với Vps của hệ. Dùng lưu lượng hệ từ tính tải để chọn quạt và kiểm tra lại thông gió với các điểm cài đã chọn.'],
+    ['Review, export and save','Rà soát, xuất và lưu dự án',
+      'Open Results &amp; Export. Review System Summary and the schedules for each system. Show simple view displays fewer columns. Choose English or English / Vietnamese for tables and exports. Use Export Excel or Export PDF on the relevant table. In the print dialog, save the A3 landscape PDF. Click Save project to keep a JSON that you can reopen with Open project.',
+      'Mở Results &amp; Export. Kiểm tra System Summary và các bảng theo từng hệ. Bật Show simple view để xem ít cột hơn. Chọn tiếng Anh hoặc Anh / Việt cho bảng và tệp xuất. Dùng Export Excel hoặc Export PDF trên bảng cần xuất. Trong hộp thoại in, lưu PDF A3 ngang. Bấm Save project để lưu JSON và dùng Open project để mở lại.']
+  ];
+  return steps.map(([enTitle,viTitle,en,vi],index)=>`<section class="panel guide-step" id="guide-${index+1}">
+    <h2>${index+1}. ${enTitle} / <span lang="vi">${viTitle}</span></h2>
+    <p lang="en">${en}</p><p lang="vi">${vi}</p></section>`).join('');
+}
+
 function systemMetrics(system,simple) {
   const airUnit=` (${project.units})`;
   const fields=[
     [tr('System area As (m²)','Diện tích hệ As (m²)'),areaOfZones(system.zones)],
     [tr('System population Ps','Số người trong hệ Ps'),systemPopulation(system)],
-    ...(!simple&&system.type===TYPES[2]?[
-      [tr('Sum of zone populations','Tổng số người các zone'),zonePopulation(system.zones)],
-      ['D',system.d],['Vou'+airUnit,flow(system.vou)],['Vps'+airUnit,flow(nn(system.vps))],
-      ...(project.edition!=='2022'?[[tr('Maximum Zpz','Zpz lớn nhất'),system.maxZpz]]:[]),
-      [tr('Efficiency method','Phương pháp tính hiệu suất'),EDITIONS[project.edition].ev],['Ev',system.ev]
+    ...(system.type===TYPES[2]?[
+      [tr('Efficiency method','Phương pháp tính hiệu suất'),systemMethod(system)],['Ev',system.ev],
+      [criticalLabel(system),criticalZones(system)||null],
+      ['Vps'+airUnit,flow(system.vps)],
+      ...(!system.secondary?[[tr('Sum of VAV min setpoints','Tổng lưu lượng cài tối thiểu VAV')+airUnit,flow(system.vavSum)]]:[]),
+      ...(!simple?[
+        [tr('Sum of zone populations','Tổng số người các zone'),zonePopulation(system.zones)],
+        [tr('Sum of entered VAV flows','Tổng lưu lượng VAV đã nhập')+airUnit,flow(system.enteredMinima)],
+        ['D',system.d],['Vou'+airUnit,flow(system.vou)],
+        [tr('Average outdoor air fraction Xs','Tỷ lệ gió ngoài trung bình Xs'),system.xs],
+        [tr('Maximum Zpz','Zpz lớn nhất'),system.maxZpz],
+        [tr('Minimum intake fraction Vot / Vps','Tỷ lệ lấy gió tối thiểu Vot / Vps'),system.vot!==null&&system.vps!==null?system.vot/system.vps:null]
+      ]:[])
     ]:[]),
     ['Vot Minimum'+airUnit,flow(system.vot)],['Vot Target'+airUnit,flow(system.target)],
     [tr('Intake provided','Gió ngoài thực cấp')+airUnit,flow(nn(system.provided))],
@@ -1886,6 +2059,11 @@ function systemSheet(system,projectTables) {
       <small>${tr('Assigned zones included','Zone đã gán được tính')} · ${esc(showCell(assignedZonesStatus(system)))}</small>
       ${makeSummary(systemZoneTable(system,simple))}
       ${systemMetrics(system,simple)}
+      ${system.method&&!simple?`<small class="muted">${system.method==='simplified'?
+        tr('The highlighted zone has the highest required-to-entered VAV airflow ratio. Occupant diversity sets Ev.','Zone tô xanh có tỷ số VAV yêu cầu trên đã nhập lớn nhất. Ev tính theo hệ số đồng thời.'):
+        system.method==='table'?tr('The highest Zpz governs. VAV minimums use the entered outdoor intake.','Zpz lớn nhất chi phối. Lưu lượng VAV tối thiểu tính theo gió ngoài đã nhập.'):
+        system.secondary?tr('The lowest Evz governs. Check the entered VAV minimums with Vdz and Er at the same condition.','Evz thấp nhất chi phối. Kiểm tra VAV tối thiểu đã nhập với Vdz và Er ở cùng điều kiện.'):
+        tr('The lowest Evz governs. VAV minimums use the entered outdoor intake and Vps.','Evz thấp nhất chi phối. Lưu lượng VAV tối thiểu tính theo gió ngoài và Vps đã nhập.')}</small>`:''}
       ${notes?`<p class="note">${esc(notes)}</p>`:''}
       ${projectTables&&roomKeys.size?roomReports(projectTables,system.id,`system-rooms-${scenarioKey()}-${system.key}`,roomKeys):''}
     </div>
@@ -1912,6 +2090,7 @@ function output() {
   if (tab==='systems') return evaluated.systems.length?evaluated.systems.map(system=>systemSheet(system)).join(''):
     '<section class="panel"><h2>No systems in this scenario</h2><p class="muted">Add a system, then assign rooms.</p></section>';
   if (tab==='method') return methodContent();
+  if (tab==='guide') return guideContent();
   return resultsOverview();
 }
 
@@ -1959,6 +2138,8 @@ const EXPORT = {
     const header=book.style({b:true,bd:border,fill:'FFFFFF'});
     const text=book.style({bd:border,fill:'FFFFFF'});
     const number=book.style({bd:border,fill:'FFFFFF',nf:'0.###'});
+    const criticalText=book.style({bd:border,fill:'DCEFD4',b:true});
+    const criticalNumber=book.style({bd:border,fill:'DCEFD4',nf:'0.###'});
     const width=data.columns.length;
     sheet.box(1,1,1,width,data.name,heading);
     sheet.box(2,1,2,width,data.caption,text);
@@ -1969,9 +2150,9 @@ const EXPORT = {
       sheet.set(4,c+1,column,header);
     });
     let rowNumber=5;
-    function writeRow(cells,labelStyle=text) {
+    function writeRow(cells,labelStyle=text,numberStyle=number) {
       sheet.rh[rowNumber]=project.language==='bilingual'?32:25;
-      cells.map(getCellValue).forEach((value,c)=>sheet.set(rowNumber,c+1,value,typeof value==='number'?number:labelStyle));
+      cells.map(getCellValue).forEach((value,c)=>sheet.set(rowNumber,c+1,value,typeof value==='number'?numberStyle:labelStyle));
       rowNumber++;
     }
     for (const group of data.groups) {
@@ -1979,7 +2160,7 @@ const EXPORT = {
         sheet.box(rowNumber,1,rowNumber,width,group.label,header);
         rowNumber++;
       }
-      group.rows.forEach(row=>writeRow(row.cells));
+      group.rows.forEach(row=>writeRow(row.cells,row.critical?criticalText:text,row.critical?criticalNumber:number));
     }
     if (data.total) writeRow(data.total,header);
     download(data.filename+'.xlsx',book.blob());
@@ -1989,11 +2170,11 @@ const EXPORT = {
     const previousTitle=document.title;
     const cleanup=()=>{document.title=previousTitle;};
     document.title=data.filename;
-    const printRow=cells=>'<tr>'+cells.map(value=>`<td>${esc(showCell(value))}</td>`).join('')+'</tr>';
+    const printRow=(cells,critical)=>`<tr${critical?' class="critical-zone"':''}>`+cells.map(value=>`<td>${esc(showCell(value))}</td>`).join('')+'</tr>';
     $('#print-output').innerHTML=`<h1>${esc(data.name)}</h1><p>${esc(data.caption)}${data.basis?'\n'+esc(data.basis):''}</p>
       <table><thead><tr>${data.columns.map(value=>`<th>${esc(value)}</th>`).join('')}</tr></thead>
       <tbody>${data.groups.map(group=>(group.label?`<tr class="print-group"><th colspan="${data.columns.length}">${esc(group.label)}</th></tr>`:'')+
-        group.rows.map(row=>printRow(row.cells)).join('')).join('')}${data.total?printRow(data.total):''}</tbody></table>`;
+        group.rows.map(row=>printRow(row.cells,row.critical)).join('')).join('')}${data.total?printRow(data.total):''}</tbody></table>`;
     window.addEventListener('afterprint',cleanup,{once:true});
     window.print();
   }
@@ -2398,6 +2579,7 @@ function saveInput(target) {
     const zoneKey=room.zone||room.key;
     const zone=mode().zones[zoneKey]??={...EMPTY_ZONE};
     zone[key]=value;
+    rerender=key==='system';
   } else if (scope==='criteria'&&room) {
     const criteria=mode().criteria[room.key]??={...EMPTY_CRITERIA};
     criteria[key]=value;
@@ -2406,6 +2588,7 @@ function saveInput(target) {
       target.value=system.id;recordNotice('System ID must be unique.',true);return;
     }
     system[key]=value;
+    rerender=key==='type'||key==='evMethod';
   }
   storeProject();
   if (rerender) render();
