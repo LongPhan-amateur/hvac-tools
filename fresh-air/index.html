@@ -1540,6 +1540,18 @@ try {
 function storeProject() {
   try {localStorage.setItem(STORAGE,JSON.stringify(project));}
   catch {recordNotice('Browser storage is unavailable. Use Save project to keep a copy.',true);}
+  publishRooms();
+}
+
+// Outdoor air per room for App 9 (Space Load): Vbz, Voz and the design value, L/s, keyed by room ID.
+function publishRooms() {
+  try {
+    const result=evaluateProject(project);
+    const rooms=result.rooms.map(room=>({id:room.id,name:room.name,floor:room.floor,area:room.area,people:room.people,
+      vbz:room.qp!==null&&room.qa!==null?room.qp+room.qa:null,voz:room.voz??null,
+      design:room.design&&!room.design.pending?room.design.selection:null}));
+    localStorage.setItem('hvac-fresh-air-rooms-v1',JSON.stringify({schema:'hvac-fresh-air-rooms',version:1,savedAt:new Date().toISOString(),scenario:project.scenario,rooms}));
+  } catch {}
 }
 
 function download(name,blob) {
