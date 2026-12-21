@@ -399,6 +399,12 @@ label.f.in{min-width:110px}label.f.in input{width:90px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:1px 8px;font:inherit;font-size:.78rem;cursor:pointer}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 /* tab Rooms uses the full window width (the project panel is hidden there) */
 body.wide .wrap{max-width:none}body.wide .layout{grid-template-columns:minmax(0,1fr)}body.wide aside.panel{display:none}
+.pkw{display:inline-flex;align-items:center;gap:2px}.ib.mpk{min-width:22px;font-size:.8rem}
+.matpop{position:absolute;z-index:3000;width:430px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:6px}
+.matpop input{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.mp-l{max-height:320px;overflow:auto}.mp-g{font-size:.74rem;font-weight:700;color:#5a6a77;text-transform:uppercase;letter-spacing:.04em;margin:8px 4px 2px}
+.mp-it{display:flex;width:100%;gap:8px;justify-content:space-between;text-align:left;border:0;background:none;padding:4px 6px;border-radius:6px;cursor:pointer;font:inherit;font-size:.84rem}
+.mp-it:hover{background:#eef5fb}.mp-it em{font-style:normal;color:#1c5a85;white-space:nowrap;font-size:.78rem}.mp-f{display:flex;gap:8px;align-items:center;justify-content:space-between}
 </style>
 </head>
 <body>
@@ -884,7 +890,7 @@ function grid(path,cols,o={}){
       if(c.calc){ const v=c.calc(row,i); return `<td class="calc">${typeof v==="number"?f1(v,c.d??1):esc(v)}</td>`; }
       const p=`${path}.${i}.${c.k}`, v=row[c.k]==null?"":row[c.k];
       if(c.opts){ const op=typeof c.opts==="function"?c.opts(row):c.opts; return `<td><select data-b="${p}"${c.n?' data-n="1"':""}>${op.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`; }
-      return `<td class="${c.n?"num":""}"><input data-b="${p}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${c.ph?` placeholder="${esc(typeof c.ph==="function"?c.ph(row):c.ph)}"`:""} style="width:${c.iw||(c.n?70:140)}px"></td>`; }).join("")}</tr>`).join("");
+      return `<td class="${c.n?"num":""}">${c.pick?`<span class="pkw">`:""}<input data-b="${p}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${c.ph?` placeholder="${esc(typeof c.ph==="function"?c.ph(row):c.ph)}"`:""} style="width:${c.iw||(c.n?70:140)}px">${c.pick?`<button class="ib mpk" data-a="${c.pick}" data-p="${path}" data-i="${i}" title="Choose from the materials library">▾</button></span>`:""}</td>`; }).join("")}</tr>`).join("");
   return `<div class="tb"><table class="gr ed"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="hint">No rows yet.</td></tr>`}</tbody></table></div>`;
 }
 const ACT={};
@@ -1732,7 +1738,7 @@ function vResults0(){
 function vLib(){
   const own=S.lib.cons.filter(c=>!c.ashrae), sel=consById(S.ui.selCons)||own[0];
   const used=consUse();
-  const list=`<div class="rowbar"><button class="btn sm" data-a="newCons">+ Blank construction</button><span class="hint" style="margin:0 0 0 6px">or copy from a template:</span>
+  const list=`<div class="rowbar"><button class="btn sm" data-a="newCons">+ Blank construction</button><button class="btn sm" data-a="consExample" title="Adds a worked example: brick wall with mineral wool and gypsum lining">+ Example exterior wall</button><span class="hint" style="margin:0 0 0 6px">or copy from a template:</span>
     <select id="consTpl" class="tplsel">${consTemplates().map(g=>`<optgroup label="${esc(g.g)}">${g.items.map(x=>`<option value="${esc(x.key)}">${esc(x.label)} — U ${consU(x.c).toFixed(3)}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn sm" data-a="consFromTpl">Copy</button>
     <span class="sp"></span><button class="btn sm" data-a="xU" data-f="xlsx">Export U-value · Excel</button><button class="btn sm" data-a="xU" data-f="pdf">Export U-value · PDF</button></div>
     <div class="tb" style="max-height:340px"><table class="gr sum ctab"><thead><tr><th class="act"></th><th>Code</th><th>Construction</th><th>Kind</th><th>U<small>W/m²K</small></th><th>Ref. U<small>sample</small></th><th>CTS</th><th>Used by</th></tr></thead><tbody>${own.map((c,k)=>{ const ct=consCTS(c);
@@ -1740,7 +1746,7 @@ function vLib(){
     <p class="hint">Click a row to edit its layers below. The U-value export lists every construction in this table, in this order.</p>`;
   let ed="";
   if(sel){ const i=S.lib.cons.indexOf(sel), p=`lib.cons.${i}`;
-    const lay=grid(p+".layers",[{k:"n",h:"Layer (outside → inside)",iw:230},{k:"t",h:"Thickness",u:"mm",n:1},{k:"rho",h:"Density",u:"kg/m³",n:1},{k:"k",h:"K-value",u:"W/m·K",n:1},{k:"R",h:"R (films, air)",u:"m²K/W",n:1},{k:"_r",h:"R used",u:"m²K/W",calc:l=>layerR(l),d:4},{k:"ref",h:"Reference",iw:220}]);
+    const lay=grid(p+".layers",[{k:"n",h:"Layer (outside → inside) <span class=\"hint\">▾ pick a material</span>",iw:230,pick:"matOpen"},{k:"t",h:"Thickness",u:"mm",n:1},{k:"rho",h:"Density",u:"kg/m³",n:1},{k:"k",h:"K-value",u:"W/m·K",n:1},{k:"R",h:"R (films, air)",u:"m²K/W",n:1},{k:"_r",h:"R used",u:"m²K/W",calc:l=>layerR(l),d:4},{k:"ref",h:"Reference",iw:220}]);
     const mats=`<select id="matPick">${S.lib.mats.map((m,j)=>`<option value="${j}">${esc(m.n)}${m.k?` — λ ${m.k}`:` — R ${m.R}`}</option>`).join("")}</select>`;
     const ct=consCTS(sel);
     ed=sec(`Construction builder · ${esc(sel.code||sel.name)}`,`${sel.from?`<p class="hint" style="margin:0 0 8px">Copied from <b>${esc(sel.from)}</b> — adjust the layers below; the rest of the template is kept.</p>`:""}<div class="kv">${fi("Code",p+".code")}${fi("Name",p+".name")}${fi("Description",p+".desc")}${fi("Kind",p+".kind",{opts:[["wall","Wall"],["roof","Roof"],["floor","Floor / slab"],["part","Partition"],["glass","Glazing"]]})}${fi("Outside surface colour",p+".color")}
@@ -1866,6 +1872,32 @@ function renderTab(){
 document.addEventListener("change",e=>{ const p=e.target.dataset&&e.target.dataset.b; if(!p||!/^equip\.\d+\.group$/.test(p)) return;
   const i=+p.split(".")[1], g=S.lib.groups.find(x=>x.n===S.equip[i].group); if(g){ Object.assign(S.equip[i],{Ku:g.Ku,Ks:g.Ks,exh:g.exh,direct:g.direct,latF:g.latF,rad:g.rad}); dirty(); save(); renderTab(); } });
 ACT.resetSample=()=>{ if(!confirm("Replace everything in this tool with the sample project?")) return; S=sampleState(); LANG="en"; dirty(); saveNow(); renderTab(); };
+
+/* material picker for a layer (▾ in the layer column) */
+function matGroups(){ const g={}; const put=(k,m,j)=>(g[k]=g[k]||[]).push([m,j]);
+  S.lib.mats.forEach((m,j)=>{ const r=String(m.ref||""), n=String(m.n||"");
+    put(/film|air space|air gap/i.test(n)?"Air films and air spaces":/QCVN/.test(r)&&!/sample/.test(r)?"QCVN 04-3:2026 App. B":/sample/.test(r)?"Sample workbook (U Value.xlsx)":/ASHRAE/.test(r)?"ASHRAE 2021 Ch.18 Table 18":"Project materials",m,j); });
+  return g; }
+function matPopHTML(q){ q=String(q||"").toLowerCase(); const G=matGroups();
+  return Object.entries(G).map(([k,a])=>{ const it=a.filter(([m])=>!q||(m.n+" "+(m.ref||"")).toLowerCase().includes(q)); if(!it.length) return "";
+    return `<div class="mp-g">${esc(k)}</div>`+it.map(([m,j])=>`<button class="mp-it" data-a="matSet" data-j="${j}"><span>${esc(m.n)}</span><em>${m.k!=null&&m.k!==""?"λ "+m.k+" · ρ "+(m.rho??"–"):"R "+m.R}</em></button>`).join(""); }).join("")||`<p class="hint" style="padding:8px">No material matches.</p>`; }
+let MP=null;
+ACT.matOpen=b=>{ let el=$("matPop"); if(el) el.remove(); if(MP&&MP.p===b.dataset.p&&MP.i===+b.dataset.i){ MP=null; return; }
+  MP={p:b.dataset.p,i:+b.dataset.i}; el=document.createElement("div"); el.id="matPop"; el.className="matpop";
+  el.innerHTML=`<input id="mpQ" placeholder="Search materials (name, λ source)…"><div class="mp-l" id="mpL">${matPopHTML("")}</div><div class="mp-f"><span class="hint">Picking fills name, density, λ (or R) and reference; the thickness is kept.</span><button class="btn sm" data-a="matClose">Close</button></div>`;
+  document.body.appendChild(el); const r=b.getBoundingClientRect(); el.style.left=Math.max(8,Math.min(window.innerWidth-440,r.left+window.scrollX-250))+"px"; el.style.top=(r.bottom+window.scrollY+4)+"px";
+  const q=$("mpQ"); q.focus(); q.addEventListener("input",()=>{ $("mpL").innerHTML=matPopHTML(q.value); }); };
+ACT.matClose=()=>{ const el=$("matPop"); if(el) el.remove(); MP=null; };
+ACT.matSet=b=>{ if(!MP) return; const m=S.lib.mats[+b.dataset.j], L=getP(S,MP.p)[MP.i]; if(!m||!L) return;
+  L.n=m.n; L.ref=m.ref||""; if(m.k!=null&&m.k!==""){ L.k=m.k; L.rho=m.rho??""; delete L.R; if(!(num(L.t,0)>0)) L.t=10; } else { L.R=m.R; L.k=""; L.rho=m.rho??""; L.t=""; }
+  ACT.matClose(); dirty(); save(); renderTab(); toast("Layer set to "+m.n); };
+document.addEventListener("mousedown",e=>{ const el=$("matPop"); if(el&&!el.contains(e.target)&&!(e.target.closest&&e.target.closest(".mpk"))){ el.remove(); MP=null; } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("matPop")) ACT.matClose(); });
+ACT.consExample=()=>{ const id="C-"+uid(), ref="Typical value — check λ against QCVN 04-3:2026/BXD App. B";
+  S.lib.cons.push({id,code:"EW-EX",name:"Example exterior wall — brick 200 mm + mineral wool 50 mm + gypsum lining",kind:"wall",color:"Medium",desc:"Worked example: plastered and painted outside, hollow brick, insulation between studs, gypsum board inside",
+    layers:[{n:"Outside air film",R:0.04,ref:"ASHRAE Ch.26 Table 10 (F01)"},{n:"Cement mortar (vữa xi măng)",t:20,rho:1800,k:0.93,ref:"QCVN 04-3:2026/BXD App. B"},{n:"Hollow clay brick (gạch rỗng)",t:200,rho:1350,k:0.52,ref},
+      {n:"Mineral wool (bông khoáng)",t:50,rho:100,k:0.040,ref},{n:"Air space 40 mm, vertical",R:0.15,ref:"ASHRAE Ch.26 Table 3 (F04)"},{n:"Gypsum board (tấm thạch cao)",t:12.5,rho:800,k:0.25,ref},{n:"Inside air film, vertical",R:0.12,ref:"ASHRAE Ch.26 Table 10 (F02)"}]});
+  S.ui.selCons=id; dirty(); save(); renderTab(); toast("Example exterior wall added — U "+consU(S.lib.cons[S.lib.cons.length-1]).toFixed(3)+" W/m²K"); };
 
 /* ============================================================
    Summary tables: Excel-like filter per column, rows grouped by level
