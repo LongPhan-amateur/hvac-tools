@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AC System — systems, plants & thermal storage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: shared "room conditions" sidebar + tabbed results area */
+  --bg:#edf1f4;
+  --surface:#ffffff;
+  --ink:#13212c;
+  --muted:#5a6a77;
+  --line:#d3dce3;
+  --accent:#1c5a85;
+  --accent-soft:#e2edf5;
+  --ok:#1d7548; --ok-bg:#e2f3e9;
+  --warn:#9a5c00; --warn-bg:#fcefd8;
+  --bad:#b0281f; --bad-bg:#fbe4e1;
+  --c-room:#1c5a85; --c-supply:#0f8a8a; --c-coil:#6a4bb5; --c-plenum:#b5651d; --c-shr:#c0392b;
+  --grid:#e3e9ee; --grid-strong:#c4cfd8;
+  --font-display:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f161c; --surface:#17212a; --ink:#e4ecf2; --muted:#93a4b2; --line:#2a3946;
+    --accent:#6cb3e3; --accent-soft:#1c3142;
+    --ok:#5cc98f; --ok-bg:#143326; --warn:#f0b452; --warn-bg:#3a2a10; --bad:#f2817a; --bad-bg:#3d1a18;
+    --c-room:#6cb3e3; --c-supply:#4fd1c5; --c-coil:#b49cf0; --c-plenum:#e8a25e; --c-shr:#ff8a7a;
+    --grid:#22303b; --grid-strong:#36485a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f161c; --surface:#17212a; --ink:#e4ecf2; --muted:#93a4b2; --line:#2a3946;
+  --accent:#6cb3e3; --accent-soft:#1c3142;
+  --ok:#5cc98f; --ok-bg:#143326; --warn:#f0b452; --warn-bg:#3a2a10; --bad:#f2817a; --bad-bg:#3d1a18;
+  --c-room:#6cb3e3; --c-supply:#4fd1c5; --c-coil:#b49cf0; --c-plenum:#e8a25e; --c-shr:#ff8a7a;
+  --grid:#22303b; --grid-strong:#36485a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+h1{font-size:1.55rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:600}
+h3{font-size:.95rem;font-weight:600}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:18px}
+header.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.lede{color:var(--muted);margin:.25rem 0 0;max-width:62ch}
+
+.layout{display:grid;grid-template-columns:290px 1fr;gap:18px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+aside.panel{position:sticky;top:12px;display:grid;gap:14px}
+@media (max-width:900px){aside.panel{position:static}}
+/* the right panel scrolls on its own (vertical and horizontal bars), the page never gets wider than the window */
+.layout{grid-template-columns:290px minmax(0,1fr)}
+.layout>main.panel{min-width:0}
+.view{grid-template-columns:minmax(0,1fr)}
+.view>*{min-width:0}
+@media (min-width:901px){
+  .layout>main.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  aside.panel{max-height:calc(100vh - 24px);overflow:auto}
+}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.layout>.panel{scrollbar-width:auto;scrollbar-color:#9fb3c2 transparent}
+.layout>.panel::-webkit-scrollbar,.tbl-wrap::-webkit-scrollbar{width:12px;height:12px}
+.layout>.panel::-webkit-scrollbar-thumb,.tbl-wrap::-webkit-scrollbar-thumb{background:#9fb3c2;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+.layout>.panel::-webkit-scrollbar-thumb:hover,.tbl-wrap::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}
+/* summary tables: their own scroll box with the header row kept in view */
+#view-summary .tbl-wrap{max-height:calc(100vh - 230px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+#view-summary table.sum thead{position:sticky;top:0;z-index:3}
+#view-summary table.sum thead th{background:var(--surface);box-shadow:inset 0 -1px 0 var(--line)}
+@media print{.layout>main.panel,aside.panel,#view-summary .tbl-wrap{max-height:none!important;overflow:visible!important;position:static!important;border:0}}
+
+
+.field{display:grid;gap:4px}
+.field label{font-size:.82rem;color:var(--muted);font-weight:500}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+.inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-family:var(--font-num);padding:7px 9px}
+.inp select{font-family:var(--font-body)}
+.inp .u{padding:0 9px;color:var(--muted);font-size:.8rem;white-space:nowrap}
+.inp .pickw{position:relative;flex:none;width:30px;align-self:stretch;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--line);color:var(--muted);font-size:.8rem;cursor:pointer}
+.inp .pickw:hover{color:var(--accent)}
+.inp .pickw.off{opacity:.4;cursor:default}
+.inp .pickw select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:520px){.grid3{grid-template-columns:1fr 1fr}}
+
+.props{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.88rem;border-top:1px solid var(--line);padding-top:12px}
+.props dt{color:var(--muted)}
+.props dd{margin:0;text-align:right}
+.props dd.big{font-size:1.05rem;font-weight:600;color:var(--accent)}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:9px 14px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.view{display:none;gap:16px}
+.view.on{display:grid}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface)}
+.tile .k{font-size:.78rem;color:var(--muted)}
+.tile .v{font-family:var(--font-num);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:.75rem;color:var(--muted);font-weight:400;margin-left:3px}
+.tile.key{border-color:var(--accent);background:var(--accent-soft)}
+
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.76rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+td.num{white-space:nowrap}
+td input{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;padding:5px 7px}
+td input[type=number]{font-family:var(--font-num);max-width:90px}
+
+.fbtn{border:0;background:none;cursor:pointer;font:inherit;font-size:.7rem;line-height:1;color:var(--muted);padding:2px 3px;margin-left:3px;border-radius:4px;vertical-align:middle}
+.fbtn:hover{background:var(--line)}.fbtn.on{color:#fff;background:var(--accent)}
+.fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;margin:0 0 6px;padding:5px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn)}
+.fbar.hidden{display:none}.fbar button{font-size:.78rem;padding:2px 8px}
+.fpop{position:fixed;z-index:1000;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:10px;width:250px;font-size:.84rem}
+.fpop input[type=search]{width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:6px}
+.fpop .fl{max-height:240px;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0;margin:4px 0}
+.fpop label{display:flex;gap:6px;align-items:center;padding:2px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fpop label small{margin-left:auto;color:var(--muted)}
+.fpop .fb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+@media print{.fbtn,.fbar,.fpop{display:none!important}}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.76rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+
+.checks{display:grid;gap:8px}
+.check{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:8px;border-left:4px solid var(--line);background:var(--bg)}
+.check.ok{border-left-color:var(--ok)}
+.check.warn{border-left-color:var(--warn)}
+.check.bad{border-left-color:var(--bad)}
+.check p{margin:2px 0 0;color:var(--muted);font-size:.86rem}
+.check strong{font-weight:600}
+
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;font-size:.85rem;padding:7px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.btn.primary:hover{opacity:.9;color:var(--surface)}
+.btn.ghost{border-color:transparent;color:var(--muted);padding:4px 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+.seg{display:inline-flex;justify-self:start;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.82rem;font-weight:600;padding:5px 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+
+.note{font-size:.84rem;color:var(--muted);margin:0}
+.err{background:var(--bad-bg);color:var(--bad);padding:10px 12px;border-radius:8px;font-weight:500}
+.hidden{display:none!important}
+
+.chart-wrap{overflow-x:auto}
+svg.chart{display:block;width:100%;min-width:620px;height:auto}
+svg.chart text{font-family:var(--font-body);fill:var(--muted);font-size:11px}
+svg.chart .lbl{fill:var(--ink);font-weight:600;font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.84rem}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+.method{max-width:72ch;display:grid;gap:12px}
+.method p,.method li{font-size:.92rem}
+.method code,.eq{font-family:var(--font-num);font-size:.86rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.eq{display:block;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+.method ul{margin:0;padding-left:1.2rem;display:grid;gap:4px}
+footer{font-size:.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between}
+.inp input[type=text]{font-family:var(--font-body)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled:hover{border-color:var(--line);color:var(--ink)}
+.badge{display:inline-block;min-width:1.5em;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:.74rem;text-align:center;font-family:var(--font-num)}
+table.sum th,table.sum td{white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 15px;border-radius:8px;font-size:.88rem;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+.toast.bad{background:var(--bad);color:#fff}
+.field.full{grid-column:1/-1}
+.dlg{border:1px solid var(--line);border-radius:12px;padding:0;max-width:580px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.dlg::backdrop{background:rgba(10,20,30,.45)}
+.dlg-body{padding:20px 22px;display:grid;gap:10px}
+.dlg-body h2{margin:0}
+table.sum tr.grp-gap td{height:14px;padding:0;border:0;background:var(--bg)}
+table.sum tr.grp-gap:hover td{background:var(--bg)}
+.dlg.wide{max-width:860px}
+.dlg .gen-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 12px}
+.dlg .gen-grid .field{margin:0}
+.dlg h3{margin:6px 0 0;font-size:.9rem}
+.dlg .gen-prev{font-size:.82rem;color:var(--muted)}
+.dlg .gen-prev b{color:var(--ink)}
+@media (max-width:700px){.dlg .gen-grid{grid-template-columns:1fr 1fr}}
+.proj-name{font-size:.8rem;color:var(--muted);align-self:center;margin-right:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-h{display:flex;align-items:center;justify-content:space-between;gap:8px}.room-h h2{margin-right:auto}.room-h .btn{white-space:nowrap;padding:4px 9px;font-size:.78rem}
+.dlg.xwide{max-width:1200px}
+.dlg.xwide .dlg-body{grid-template-columns:minmax(0,1fr)}.dlg.xwide .tbl-wrap{overflow:auto;max-width:100%}
+.im-src{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;align-items:start}
+.im-paste{min-height:120px;border:2px dashed var(--line);border-radius:10px;padding:12px;font-size:.9rem;color:var(--muted);outline:none;overflow:auto;max-height:140px}
+.im-paste:empty::before{content:attr(data-ph)}
+.im-paste:focus,.im-paste.drag{border-color:var(--accent);background:rgba(15,138,138,.05)}
+.im-side{display:grid;gap:6px;align-content:start}.im-side small{color:var(--muted);font-size:.75rem;line-height:1.35}
+.im-side label.btn{text-align:center;cursor:pointer}
+.im-map table,.im-rooms table{font-size:.8rem}.im-map{max-height:240px}.im-rooms{max-height:46vh}
+.im-map select{font-size:.78rem;max-width:150px}.im-mapc.on{background:var(--ok-bg)}
+.im-rooms input{font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;min-width:52px}
+.im-rooms td{padding:3px 4px}
+.im-bad{background:var(--bad-bg)!important}.im-bad input{border-color:var(--bad)}
+.im-chk{background:var(--warn-bg,#fff4d6)!important}.im-chk input{border-color:var(--warn,#d97706)}
+.im-bad-t{color:var(--bad);font-weight:600}.im-ok-t{color:var(--ok);font-weight:600}
+tr.im-off td{opacity:.55}.im-st{white-space:nowrap;font-size:.78rem}
+.cmp-pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cmp-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.84rem;display:grid;gap:2px}
+.cmp-list label{display:flex;gap:6px;align-items:center}.cmp-g{padding:3px 0;border-bottom:1px solid var(--grid)}.cmp-g label:not(.cmp-gh){padding-left:20px}
+.cmp-k{grid-template-columns:1fr 1fr}
+.cmp-out{max-height:48vh}.cmp-t th:first-child{text-align:left;white-space:nowrap}.cmp-t td.r{text-align:right;white-space:nowrap}
+.cmp-best{background:var(--ok-bg)!important;font-weight:600}
+@media (max-width:800px){.im-src,.cmp-pick{grid-template-columns:1fr}}
+.scope{border:0;padding:0;margin:4px 0 0;display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:.92rem}
+.opt input{accent-color:var(--accent)}
+.opt small{color:var(--muted)}
+.opt select{grid-column:2;font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.sr{position:absolute;left:-9999px}
+td.ctr{text-align:center}
+tr.units th{font-weight:400;font-style:italic;color:var(--accent);text-transform:none}
+th.grp{text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+.btn.mv{padding:2px 5px;min-width:0;font-size:11px;line-height:1}
+.tbx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:.78rem;margin:2px 0 6px;color:var(--muted)}
+.tbx label{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}
+.tbx select{font-size:.78rem;padding:1px 4px;width:auto}
+.tbx .tbx-t{font-weight:600;color:var(--ink)}
+.tnotes{font-size:.78rem;color:var(--muted);margin:6px 0 2px;padding-left:1.6em;max-width:1400px}
+.tnotes li{margin:2px 0}
+table.sum td.frz,table.sum th.frz{position:sticky;z-index:1;background:var(--surface)}
+table.sum thead th.frz{z-index:4}
+table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
+.sum-coll{display:none!important}
+</style>
+<style>
+/* ---- report builder ---- */
+.langbar{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--surface)}
+.langbar button{appearance:none;border:0;background:none;font:inherit;font-size:.82rem;font-weight:600;color:var(--muted);padding:5px 12px;cursor:pointer}
+.langbar button+button{border-left:1px solid var(--line)}
+.langbar button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.sec{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:14px}
+.sec>h3{margin:0;font-size:.95rem;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sec>h3 .no{font-family:var(--font-num);color:var(--accent);font-weight:700}
+.sec>h3 .sp{flex:1}
+.sec>.bd{padding:12px}
+.sec.fold>.bd{display:none}
+.fold-b{border:0;background:none;cursor:pointer;color:var(--muted);font:inherit;padding:0 4px}
+.vi{color:var(--muted);font-weight:400;font-size:.92em}
+.tb{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-height:62vh}
+table.gr{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.84rem}
+table.gr th,table.gr td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 6px;vertical-align:middle;background:var(--surface)}
+table.gr thead th{position:sticky;top:0;z-index:3;background:#eaf0f6;font-size:.76rem;font-weight:600;text-align:center;line-height:1.25;border-bottom:1px solid var(--line)}
+table.gr thead th small{display:block;font-weight:400;color:var(--muted);font-size:.92em}
+table.gr tbody td.num,table.gr tbody td.calc{font-family:var(--font-num);text-align:right;font-variant-numeric:tabular-nums}
+table.gr tbody td.calc{background:#f3f6fa;color:#33475b}
+table.gr tbody td.ctr{text-align:center}
+table.gr tbody tr:hover td{background:#f4f8ff}
+table.gr tbody tr.sel td{background:#e7f0ff}
+table.gr tbody tr.tot td{background:#eef2f7;font-weight:700}
+table.gr td[contenteditable]{outline:none;min-width:44px;cursor:text}
+table.gr td[contenteditable]:focus{background:#fffdf0;box-shadow:inset 0 0 0 2px var(--accent)}
+table.gr td.wide{min-width:220px;white-space:normal;text-align:left}
+table.gr td select{font:inherit;font-size:.82rem;border:0;background:transparent;max-width:150px}
+table.gr td.act{white-space:nowrap;text-align:center;position:sticky;left:0;z-index:2;background:var(--bg)}
+table.gr th.act{position:sticky;left:0;z-index:4}
+table.gr tbody td.bad{background:var(--bad-bg)!important}
+table.gr tbody td.warnc{background:var(--warn-bg)!important}
+.ib{border:0;background:none;cursor:pointer;font-size:.78rem;color:var(--muted);padding:1px 3px;border-radius:4px;line-height:1}
+.ib:hover{background:var(--line);color:var(--accent)}
+.rowbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.rowbar .sp{flex:1}
+.btn.sm{padding:3px 9px;font-size:.8rem}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.kv.n2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.hint{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+.flag{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.flag.ok{background:var(--ok)}.flag.no{background:var(--bad)}.flag.part{background:var(--warn)}
+.step{display:grid;grid-template-columns:34px 1fr 150px;gap:10px;align-items:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step .n{font-family:var(--font-num);font-weight:700;color:var(--accent)}
+.step .ti{font-weight:600}
+.step .de{font-size:.84rem;color:var(--muted)}
+.step select{font:inherit;font-size:.82rem;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.step.done{background:var(--ok-bg)}
+.step.prog{background:var(--warn-bg)}
+.outl{counter-reset:s}
+.outl .it{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:6px 8px;border-bottom:1px dashed var(--line);align-items:center;font-size:.88rem}
+.outl .it .c{font-family:var(--font-num);color:var(--accent);font-weight:600}
+.outl .it.off{opacity:.45}
+.prev{border:1px solid var(--line);border-radius:8px;background:#fff;max-height:70vh;overflow:auto;padding:0}
+.prev iframe{width:100%;height:70vh;border:0;display:block}
+.tag{display:inline-block;padding:1px 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-size:.74rem;font-weight:600}
+.warnbox{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:.84rem;margin:8px 0 0}
+.okbox{padding:8px 10px;border-radius:8px;background:var(--ok-bg);color:var(--ok);font-size:.84rem;margin:8px 0 0}
+.proj-name{font-size:.82rem;color:var(--muted);align-self:center;margin-right:4px}
+@media print{body{background:#fff}}
+</style>
+<style>
+/* ---- space load tool ---- */
+.langbar{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--surface)}
+.subtabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.stab{appearance:none;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 10px;font:inherit;font-size:.82rem;cursor:pointer;color:var(--muted)}
+.stab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);position:relative}
+label.f input,label.f select{font:inherit;font-size:.86rem;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink,#13212c)}
+label.f em{position:absolute;right:8px;bottom:6px;font-style:normal;font-size:.75rem;color:var(--muted);pointer-events:none}
+.kv.n1{grid-template-columns:1fr}
+table.gr.ed input,table.gr.ed select{font:inherit;font-size:.82rem;border:1px solid transparent;background:transparent;padding:2px 4px;border-radius:4px}
+table.gr.ed input:focus,table.gr.ed select:focus{border-color:var(--accent);background:#fffdf0;outline:none}
+table.gr.ed td.num input{text-align:right}
+.rgrid{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:12px;align-items:start}
+@media(max-width:1300px){.rgrid{grid-template-columns:220px minmax(0,1fr)}.rgrid>div:last-child{grid-column:1/-1}}
+.rlist{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.lvh{font-size:.76rem;font-weight:700;color:var(--accent);padding:6px 8px 2px;border-top:1px solid var(--line)}
+.lvh:first-child{border-top:0}
+.rli{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 8px;font:inherit;font-size:.84rem;cursor:pointer;color:inherit}
+.rli:hover{background:#eef4fa}.rli.on{background:var(--accent-soft);font-weight:600}
+h4{margin:14px 0 6px;font-size:.88rem}
+.chart{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:.76rem;color:var(--muted)}
+.legend .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.tile .k{font-size:.74rem;color:var(--muted)}.tile .v{font-size:1.25rem;font-weight:700;font-family:var(--font-num)}
+.props{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:.84rem}.props dt{color:var(--muted)}.props dd{margin:0}
+ol.tn{margin:6px 0 0;padding-left:18px;font-size:.78rem;color:var(--muted)}
+ol.meth li{margin:0 0 6px;font-size:.88rem}
+small.u{display:block;font-weight:400;color:var(--muted);font-style:italic}
+/* hover: the row and the column of the cell turn bold */
+table.sum tbody td.hl-r,table.sum tbody td.hl-c{font-weight:700}
+table.sum tbody td.hl-x{font-weight:800}
+table.sum thead th.hl-h{font-weight:800;text-decoration:underline}
+.lvgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;align-items:start}
+.lvhost{height:620px;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;position:relative}
+.lvhost svg{width:100%;height:100%;display:block;user-select:none}
+.lvhost .hd{cursor:move}
+#lvTbl tr.hov td{background:#ffe2bf!important}
+.totop{position:fixed;right:18px;bottom:18px;z-index:50;background:#12283f;color:#fff;border-color:#12283f;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none}
+.totop.on{display:block}.totop:hover{background:#0b6bcb;color:#fff}
+.sgrid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+.slist{display:flex;flex-direction:column;gap:6px;position:sticky;top:8px}
+.sitem{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer;font:inherit}
+.sitem span{font-size:.78rem;color:#5a6a77}.sitem em{font-size:.78rem;font-style:normal;color:#1c5a85}.sitem.on{border-color:#1c5a85;box-shadow:0 0 0 2px #cfe2f3}
+.tree{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
+.tree details{margin:2px 0}.tree summary{cursor:pointer}.ck{display:block;padding:2px 0 2px 18px;font-size:.86rem}.ck em{color:#5a6a77;font-style:normal}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}
+.tiles>div{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;display:flex;flex-direction:column}
+.tiles span{font-size:.76rem;color:#5a6a77}.tiles b{font-size:1.15rem}.tiles em{font-size:.76rem;color:#5a6a77;font-style:normal}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.card{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff}.card p{margin:.4em 0}
+.est{display:inline-block;background:#fff3d6;color:#8a5a00;border:1px solid #f0d48a;border-radius:10px;padding:0 7px;font-size:.72rem;font-weight:600;margin-left:6px;vertical-align:middle}
+.warn{color:#b3261e}.warnlist li{color:#b3261e}
+svg.c10,svg.illus{width:100%;max-width:100%;box-sizing:border-box;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:8px}
+.slist select{width:100%;max-width:100%}
+.lgd{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:#33475b;margin:6px 0}.lgd i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+ol.meth li{margin:.35em 0}
+@media(max-width:900px){.sgrid{grid-template-columns:1fr}.slist{position:static}}
+</style>
+</head>
+<body>
+<button class="btn totop" id="toTop" title="Back to top">↑ Back to top</button>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">HVAC tools · App 10</div>
+      <h1>AC System — systems, plants & thermal storage</h1>
+      <p class="lede">Takes room loads from App 9, groups rooms into FCU / VRF / split / packaged / CRAC systems, sizes terminals and plants hour by hour, sizes thermal storage and compares options.</p>
+    </div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px">
+      <span class="proj-name" id="projName"></span>
+      <button class="btn" type="button" id="projNew">New</button>
+      <button class="btn" type="button" id="projOpen">Open project</button>
+      <button class="btn" type="button" id="projSave">Save project</button>
+      <button class="btn" type="button" data-a="resetSample">Restore sample</button>
+      <a class="btn" href="../space-load/">App 9 · Space load →</a>
+      <a class="btn" href="../fresh-air/">App 8 · Fresh air →</a>
+      <a class="btn" href="../ahu/">App 3 · AHU →</a>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="panel" id="aside" aria-label="Project"></aside>
+    <main class="panel">
+      <nav class="tabs" role="tablist" id="tabs"></nav>
+      <section id="view"></section>
+    </main>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+const CAT={"chiller":[{"fam": "CGAM", "plant": "acc", "n": "Trane CGAM air-cooled scroll (CG-PRC017AB, 60 Hz)", "sizes": [20, 26, 30, 35, 40, 52, 60, 70, 80, 90, 100, 110, 120, 130], "fmin": [1.5, 1.9, 2.1, 2.4, 2.8, 3.7, 4.2, 5.0, 5.8, 6.5, 7.3, 7.9, 8.6, 9.3], "fmax": [4.4, 5.6, 6.3, 7.3, 8.5, 11.1, 12.7, 15.0, 17.3, 19.4, 21.8, 23.7, 25.7, 27.8], "ref": "R-454B"}, {"fam": "ACS", "plant": "acc", "n": "Trane Ascend ACS air-cooled (AC-PRC002L)", "sizes": [140, 160, 180, 200, 215, 230], "fmin": [10.6, 12.1, 13.6, 15.1, 16.3, 17.4], "fmax": [31.8, 36.3, 40.9, 45.4, 48.8, 52.2], "ref": "R-454B"}, {"fam": "ACR", "plant": "acc", "n": "Trane Ascend ACR air-cooled (AC-PRC005E)", "sizes": [150, 165, 180, 200, 225, 250, 275, 300, 330, 375, 380, 440, 450, 500, 550], "ref": "R-513A"}, {"fam": "RTAF", "plant": "acc", "n": "Trane Sintesis RTAF air-cooled (RLC-PRC049K)", "sizes": [115, 130, 150, 170, 180, 200, 215, 230, 270, 280, 310, 390, 410, 450, 500, 520], "ref": "R-134a / R-513A"}, {"fam": "ACX", "plant": "awhp", "n": "Trane Ascend ACX air-to-water heat pump (AC-PRC002L)", "sizes": [80, 100, 120, 140, 160, 180, 200, 215, 230], "fmin": [6.1, 7.6, 9.1, 10.6, 12.1, 13.6, 15.1, 16.3, 17.4], "fmax": [18.9, 22.7, 28.4, 31.8, 36.3, 40.9, 45.4, 48.8, 52.2], "ref": "R-454B"}, {"fam": "RTHD", "plant": "wcc", "n": "Trane Series R RTHD water-cooled screw (RLC-PRC020M)", "range": [150, 430], "ref": "R-513A"}, {"fam": "CVHE", "plant": "wcc", "n": "Trane CenTraVac water-cooled centrifugal (CTV-PRC021H)", "range": [120, 4000], "ref": "R-514A / R-1233zd"}],"tower":{"src": "Liang Chi LVN square cross-flow cooling tower (catalogue selection table, 37 → 32 °C)", "wb": [27, 28, 29], "units": [[125, "125", 1625, 1394, 1148], [150, "150", 1950, 1677, 1383], [175, "175", 2275, 1958, 1619], [200, "200", 2600, 2236, 1844], [225, "225", 2925, 2506, 2060], [250, "250", 3250, 2788, 2296], [300, "300", 3900, 3350, 2762], [350, "350", 4550, 3927, 3259], [400, "400", 5200, 4474, 3699], [450, "450", 5850, 5091, 4271], [500, "500", 6500, 5676, 4783], [600, "300-C2", 7800, 6744, 5610], [700, "350-C2", 9100, 7988, 6778], [800, "400-C2", 10400, 8981, 7458], [900, "450-C2", 11700, 10182, 8542], [1000, "500-C2", 13000, 11517, 9893], [1125, "225-C5", 14625, 12530, 10300], [1200, "400-C3", 15600, 13472, 11186], [1250, "250-C5", 16250, 13935, 11470], [1400, "350-C4", 18200, 15976, 13556], [1500, "500-C3", 19500, 17028, 14349], [1600, "400-C4", 20800, 17962, 14916], [1800, "450-C4", 23400, 20364, 17084], [2000, "500-C4", 26000, 23034, 19786], [2250, "450-C5", 29250, 25455, 21355], [2500, "500-C5", 32500, 28380, 23915]], "cols": ["rt", "model", "lpm27", "lpm28", "lpm29"]},"ice":{"calmac": {"src": "CALMAC IceBank C models (CS-57, net usable capacity)", "units": [["1045C", 144], ["1082C", 288], ["1098C", 345], ["1105C", 369], ["1190C", 570], ["1220C", 753], ["1320C", 1140], ["1500C", 1710]]}, "ess": {"src": "ESS Vietnam ice bank (catalogue 2023): custom tank; ≈ 40 kWh per m³ of total volume; charge in 6 h with glycol −4 / −1 °C; ≈ 90 % discharged in 3 h at 7 / 12 °C", "kwhm3": 40}},"fcu": {"src": "Euroklimat EKCW-EA/EKCW-A ducted FCU (catalogue, rated at high speed; 27 °C DB / 19 °C WB, CHW 7/12 °C)", "units": [["200EA", 340, 41, 2.12, 1.23, 0.2, 39.5], ["300EA", 510, 53, 3.38, 2.05, 0.33, 40.0], ["400EA", 680, 72, 4.39, 2.84, 0.43, 43.0], ["500EA", 850, 86, 4.9, 3.35, 0.48, 44.0], ["600EA", 1020, 107, 6.2, 4.17, 0.6, 46.0], ["800EA", 1360, 142, 8.09, 5.57, 0.79, 46.0], ["1000EA", 1700, 183, 10.16, 7.12, 0.99, 50.5], ["1200EA", 2040, 217, 11.06, 7.96, 1.07, 50.5], ["1400EA", 2380, 239, 13.7, 9.77, 1.32, 51.5]], "cols": ["model", "m3h", "W", "kWt", "kWs", "m3h_w", "dBA"]}, "vrfIdu": {"src": "Toshiba SMMS∞ MMD-UP…HP-E high-static ducted indoor units (catalogue)", "units": [["MMD-UP0181HP-E", 1100, 125, 5.6, "12.7/6.4", 37], ["MMD-UP0241HP-E", 1200, 140, 7.1, "15.9/9.5", 38], ["MMD-UP0361HP-E", 1920, 230, 11.2, "15.9/9.5", 41], ["MMD-UP0481HP-E", 2340, 300, 14.0, "15.9/9.5", 44], ["MMD-UP0561HP-E", 2760, 400, 16.0, "15.9/9.5", 46], ["MMD-UP0721HP-E", 3800, 540, 22.4, "22.2/12.7", 44], ["MMD-UP0961HP-E", 4800, 790, 28.0, "22.2/12.7", 46]], "cols": ["model", "m3h", "W", "kWt", "pipe", "dBA"]}, "vrfOdu": {"src": "Toshiba SMMS∞ outdoor module combinations (catalogue)", "units": [["8 HP", 22.4, "MMY-MUP0801T8(J)P", 5.21, 18], ["10 HP", 28.0, "MMY-MUP1001T8(J)P", 4.51, 22], ["12 HP", 33.5, "MMY-MUP1201T8(J)P", 4.4, 27], ["14 HP", 40.0, "MMY-MUP1401T8(J)P", 3.87, 31], ["16 HP", 45.0, "MMY-MUP1601T8(J)P", 4.24, 36], ["18 HP", 50.4, "MMY-MUP1801T8(J)P", 3.93, 40], ["20 HP", 56.6, "MMY-MUP2001T8(J)P", 3.79, 45], ["22 HP", 61.5, "MMY-MUP2201T8(J)P", 3.64, 49], ["24 HP", 67.0, "MMY-MUP2401T8(J)P", 3.29, 54], ["26 HP", 73.5, "MMY-MUP2601T8(J)P", 3.1, 58], ["28 HP", 80.0, "MMY-UP2811T8(J)P", 3.9, 63], ["30 HP", 83.9, "MMY-UP3011T8(J)P", 4.1, 64], ["32 HP", 89.5, "MMY-UP3211T8(J)P", 4.0, 65], ["36 HP", 100.5, "MMY-UP3611T8(J)P", 3.6, 67], ["40 HP", 113.0, "MMY-UP4011T8(J)P", 3.3, 69], ["44 HP", 123.0, "MMY-UP4411T8(J)P", 3.6, 71], ["48 HP", 134.0, "MMY-UP4811T8(J)P", 3.3, 73], ["52 HP", 146.0, "MMY-UP5211T8(J)P", 3.1, 75], ["60 HP", 167.5, "MMY-UP6011T8(J)P", 3.5, 79], ["72 HP", 201.0, "MMY-UP7211T8(J)P", 3.3, 85], ["84 HP", 234.5, "MMY-UP8411T8(J)P", 3.4, 94], ["96 HP", 268.0, "MMY-UP9611T8(J)P", 3.3, 106], ["108 HP", 302.4, "MMY-UP10811T8(J)P", 3.3, 118], ["120 HP", 335.0, "MMY-UP12011T8(J)P", 3.3, 128]], "cols": ["hp", "kWt", "model", "EER", "maxIdu"], "limits": "Piping (catalogue): total liquid line ≤ 500 m single / ≤ 1 200 m combined; farthest IDU ≤ 210 m real / 250 m equivalent; after 1st branch ≤ 90 m (≤ 65 m if H1 > 3 m); IDU connection ≤ 30 m; ODU above IDU ≤ 70 m, below ≤ 40 m; between IDUs ≤ 50 m."}, "split": {"src": "Daikin FTKB-W wall split R32 (catalogue)", "units": [["FTKB25WAVMV / RKB25WAVMV", 2.5, 920, 594.0, 36, 2.72], ["FTKB35WAVMV / RKB35WAVMV", 3.5, 1220, 642.0, 37, 2.87], ["FTKB50WAVMV / RKB50WAVMV", 5.0, 1800, 774.0, 44, 2.78], ["FTKB60WAVMV / RKB60WVMV", 6.0, 2060, 822.0, 45, 2.91]], "cols": ["model", "kWt", "W", "m3h", "dBA", "COP"]}};
+const SAMPLE_LOADS={"schema":"hvac-spaceload","version":1,"savedAt":"2026-12-21T03:06:46.592Z","source":{"app":"App 9 \u2013 Space Load","project":"Sample \u2013 garment factory"},"project":{"station":"Sample \u2013 replace with EPW / STAT","lat":10.82,"lon":106.67,"monthlyBasis":"5","override":false},"levels":[{"name":"Level 1","ffl":0,"height":4.5,"north":0},{"name":"Level 2","ffl":5,"height":4.5,"north":0}],"voids":[],"weather":{"elev":19,"months":[{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]},{"DB":[28.84,28.56,28.35,28.14,28,28.14,28.63,29.82,31.15,32.34,33.39,34.09,34.65,35,35,34.58,34.02,33.32,32.27,31.5,30.87,30.24,29.75,29.26],"WB":[27.36,27.24,27.15,27.06,27,27.06,27.27,27.78,28.35,28.86,29.31,29.61,29.85,30,30,29.82,29.58,29.28,28.83,28.5,28.23,27.96,27.75,27.54],"W":[0.02262,0.02252,0.02244,0.02237,0.02232,0.02237,0.02254,0.02297,0.02348,0.02396,0.0244,0.0247,0.02495,0.0251,0.0251,0.02491,0.02467,0.02437,0.02393,0.02362,0.02337,0.02313,0.02295,0.02277]}],"heatDB":20},"rooms":[{"id":"2.01","name":"2nd Printing area","level":"Level 2","ffl":5,"area":3194,"height":4.5,"volume":14373,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":881760.1810209034,"sensible":853760.1810209034,"latent":28000,"month":4,"hour":20},"sensible":853760.1810209034,"latent":28000,"heating":{"total":10134.24,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[256230,241663,231231,224780,218530,743628,776783,796109,808340,816888,821901,826882,830274,833771,836836,839057,840808,843727,844902,845583,845623,844978,315624,278991],[259819,245092,234498,227893,221491,746442,779456,798652,810778,819264,824271,829301,832791,836429,839668,842095,844079,847253,848681,849538,849633,848949,319499,282731],[262488,247640,236924,230202,223687,748528,781440,800544,812629,821154,826272,831453,835110,838911,842308,844881,846989,850258,851748,852626,852697,851947,322402,285522],[263314,248424,237671,230913,224363,749174,782061,801173,813331,821992,827277,832616,836399,840290,843741,846324,848394,851586,852978,853760,853750,852931,323326,286394],[262628,247776,237058,230334,223817,748659,781576,800732,812956,821691,827032,832394,836160,839999,843368,845843,847791,850870,852182,852937,852936,852141,322568,285671],[262171,247353,236662,229961,223466,748326,781259,800422,812635,821335,826618,831904,835583,839328,842602,844990,846877,849937,851288,852135,852237,851527,322019,285174],[262616,247782,237072,230351,223837,748678,781589,800718,812876,821504,826715,831943,835586,839315,842592,845010,846954,850092,851537,852474,852641,851968,322475,285629],[262931,248067,237335,230596,224065,748891,781790,800905,813044,821660,826881,832145,835852,839668,843049,845577,847619,850818,852259,853120,853187,852430,322874,285980],[261655,246826,236139,229445,222960,747836,780785,799952,812151,820844,826152,831509,835305,839206,842661,845227,847245,850330,851552,852164,852045,851184,321582,284685],[258553,243855,233304,226742,220388,745391,778465,797746,810046,818821,824181,829557,833341,837197,840577,843022,844858,847691,848602,848956,848708,847826,318271,281468],[255278,240734,230335,223919,217707,742847,776048,795433,807789,816555,821843,827101,830733,834414,837604,839850,841490,844139,844901,845183,844949,844145,314706,278043],[254286,239798,229450,223081,216913,742091,775326,794729,807053,815719,820858,825944,829404,832923,835970,838114,839715,842406,843292,843723,843620,842923,313573,276985]],"lat":[[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600],[5600,5600,5600,5600,5600,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,28000,5600,5600]]},"oa":{"ls":1458.1999999999998,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"Roof","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":328.5,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":3194,"equipment":[{"name":"Oval Screen Printing Machine (16 colors)","kW":672,"up":288},{"name":"Digital Printing Machine","kW":4.4799999999999995,"up":0},{"name":"Auto Screen Printing Table with dryer","kW":20.16,"up":8.64},{"name":"Screen Printing Table (33 m length)","kW":15.12,"up":6.48},{"name":"Auto Moving Flash Dryer","kW":30.24,"up":12.96},{"name":"Portable drying (small curing)","kW":10.08,"up":4.32},{"name":"Laser projectors","kW":0.8399999999999999,"up":0},{"name":"Curing machines (L 8.8 m x W 2.4 m)","kW":7.440000000000001,"up":0}]},{"id":"2.02","name":"Dark room","level":"Level 2","ffl":5,"area":68,"height":4.5,"volume":306,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":17134.835041577364,"sensible":16854.835041577364,"latent":280,"month":6,"hour":18},"sensible":16854.835041577364,"latent":280,"heating":{"total":516,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[4799,4495,4277,4136,4004,14020,14705,15183,15544,15828,16032,16203,16325,16425,16481,16478,16447,16423,16340,16274,16215,16148,6022,5273],[4812,4507,4288,4146,4013,14027,14712,15190,15550,15834,16038,16210,16332,16434,16492,16491,16461,16438,16356,16291,16232,16165,6038,5288],[4829,4522,4301,4158,4024,14037,14721,15197,15558,15843,16048,16222,16347,16451,16510,16511,16482,16460,16379,16314,16254,16186,6058,5306],[4913,4599,4370,4220,4079,14086,14765,15239,15603,15895,16111,16295,16427,16536,16599,16601,16576,16560,16485,16423,16363,16291,6157,5398],[5081,4750,4506,4341,4187,14182,14850,15318,15681,15979,16207,16406,16557,16685,16768,16790,16782,16780,16713,16653,16588,16505,6357,5582],[5147,4810,4560,4390,4231,14221,14885,15349,15709,16008,16238,16442,16598,16733,16823,16853,16851,16855,16793,16737,16671,16587,6434,5654],[5092,4760,4516,4350,4196,14189,14856,15322,15681,15976,16201,16399,16549,16677,16761,16784,16777,16776,16713,16657,16595,16514,6367,5593],[4915,4601,4372,4222,4081,14088,14766,15240,15602,15894,16109,16292,16424,16533,16596,16599,16574,16558,16483,16423,16364,16292,6159,5400],[4823,4516,4296,4153,4019,14033,14717,15195,15557,15844,16052,16227,16353,16457,16516,16515,16485,16461,16378,16310,16249,16180,6051,5299],[4803,4498,4279,4138,4006,14021,14707,15186,15548,15835,16043,16217,16342,16444,16502,16499,16467,16441,16355,16286,16224,16156,6028,5278],[4792,4488,4270,4130,3999,14015,14701,15180,15543,15829,16035,16209,16332,16433,16489,16486,16452,16425,16339,16270,16209,16141,6015,5266],[4790,4487,4269,4129,3998,14014,14701,15179,15541,15826,16030,16202,16324,16424,16480,16476,16443,16418,16332,16265,16205,16138,6012,5263]],"lat":[[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56]]},"oa":{"ls":25.4,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"North","wallAreaByDir":{"N":{"wall":31.5,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"1.03","name":"Embroidery","level":"Level 1","ffl":0,"area":381,"height":4.5,"volume":1714.5,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":29025.49455784,"sensible":27345.49455784,"latent":1680,"month":1,"hour":15},"sensible":27345.49455784,"latent":1680,"heating":{"total":4814.28,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949],[6840,6070,5561,5116,4756,15743,17179,19105,21118,22893,24481,25651,26561,27184,27345,26936,26269,25369,24047,22991,22099,21222,9571,7949]],"lat":[[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336],[336,336,336,336,336,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,1680,336,336]]},"oa":{"ls":144.3,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"Interior","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.04","name":"Image machine","level":"Level 2","ffl":5,"area":44,"height":4.5,"volume":198,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":5606.80904720725,"sensible":5326.80904720725,"latent":280,"month":4,"hour":15},"sensible":5326.80904720725,"latent":280,"heating":{"total":356.03999999999996,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[1614,1491,1399,1331,1270,3980,4198,4394,4577,4748,4903,5039,5150,5233,5273,5263,5226,5176,5084,5006,4935,4862,2065,1796],[1630,1505,1411,1342,1280,3988,4205,4402,4585,4758,4917,5057,5171,5258,5300,5290,5253,5202,5110,5031,4958,4883,2085,1814],[1637,1512,1417,1347,1284,3992,4209,4405,4591,4768,4931,5073,5189,5276,5317,5306,5268,5216,5123,5043,4969,4893,2094,1822],[1638,1512,1418,1347,1284,3993,4210,4409,4600,4782,4947,5090,5204,5288,5327,5314,5274,5221,5126,5045,4971,4894,2095,1823],[1633,1508,1414,1344,1282,3990,4208,4409,4602,4785,4949,5090,5201,5283,5320,5306,5266,5213,5118,5038,4964,4888,2089,1818],[1631,1506,1412,1343,1280,3989,4207,4407,4599,4779,4942,5081,5192,5274,5312,5298,5258,5206,5112,5032,4959,4884,2086,1815],[1634,1509,1414,1345,1282,3991,4208,4407,4596,4776,4938,5078,5191,5274,5313,5300,5261,5209,5115,5036,4963,4887,2089,1818],[1636,1511,1416,1346,1284,3992,4209,4407,4596,4777,4940,5082,5196,5281,5320,5308,5268,5216,5122,5042,4968,4892,2093,1821],[1632,1507,1412,1343,1280,3989,4207,4406,4596,4778,4943,5084,5198,5281,5319,5306,5266,5213,5118,5037,4963,4886,2087,1816],[1619,1495,1402,1334,1272,3982,4200,4400,4590,4771,4934,5073,5183,5264,5301,5287,5246,5193,5099,5018,4945,4869,2072,1802],[1606,1484,1392,1324,1264,3975,4193,4392,4579,4755,4914,5050,5158,5237,5274,5260,5221,5169,5076,4997,4925,4851,2055,1787],[1604,1482,1390,1323,1263,3974,4192,4390,4574,4747,4902,5036,5144,5225,5263,5250,5212,5161,5069,4991,4921,4848,2053,1785]],"lat":[[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56],[56,56,56,56,56,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,280,56,56]]},"oa":{"ls":18.2,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"East","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":13.950000000000001,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.05","name":"LAB","level":"Level 2","ffl":5,"area":24,"height":4.5,"volume":108,"Tset":24,"RHset":55,"Theat":20,"peak":{"total":5082.478416253893,"sensible":4917.478416253893,"latent":165,"month":12,"hour":17},"sensible":4917.478416253893,"latent":165,"heating":{"total":206.39999999999998,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[1171,1112,1052,995,944,909,897,4100,4241,4353,4456,4548,4640,4732,4804,4853,4886,2431,1631,1539,1460,1381,1311,1238],[1106,1053,1000,949,902,873,865,4071,4215,4326,4425,4511,4595,4677,4740,4779,4804,2342,1539,1447,1371,1297,1233,1167],[1006,963,919,876,838,815,814,4025,4173,4284,4379,4457,4531,4600,4650,4676,4687,2215,1404,1310,1237,1169,1113,1056],[918,884,849,813,782,766,770,3987,4138,4251,4344,4416,4479,4535,4570,4580,4578,2096,1281,1186,1117,1055,1007,960],[912,878,844,809,778,762,767,3984,4136,4249,4342,4413,4475,4531,4564,4573,4571,2088,1272,1177,1108,1047,1000,953],[910,877,842,808,777,761,766,3983,4135,4248,4341,4412,4473,4528,4560,4569,4566,2083,1267,1173,1105,1044,997,951],[913,879,844,810,779,763,767,3984,4136,4248,4341,4411,4473,4528,4561,4570,4568,2086,1270,1176,1108,1047,1000,954],[918,884,848,813,782,765,770,3986,4138,4250,4343,4414,4477,4533,4567,4577,4576,2094,1278,1184,1115,1054,1007,959],[997,954,911,869,832,810,809,4022,4170,4283,4380,4460,4534,4604,4653,4677,4687,2212,1399,1302,1228,1159,1103,1047],[1094,1042,990,939,894,865,858,4066,4214,4330,4435,4526,4614,4699,4762,4799,4820,2353,1543,1445,1364,1287,1221,1155],[1155,1097,1039,983,933,899,889,4093,4238,4355,4464,4561,4657,4751,4824,4871,4900,2439,1632,1533,1449,1367,1295,1222],[1181,1121,1060,1002,950,915,902,4104,4247,4361,4468,4565,4661,4757,4833,4884,4917,2461,1659,1563,1480,1398,1325,1250]],"lat":[[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17]]},"oa":{"ls":14.7,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"South","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":16.2,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.06","name":"Meeting RM 1","level":"Level 2","ffl":5,"area":15,"height":4.5,"volume":67.5,"Tset":24,"RHset":55,"Theat":20,"peak":{"total":2776.4158561834442,"sensible":2611.4158561834442,"latent":165,"month":12,"hour":14},"sensible":2611.4158561834442,"latent":165,"heating":{"total":263.15999999999997,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[909,844,782,719,662,629,753,1332,1648,1931,2172,2349,2475,2536,2510,2392,2190,1709,1471,1346,1245,1148,1065,983],[833,775,719,663,613,586,674,1188,1458,1708,1924,2085,2199,2258,2240,2144,1996,1570,1351,1238,1144,1055,978,902],[726,676,629,583,542,524,592,1050,1262,1460,1636,1766,1859,1909,1902,1838,1745,1392,1190,1087,1003,922,854,787],[646,603,563,524,489,493,560,1005,1193,1358,1502,1608,1687,1736,1740,1691,1614,1271,1073,974,896,821,760,700],[639,597,558,519,485,494,558,998,1180,1343,1485,1588,1666,1715,1717,1672,1599,1261,1063,965,887,813,752,693],[637,595,556,517,484,491,554,993,1174,1333,1472,1574,1653,1703,1710,1668,1598,1262,1061,962,884,810,750,690],[640,597,558,519,486,488,551,990,1171,1335,1477,1582,1662,1713,1717,1675,1604,1268,1065,966,887,813,753,693],[645,602,563,523,489,490,555,999,1186,1351,1496,1602,1682,1732,1737,1690,1614,1272,1072,973,895,820,759,699],[718,668,622,576,535,532,603,1063,1274,1469,1640,1764,1850,1893,1882,1815,1722,1375,1179,1077,994,913,845,778],[824,765,709,653,603,600,730,1257,1530,1769,1973,2118,2214,2253,2214,2099,1933,1553,1341,1229,1136,1046,969,893],[896,831,768,706,649,630,821,1403,1715,1988,2214,2377,2484,2524,2476,2333,2095,1679,1453,1332,1231,1134,1051,970],[924,857,793,728,669,635,810,1414,1743,2026,2265,2440,2559,2611,2577,2437,2191,1733,1496,1370,1267,1168,1083,999]],"lat":[[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17],[17,17,17,17,17,17,17,165,165,165,165,165,165,165,165,165,165,50,17,17,17,17,17,17]]},"oa":{"ls":12,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"South","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":12.959999999999999,"glass":3.24},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.07","name":"Meeting RM 2","level":"Level 2","ffl":5,"area":26,"height":4.5,"volume":117,"Tset":24,"RHset":55,"Theat":20,"peak":{"total":2806.8503881600004,"sensible":2256.8503881600004,"latent":550,"month":1,"hour":15},"sensible":2256.8503881600004,"latent":550,"heating":{"total":474.72,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585],[521,476,441,403,373,376,425,1311,1567,1775,1951,2071,2166,2236,2257,2221,2160,1495,1130,968,846,742,662,585]],"lat":[[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55],[55,55,55,55,55,55,55,550,550,550,550,550,550,550,550,550,550,165,55,55,55,55,55,55]]},"oa":{"ls":32.8,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"Interior","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.08","name":"Office","level":"Level 2","ffl":5,"area":103,"height":4.5,"volume":463.5,"Tset":24,"RHset":55,"Theat":20,"peak":{"total":8450.962658930363,"sensible":7130.9626589303625,"latent":1320,"month":4,"hour":15},"sensible":7130.9626589303625,"latent":1320,"heating":{"total":1140.3600000000001,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[1915,1768,1627,1489,1377,1357,1851,4901,5755,6255,6489,6632,6838,7005,7036,6909,6701,4672,3631,3191,2856,2555,2323,2102],[1940,1790,1646,1505,1390,1368,1937,5007,5872,6373,6594,6705,6902,7066,7095,6967,6758,4717,3671,3229,2891,2587,2353,2130],[1953,1800,1654,1512,1396,1373,2083,5122,5949,6420,6615,6735,6937,7099,7126,6995,6784,4745,3693,3248,2909,2604,2368,2144],[1953,1798,1651,1510,1395,1535,2225,5186,5955,6382,6573,6733,6943,7105,7131,7000,6788,4750,3698,3253,2913,2607,2371,2147],[1944,1789,1645,1504,1391,1619,2244,5158,5900,6317,6524,6707,6921,7085,7113,6984,6776,4741,3687,3242,2903,2598,2363,2139],[1940,1787,1643,1503,1390,1582,2194,5110,5862,6296,6517,6692,6905,7071,7101,6975,6770,4738,3681,3235,2896,2592,2357,2134],[1945,1792,1647,1507,1392,1512,2157,5106,5883,6335,6553,6706,6914,7079,7110,6983,6779,4745,3687,3241,2901,2597,2362,2138],[1951,1796,1651,1509,1394,1479,2172,5148,5934,6380,6579,6725,6933,7095,7123,6994,6784,4748,3693,3248,2908,2603,2368,2143],[1944,1789,1644,1503,1389,1496,2206,5174,5938,6352,6536,6710,6923,7085,7109,6975,6761,4728,3682,3238,2900,2595,2360,2136],[1924,1771,1628,1489,1377,1478,2166,5116,5857,6253,6449,6655,6876,7038,7061,6926,6710,4692,3650,3209,2872,2569,2336,2114],[1903,1754,1613,1477,1367,1385,2033,4993,5746,6163,6382,6594,6818,6983,7009,6876,6664,4653,3614,3176,2842,2541,2310,2090],[1899,1752,1613,1477,1367,1349,1905,4903,5704,6162,6395,6584,6802,6970,6999,6870,6661,4645,3606,3168,2835,2535,2305,2085]],"lat":[[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132],[132,132,132,132,132,132,132,1320,1320,1320,1320,1320,1320,1320,1320,1320,1320,396,132,132,132,132,132,132]]},"oa":{"ls":90.9,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"East","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":15.84,"glass":3.96},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"1.09","name":"Pressing area","level":"Level 1","ffl":0,"area":105,"height":4.5,"volume":472.5,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":31587.043226320013,"sensible":30187.043226320013,"latent":1400,"month":1,"hour":15},"sensible":30187.043226320013,"latent":1400,"heating":{"total":2110.44,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723],[7841,7240,6886,6603,6357,23565,24940,26180,27281,28147,28887,29444,29843,30116,30187,30007,29715,29321,28785,28366,28019,27678,10180,8723]],"lat":[[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280],[280,280,280,280,280,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,1400,280,280]]},"oa":{"ls":56.5,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"Interior","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"1.10","name":"RM Store","level":"Level 1","ffl":0,"area":166,"height":4.5,"volume":747,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":6733.089208942487,"sensible":6568.089208942487,"latent":165,"month":6,"hour":15},"sensible":6568.089208942487,"latent":165,"heating":{"total":1532.52,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[2095,1856,1667,1499,1359,2588,2890,3407,3986,4533,5033,5419,5744,5991,6099,6026,5870,5642,5250,4926,4640,4346,2848,2426],[2113,1873,1682,1512,1371,2599,2899,3415,3994,4541,5042,5428,5755,6004,6113,6043,5889,5663,5272,4950,4664,4369,2870,2445],[2136,1893,1700,1529,1386,2612,2911,3426,4005,4553,5056,5446,5776,6027,6139,6071,5918,5693,5303,4981,4694,4398,2897,2471],[2252,1999,1795,1614,1462,2679,2971,3483,4066,4625,5143,5545,5885,6144,6260,6195,6048,5830,5448,5131,4843,4542,3033,2597],[2482,2206,1981,1780,1610,2811,3089,3592,4174,4740,5273,5697,6062,6348,6492,6453,6329,6131,5762,5447,5152,4835,3307,2849],[2573,2289,2056,1847,1669,2864,3136,3634,4213,4780,5316,5746,6120,6415,6568,6539,6425,6234,5871,5561,5267,4947,3413,2948],[2496,2220,1995,1793,1621,2821,3097,3597,4174,4736,5266,5688,6052,6338,6482,6445,6323,6126,5761,5451,5161,4848,3321,2864],[2255,2002,1798,1617,1464,2681,2973,3484,4065,4623,5139,5541,5881,6140,6256,6191,6044,5827,5447,5130,4844,4544,3035,2600],[2127,1885,1693,1522,1379,2606,2906,3423,4004,4555,5061,5452,5783,6035,6147,6077,5922,5694,5301,4976,4687,4389,2888,2462],[2100,1861,1670,1502,1362,2590,2892,3410,3992,4543,5048,5439,5768,6018,6127,6055,5898,5666,5270,4943,4653,4356,2856,2432],[2085,1847,1658,1491,1352,2582,2885,3403,3984,4534,5038,5427,5755,6003,6110,6036,5877,5645,5248,4921,4632,4336,2838,2415],[2082,1845,1656,1490,1351,2581,2884,3401,3982,4530,5032,5418,5744,5991,6097,6023,5865,5634,5239,4914,4626,4332,2834,2412]],"lat":[[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33],[33,33,33,33,33,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,165,33,33]]},"oa":{"ls":49.8,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"North","wallAreaByDir":{"N":{"wall":43.199999999999996,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":0,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]},{"id":"2.11","name":"Screen cleaning","level":"Level 2","ffl":5,"area":30,"height":4.5,"volume":135,"Tset":25,"RHset":60,"Theat":20,"peak":{"total":2824.702564015677,"sensible":2404.702564015677,"latent":420,"month":4,"hour":20},"sensible":2404.702564015677,"latent":420,"heating":{"total":237.36,"profile":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"profile":{"sens":[[1130,1042,966,899,838,1637,1705,1786,1869,1945,2015,2073,2126,2174,2212,2242,2277,2316,2326,2327,2308,2267,1382,1242],[1168,1077,998,928,864,1660,1726,1804,1885,1960,2029,2087,2139,2187,2226,2257,2295,2339,2357,2364,2349,2310,1424,1282],[1195,1102,1020,948,882,1676,1740,1817,1897,1971,2040,2098,2151,2199,2240,2273,2315,2363,2384,2394,2381,2342,1455,1311],[1200,1105,1023,951,884,1678,1742,1819,1900,1976,2045,2104,2158,2207,2250,2286,2329,2377,2396,2405,2389,2349,1461,1316],[1188,1095,1014,942,877,1671,1736,1814,1896,1972,2043,2102,2156,2206,2248,2282,2322,2367,2384,2390,2374,2334,1447,1303],[1183,1091,1011,940,875,1670,1735,1813,1894,1971,2041,2100,2153,2201,2242,2273,2310,2351,2367,2375,2363,2325,1440,1298],[1191,1099,1018,947,881,1675,1739,1817,1898,1973,2043,2101,2153,2201,2240,2270,2307,2350,2367,2378,2368,2332,1447,1306],[1196,1102,1021,949,883,1676,1740,1818,1898,1974,2043,2102,2155,2203,2244,2277,2318,2364,2384,2394,2381,2342,1455,1312],[1188,1094,1012,941,875,1669,1734,1813,1894,1970,2040,2099,2153,2204,2249,2287,2332,2380,2397,2401,2382,2339,1449,1304],[1153,1062,983,914,851,1648,1716,1796,1879,1957,2028,2088,2143,2196,2243,2283,2328,2372,2381,2375,2350,2304,1413,1268],[1115,1027,952,886,826,1625,1696,1778,1862,1941,2013,2073,2128,2180,2226,2263,2303,2342,2344,2333,2306,2259,1370,1228],[1107,1020,946,881,821,1622,1692,1774,1858,1936,2007,2067,2121,2170,2212,2244,2280,2317,2320,2313,2289,2245,1358,1218]],"lat":[[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84],[84,84,84,84,84,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,420,84,84]]},"oa":{"ls":16.5,"source":"Template (Rp, Ra)"},"infiltration":0,"orientationGroup":"West","wallAreaByDir":{"N":{"wall":0,"glass":0},"NE":{"wall":0,"glass":0},"E":{"wall":0,"glass":0},"SE":{"wall":0,"glass":0},"S":{"wall":0,"glass":0},"SW":{"wall":0,"glass":0},"W":{"wall":22.05,"glass":0},"NW":{"wall":0,"glass":0}},"roofArea":0,"equipment":[]}]};
+
+/* ============================================================
+   Psychrometrics (ASHRAE Fundamentals 2021 Ch.1) and weather
+   ============================================================ */
+const D2R=Math.PI/180;
+const MDAY=[0,31,59,90,120,151,181,212,243,273,304,334];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MNV=["Th1","Th2","Th3","Th4","Th5","Th6","Th7","Th8","Th9","Th10","Th11","Th12"];
+/* Ch.14 Table 6: fraction of the daily range, hour 1 … 24 */
+const TFRAC=[0.88,0.92,0.95,0.98,1.00,0.98,0.91,0.74,0.55,0.38,0.23,0.13,0.05,0.00,0.00,0.06,0.14,0.24,0.39,0.50,0.59,0.68,0.75,0.82];
+function pAtm(z){ return 101.325*Math.pow(1-2.25577e-5*(z||0),5.2559); }                       // kPa, Ch.1 Eq.3
+function pws(t){ const T=t+273.15;                                                                 // kPa, Ch.1 Eq.5/6
+  if(t<0) return Math.exp(-5.6745359e3/T+6.3925247-9.677843e-3*T+6.2215701e-7*T*T+2.0747825e-9*T*T*T-9.484024e-13*T*T*T*T+4.1635019*Math.log(T))/1000;
+  return Math.exp(-5.8002206e3/T+1.3914993-4.8640239e-2*T+4.1764768e-5*T*T-1.4452093e-8*T*T*T+6.5459673*Math.log(T))/1000; }
+const W_p=(pw,p)=>0.621945*pw/(p-pw);
+function W_rh(t,rh,p){ return W_p(Math.max(0,rh)/100*pws(t),p); }
+function W_wb(t,twb,p){ const ws=W_p(pws(twb),p); return ((2501-2.326*twb)*ws-1.006*(t-twb))/(2501+1.86*t-4.186*twb); }
+function dewPoint(W,p){ const pw=W*p/(0.621945+W); let lo=-40,hi=60; for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(pws(m)>pw) hi=m; else lo=m; } return (lo+hi)/2; }
+function wbFromW(t,W,p){ let lo=-20,hi=t; for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(W_wb(t,m,p)>W) hi=m; else lo=m; } return (lo+hi)/2; }
+function rhFromW(t,W,p){ const pw=W*p/(0.621945+W); return 100*pw/pws(t); }
+
+/* ============================================================
+   State, storage, helpers
+   ============================================================ */
+const PREFIX="hvac-acsys-", SKEY=PREFIX+"state-v1";
+const num=(v,d)=>{ const n=typeof v==="number"?v:parseFloat(String(v==null?"":v).replace(/,/g,"")); return isFinite(n)?n:(d===undefined?NaN:d); };
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const f1=(v,d=1)=>isFinite(v)?(+v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"–";
+const $=id=>document.getElementById(id);
+let LANG="en";
+const t=(en,vi)=>LANG==="bi"&&vi&&vi!==en?en+" / "+vi:en;
+const tb=(en,vi)=>LANG==="bi"&&vi&&vi!==en?esc(en)+"<small>"+esc(vi)+"</small>":esc(en);
+function toast(msg){
+  let el=$("toast"); if(!el){ el=document.createElement("div"); el.id="toast";
+    el.style.cssText="position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#13405f;color:#fff;padding:8px 16px;border-radius:8px;font-size:.86rem;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .3s";
+    document.body.appendChild(el); }
+  el.textContent=msg; el.style.opacity="1"; clearTimeout(el.__t); el.__t=setTimeout(()=>{ el.style.opacity="0"; },2600);
+}
+const getP=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
+function setP(o,p,v){ const ks=p.split("."); let a=o; for(let i=0;i<ks.length-1;i++){ if(a[ks[i]]==null) a[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{}; a=a[ks[i]]; } a[ks[ks.length-1]]=v; }
+const rd2=v=>Math.round(v*100)/100;
+
+/* ---------- system and plant types ---------- */
+const TYPES={
+  fcuA:{n:"FCU + PAU (fresh air pre-treated)",vi:"FCU + PAU (gió tươi xử lý trước)",water:1,cat:"fcu",term:1},
+  fcuB:{n:"FCU, fresh air direct to the FCU",vi:"FCU, gió tươi cấp thẳng vào FCU",water:1,cat:"fcu",term:1},
+  vrf:{n:"VRF",vi:"VRF",dx:1,cat:"vrfIdu",term:1,odu:1},
+  split:{n:"Split (wall)",vi:"Máy lạnh treo tường",dx:1,cat:"split",term:1},
+  pkgA:{n:"Packaged unit, air-cooled",vi:"Máy lạnh tủ / packaged giải nhiệt gió",dx:1},
+  pkgW:{n:"Packaged unit, water-cooled",vi:"Máy packaged giải nhiệt nước",dx:1,cw:1},
+  crac:{n:"CRAC / CRAH (data rooms)",vi:"CRAC / CRAH (phòng dữ liệu)",crac:1},
+  ahu:{n:"AHU (from App 3)",vi:"AHU (từ App 3)",water:1,ext:1}
+};
+const PLANTS={wcc:{n:"Water-cooled chiller plant",vi:"Trạm chiller giải nhiệt nước",cop:5.6,cw:1},acc:{n:"Air-cooled chiller plant",vi:"Trạm chiller giải nhiệt gió",cop:3.1},
+  awhp2:{n:"Air-to-water heat pump, 2-pipe",vi:"Bơm nhiệt gió–nước, 2 ống",cop:3.0,heat:1},awhp4:{n:"Air-to-water heat pump, 4-pipe (multi-function)",vi:"Bơm nhiệt gió–nước, 4 ống (đa năng)",cop:3.0,heat:1,four:1}};
+/* ASHRAE 2023 Applications Ch.20 (data centres) — inlet air classes */
+const DC_CLASS={rec:{n:"Recommended (A1–A4)",lo:18,hi:27,dpLo:-9,dpHi:15,rh:70},H1:{n:"H1 (high density)",lo:18,hi:22,dpLo:-9,dpHi:15,rh:70},
+  A1:{n:"Allowable A1",lo:15,hi:32,dpLo:-12,dpHi:17,rh:80},A2:{n:"Allowable A2",lo:10,hi:35,dpLo:-12,dpHi:21,rh:80},A3:{n:"Allowable A3",lo:5,hi:40,dpLo:-12,dpHi:24,rh:85},A4:{n:"Allowable A4",lo:5,hi:45,dpLo:-12,dpHi:24,rh:90}};
+const EER_DEF={fcuA:4.0,fcuB:4.0,vrf:3.6,split:2.8,pkgA:2.9,pkgW:4.0,crac:3.2,ahu:4.0};
+
+function newSystem(type,o={}){ return Object.assign({id:uid(),tag:"",type,rooms:[],oaMode:"room",pauT:14,hrv:0,fan:5,duct:3,safety:10,minUnits:1,
+  ewt:7,lwt:12,capF:1,shr:0.75,eer:EER_DEF[type],plant:"",dcClass:"rec",dcCool:"dx",dcDT:12,red:1,n:1,sat:18,constKW:0},o); }
+function newPlant(type,o={}){ return Object.assign({id:uid(),name:"",type,n:2,standby:1,arr:"parallel",chwS:7,chwR:12,cwS:32,cwR:37,cop:PLANTS[type].cop,div:1,safety:5,
+  hS:45,hR:40,dhw:0,chwHead:250,cwHead:200,eta:0.7,approach:3.5,fam:"auto",nTower:"",stor:{on:0,strategy:"level",cs:22,ce:6,ps:17,pe:20,cf:0.65,kind:"ice",model:"1190C",tank:570,loss:3,dT:8}},o); }
+
+function sampleState(){
+  const L=SAMPLE_LOADS;
+  const id=n=>n;
+  const s={meta:{project:"Sample – garment factory",by:"",rev:"00",date:new Date().toISOString().slice(0,10),note:"Room loads from the App 9 sample"},
+    ui:{tab:"src",lang:"en",sys:0,plant:0,cmpRooms:[]},loads:null,useSample:1,ahus:[],systems:[],plants:[]};
+  const p=newPlant("wcc",{name:"CH-1 plant"}); s.plants.push(p);
+  s.systems.push(newSystem("fcuA",{tag:"FCU-L2",rooms:["2.02","2.04","2.05","2.06","2.07","2.08","2.11"],plant:p.id}));
+  s.systems.push(newSystem("fcuB",{tag:"FCU-L1",rooms:["1.03","1.09","1.10"],plant:p.id}));
+  s.systems.push(newSystem("pkgW",{tag:"PAC-PRT",rooms:["2.01"],n:8,plant:p.id}));
+  return s;
+}
+let S=null;
+function load(){ try{ const o=JSON.parse(localStorage.getItem(SKEY)||"null"); if(o&&o.systems) S=o; }catch(e){} if(!S) S=sampleState(); LANG=S.ui.lang||"en"; }
+let _sv=0; function save(){ clearTimeout(_sv); _sv=setTimeout(saveNow,250); }
+function saveNow(){ try{ localStorage.setItem(SKEY,JSON.stringify(S)); }catch(e){} try{ publish(); }catch(e){ console.error(e); } }
+let _cache=null; function dirty(){ _cache=null; }
+
+/* ---------- the room loads in use ---------- */
+function LOADS(){ return (!S.useSample&&S.loads)?S.loads:SAMPLE_LOADS; }
+function roomsAll(){ return LOADS().rooms||[]; }
+function roomById(id){ return roomsAll().find(r=>r.id===id)||null; }
+function app8Map(){ try{ const d=JSON.parse(localStorage.getItem("hvac-fresh-air-rooms-v1")||"null"); const m={}; (d&&d.rooms||[]).forEach(r=>{ m[String(r.id)]=r; m[String(r.name).toLowerCase()]=r; }); return m; }catch(e){ return {}; } }
+function app1Map(){ try{ const a=JSON.parse(localStorage.getItem("hvac-dewpoint-summary-v1")||"[]"); const m={}; (Array.isArray(a)?a:[]).forEach(r=>{ m[String(r.id)]=r; m[String(r.name||"").toLowerCase()]=r; }); return m; }catch(e){ return {}; } }
+
+/* ============================================================
+   UI helpers and event wiring
+   ============================================================ */
+function fi(label,path,o={}){
+  const v=getP(S,path); const val=v==null?"":v;
+  const unit=o.unit?`<em>${esc(o.unit)}</em>`:"";
+  const ph=o.ph!=null&&o.ph!==""?` placeholder="${esc(o.ph)}"`:"";
+  if(o.opts){ return `<label class="f${o.cls?" "+o.cls:""}"><span>${label}</span><select data-b="${path}"${o.n?' data-n="1"':""}>${o.opts.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(val)?" selected":""}>${esc(l)}</option>`).join("")}</select>${unit}</label>`; }
+  return `<label class="f${o.cls?" "+o.cls:""}"><span>${label}</span><input data-b="${path}"${o.n?' data-n="1" inputmode="decimal"':""} value="${esc(val)}"${ph}${o.ro?" readonly":""}>${unit}</label>`;
+}
+const opt=(arr)=>arr.map((x,i)=>Array.isArray(x)?x:[i,x]);
+function sec(title,body,extra){ return `<div class="sec"><h3>${title}<span class="sp"></span>${extra||""}</h3><div class="bd">${body}</div></div>`; }
+
+/* editable grid: cols [{k,h,n,opts,w,calc,ro}] over an array at path */
+function grid(path,cols,o={}){
+  const arr=getP(S,path)||[];
+  const head=`<tr>${o.noAct?"":`<th class="act"></th>`}${cols.map(c=>`<th${c.w?` style="min-width:${c.w}px"`:""}>${c.h}${c.u?`<small>${esc(c.u)}</small>`:""}</th>`).join("")}</tr>`;
+  const body=arr.map((row,i)=>`<tr${o.sel===i?' class="sel"':""}>${o.noAct?"":`<td class="act"><button class="ib" data-a="rowUp" data-p="${path}" data-i="${i}" title="Move up">▲</button><button class="ib" data-a="rowDn" data-p="${path}" data-i="${i}" title="Move down">▼</button><button class="ib" data-a="rowCp" data-p="${path}" data-i="${i}" title="Copy">⧉</button><button class="ib" data-a="rowDel" data-p="${path}" data-i="${i}" title="Delete">✕</button>${o.pick?`<button class="ib" data-a="${o.pick}" data-i="${i}" title="Open">↗</button>`:""}</td>`}${cols.map(c=>{
+      if(c.calc){ const v=c.calc(row,i); return `<td class="calc">${typeof v==="number"?f1(v,c.d??1):esc(v)}</td>`; }
+      const p=`${path}.${i}.${c.k}`, v=row[c.k]==null?"":row[c.k];
+      if(c.opts){ const op=typeof c.opts==="function"?c.opts(row):c.opts; return `<td><select data-b="${p}"${c.n?' data-n="1"':""}>${op.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`; }
+      return `<td class="${c.n?"num":""}"><input data-b="${p}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${c.ph?` placeholder="${esc(typeof c.ph==="function"?c.ph(row):c.ph)}"`:""} style="width:${c.iw||(c.n?70:140)}px"></td>`; }).join("")}</tr>`).join("");
+  return `<div class="tb"><table class="gr ed"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="hint">No rows yet.</td></tr>`}</tbody></table></div>`;
+}
+const ACT={};
+function rerender(){ renderTab(); }
+document.addEventListener("change",e=>{
+  const el=e.target; if(!el.dataset||!el.dataset.b) return;
+  let v=el.value; if(el.dataset.n){ v=v.trim()===""?"":num(v,""); }
+  setP(S,el.dataset.b,v);
+  if(el.dataset.b.startsWith("rooms.")&&/\.(L|W)$/.test(el.dataset.b)){ const i=+el.dataset.b.split(".")[1]; const r=S.rooms[i]; if(isFinite(num(r.L))&&isFinite(num(r.W))) r.area=+(num(r.L)*num(r.W)).toFixed(2); }
+  dirty(); save(); rerender();
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("[data-a]"); if(!b) return; const f=ACT[b.dataset.a]; if(f){ if(b.tagName!=="INPUT") e.preventDefault(); f(b); }
+});
+ACT.rowUp=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(i>0){ [a[i-1],a[i]]=[a[i],a[i-1]]; dirty(); save(); rerender(); } };
+ACT.rowDn=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(i<a.length-1){ [a[i+1],a[i]]=[a[i],a[i+1]]; dirty(); save(); rerender(); } };
+ACT.rowCp=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; const c=JSON.parse(JSON.stringify(a[i])); if(c.id) c.id=b.dataset.p==="rooms"||b.dataset.p==="equip"?uid():c.id+"-copy"; if(c.no) c.no=c.no+"-c"; a.splice(i+1,0,c); dirty(); save(); rerender(); };
+ACT.rowDel=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(!confirm("Delete this row?")) return; a.splice(i,1); if(b.dataset.p==="rooms") S.ui.sel=Math.max(0,Math.min(S.ui.sel,S.rooms.length-1)); dirty(); save(); rerender(); };
+ACT.addRow=b=>{ const a=getP(S,b.dataset.p)||(setP(S,b.dataset.p,[]),getP(S,b.dataset.p)); const tpl=b.dataset.tpl?JSON.parse(b.dataset.tpl):{}; if(b.dataset.p==="equip") tpl.id=uid(); a.push(tpl); dirty(); save(); rerender(); };
+ACT.tab=b=>{ S.ui.tab=b.dataset.v; save(); renderTab(); };
+ACT.sub=b=>{ S.ui[b.dataset.k]=b.dataset.v; save(); renderTab(); };
+ACT.lang=b=>{ LANG=S.ui.lang=b.dataset.v; save(); renderTab(); };
+
+/* ============================================================
+
+/* ============================================================
+   Engine: system coil loads hour by hour, terminal selection,
+   plant sizing and thermal storage
+   ============================================================ */
+const CP_W=4.18; // kJ/kg·K, water (ρ ≈ 1 kg/L)
+function pBar(){ return pAtm(num(LOADS().weather&&LOADS().weather.elev,0)); }
+function wx(m,h){ const w=LOADS().weather; const M=w&&w.months&&w.months[m]; return M?{T:M.DB[h],W:M.W[h],WB:M.WB[h]}:{T:33,W:0.02,WB:27}; }
+function oaOf(sys,r){
+  if(sys.oaMode==="none") return 0;
+  if(sys.oaMode==="app8"){ const m=app8Map(); const a=m[String(r.id)]||m[String(r.name).toLowerCase()]; const v=a?num(a.design,num(a.voz,num(a.vbz))):NaN; if(isFinite(v)) return v; }
+  return num(r.oa&&r.oa.ls,0);
+}
+function roomCond(r){ const p=pBar(), a=app1Map()[String(r.id)]; const T=num(r.Tset,24), RH=num(r.RHset,55); const W=W_rh(T,RH,p); return {T,RH,W,DP:dewPoint(W,p),app1:a||null}; }
+const Z=()=>Array.from({length:12},()=>new Array(24).fill(0));
+/* a system's hour-by-hour loads (W): room, OA at terminal, PAU, fan/duct; and per room terminal peaks */
+function runSystem(sys){
+  const T=TYPES[sys.type]||TYPES.fcuB, p=pBar(), rooms=(sys.rooms||[]).map(roomById).filter(Boolean);
+  const out={sys,rooms,roomS:Z(),roomL:Z(),oaS:Z(),oaL:Z(),pau:Z(),fan:Z(),tot:Z(),byGroup:{},per:[],oaLs:0};
+  const fanF=(num(sys.fan,0)+num(sys.duct,0))/100, hrv=Math.min(0.9,Math.max(0,num(sys.hrv,0)))/100*(sys.type==="vrf"?1:0)*100/100;
+  if(T.ext){ const q=num(sys.constKW,0)*1000; for(let m=0;m<12;m++) for(let h=0;h<24;h++){ out.tot[m][h]=q; out.roomS[m][h]=q; } out.peak={v:q,m:4,h:14}; out.nc=q; return out; }
+  rooms.forEach(r=>{
+    const c=roomCond(r), Q=T.crac?0:oaOf(sys,r); out.oaLs+=Q;
+    const g=r.orientationGroup||"Interior"; if(!out.byGroup[g]) out.byGroup[g]=Z();
+    const term={S:Z(),L:Z()};
+    for(let m=0;m<12;m++) for(let h=0;h<24;h++){
+      const s=num(r.profile.sens[m][h],0), l=num(r.profile.lat[m][h],0), o=wx(m,h);
+      let oS=0,oL=0,pau=0,tS=0,tL=0;
+      if(Q>0){
+        if(sys.type==="fcuA"){ const Tp=num(sys.pauT,14), Wp=Math.min(o.W,W_rh(Tp,95,p));
+          pau=1.23*Q*(o.T-Tp)+3010*Q*Math.max(0,o.W-Wp); tS=1.23*Q*(Tp-c.T); tL=3010*Q*(Wp-c.W); }
+        else { const e=sys.type==="vrf"?Math.min(0.9,num(sys.hrv,0)/100):0; oS=1.23*Q*(o.T-c.T)*(1-e); oL=3010*Q*(o.W-c.W)*(1-e); tS=oS; tL=oL; }
+      }
+      const fs=Math.max(0,s+tS)*fanF;
+      out.roomS[m][h]+=s; out.roomL[m][h]+=l; out.oaS[m][h]+=tS; out.oaL[m][h]+=tL; out.pau[m][h]+=Math.max(0,pau); out.fan[m][h]+=fs;
+      out.byGroup[g][m][h]+=s+l;
+      term.S[m][h]=Math.max(0,s+tS+fs); term.L[m][h]=Math.max(0,l+tL);
+    }
+    let pk={v:-1,m:0,h:0}; for(let m=0;m<12;m++) for(let h=0;h<24;h++){ const v=term.S[m][h]+term.L[m][h]; if(v>pk.v) pk={v,m,h}; }
+    out.per.push({r,c,Q,pk,S:term.S[pk.m][pk.h],L:term.L[pk.m][pk.h],Sroom:num(r.profile.sens[pk.m][pk.h],0)});
+  });
+  let pk={v:-1,m:0,h:0};
+  for(let m=0;m<12;m++) for(let h=0;h<24;h++){ const v=Math.max(0,out.roomS[m][h]+out.oaS[m][h]+out.fan[m][h])+Math.max(0,out.roomL[m][h]+out.oaL[m][h])+out.pau[m][h]; out.tot[m][h]=v; if(v>pk.v) pk={v,m,h}; }
+  out.peak=pk; out.nc=out.per.reduce((a,x)=>a+x.S+x.L,0)+(sys.type==="fcuA"?Math.max(...out.pau.flat()):0);
+  out.sel=selectUnits(sys,out); return out;
+}
+/* ---------- terminal / unit selection ---------- */
+function catRows(key){ const C=CAT[key]; return C.units.map(u=>Object.fromEntries(C.cols.map((k,i)=>[k,u[i]]))); }
+function pickUnit(list,reqT,reqS,capF,shr){ // smallest unit meeting total and sensible
+  return list.find(u=>u.kWt*capF>=reqT&&(u.kWs!=null?u.kWs*capF:u.kWt*capF*shr)>=reqS)||null; }
+function selectUnits(sys,o){
+  const T=TYPES[sys.type], sf=1+num(sys.safety,0)/100, capF=num(sys.capF,1), shr=num(sys.shr,0.75), rows=[];
+  if(T.term){
+    const list=catRows(T.cat), big=list[list.length-1];
+    o.per.forEach(x=>{
+      const reqT=(x.S+x.L)/1000*sf, reqS=x.S/1000*sf;
+      let n=Math.max(num(sys.minUnits,1),1), u=null;
+      while(n<200){ u=pickUnit(list,reqT/n,reqS/n,capF,shr); if(u) break; n++; }
+      const sens=u?(u.kWs!=null?u.kWs*capF:u.kWt*capF*shr):NaN, Ls=u?u.m3h/3.6:NaN;
+      const LAT=x.c.T-(x.S/n)/(1.23*Ls);
+      const wf=T.water?(u&&u.m3h_w!=null?u.m3h_w/3.6:(u.kWt*capF)/(CP_W*(num(sys.lwt,12)-num(sys.ewt,7)))):NaN;
+      const wDes=T.water?(x.S+x.L)/1000/n/(CP_W*(num(sys.lwt,12)-num(sys.ewt,7))):NaN;
+      rows.push({x,n,u,reqT,reqS,capT:u?u.kWt*capF:NaN,capS:sens,Ls,LAT,ok:LAT>=x.c.DP+1,wf,wDes});
+    });
+  }
+  let odu=null;
+  if(T.odu){ const req=o.peak.v/1000*sf, L=catRows("vrfOdu"), maxM=L[L.length-1];
+    const k=Math.max(1,Math.ceil(req/maxM.kWt)); const m=L.find(u=>u.kWt>=req/k)||maxM;
+    const idu=rows.reduce((a,r)=>a+(r.u?r.u.kWt*r.n:0),0), nIdu=rows.reduce((a,r)=>a+r.n,0);
+    odu={k,m,req,ratio:idu/(m.kWt*k)*100,nIdu,maxIdu:m.maxIdu*k}; }
+  let units=null;
+  if(sys.type==="pkgA"||sys.type==="pkgW"||sys.type==="crac"){
+    const n=Math.max(1,num(sys.n,1)), red=T.crac?Math.max(0,num(sys.red,1)):0, req=o.peak.v/1000*sf;
+    const each=Math.ceil(req/n/5)*5; const S=Math.max(...o.roomS.map((a,m)=>Math.max(...a.map((v,h)=>v+o.oaS[m][h]+o.fan[m][h]))))/1000*sf;
+    let dc=null;
+    if(T.crac){ const C=DC_CLASS[sys.dcClass]||DC_CLASS.rec, sat=num(sys.sat,C.lo); const Ls=S*1000/(1.23*num(sys.dcDT,12));
+      dc={C,sat,Ls,ok:sat>=C.lo&&sat<=C.hi,shr:S/req}; }
+    units={n,red,each,req,S,dc,airLs:T.crac?dc.Ls:S*1000/(1.23*10)};
+  }
+  return {rows,odu,units};
+}
+function SYS(){ if(_cache&&_cache.sys) return _cache.sys; _cache=_cache||{}; _cache.sys=S.systems.map(runSystem); return _cache.sys; }
+
+/* ---------- plants ---------- */
+function runPlant(pl){
+  const P=PLANTS[pl.type]||PLANTS.wcc, R=SYS().filter(o=>o.sys.plant===pl.id);
+  const load=Z(), rej=Z(); let heat=0;
+  R.forEach(o=>{ const T=TYPES[o.sys.type]; for(let m=0;m<12;m++) for(let h=0;h<24;h++){
+    if(T.water||(T.crac&&o.sys.dcCool==="chw")) load[m][h]+=o.tot[m][h]*num(pl.div,1);
+    else if(T.cw) rej[m][h]+=o.tot[m][h]*(1+1/num(o.sys.eer,4)); } });
+  if(P.heat) heat=R.reduce((a,o)=>a+o.rooms.reduce((b,r)=>b+num(r.heating&&r.heating.total,0),0),0)+num(pl.dhw,0)*1000;
+  let pk={v:0,m:0,h:0}; for(let m=0;m<12;m++) for(let h=0;h<24;h++){ if(load[m][h]>pk.v) pk={v:load[m][h],m,h}; }
+  const nc=R.filter(o=>TYPES[o.sys.type].water||o.sys.dcCool==="chw").reduce((a,o)=>a+o.nc,0);
+  const sf=1+num(pl.safety,0)/100, des=pk.v/1000*sf, n=Math.max(1,num(pl.n,1)), each=Math.ceil(des/n/10)*10;
+  const dT=num(pl.chwR,12)-num(pl.chwS,7), chw=des/(CP_W*dT);
+  const cop=num(pl.cop,P.cop), cwQ=P.cw?des*(1+1/cop):0, cwDT=num(pl.cwR,37)-num(pl.cwS,32), cw=P.cw?cwQ/(CP_W*cwDT):0;
+  let rejPk=0; for(let m=0;m<12;m++) for(let h=0;h<24;h++) rejPk=Math.max(rejPk,rej[m][h]);
+  const towerQ=cwQ+rejPk/1000*sf, towerL=towerQ/(CP_W*cwDT);
+  const pump=(Ls,kPa)=>Ls/1000*kPa*1000/num(pl.eta,0.7)/1000; // kW
+  const WBd=Math.max(...LOADS().weather.months.map(M=>Math.max(...M.WB)));
+  const st=storage(pl,load[pk.m].map(v=>v/1000));
+  const chSel=pickChiller(pl,each,n?chw/n:chw), twSel=towerQ>0?pickTower(pl,towerL*60,WBd,num(pl.cwR,37)-num(pl.cwS,32)):null;
+  return {chSel,twSel,pl,P,R,load,rej,pk,nc,des,n,each,dT,chw,cop,cwQ,cw,cwDT,towerQ,towerL,pChw:pump(chw,num(pl.chwHead,250)),pCw:P.cw||towerQ>0?pump(towerL,num(pl.cwHead,200)):0,
+    WBd,cwsMin:WBd+num(pl.approach,3.5),heat,elec:des/cop,st};
+}
+function PLN(){ if(_cache&&_cache.pl) return _cache.pl; SYS(); _cache.pl=S.plants.map(runPlant); return _cache.pl; }
+
+/* ---------- thermal storage on the design day (Trane ice-storage method) ---------- */
+function inWin(h,a,b){ a=((a%24)+24)%24; b=((b%24)+24)%24; return a<=b?(h>=a&&h<b):(h>=a||h<b); }
+function storage(pl,P){ // P: 24 hourly loads, kW (hour index 0 = 0:00–1:00)
+  const s=pl.stor||{}; if(!num(s.on,0)) return null;
+  const cf=Math.min(1,Math.max(0.3,num(s.cf,0.65))), C=[], D=[], O=[];
+  for(let h=0;h<24;h++){ if(inWin(h,num(s.cs,22),num(s.ce,6))) C.push(h); else { D.push(h); if(inWin(h,num(s.ps,17),num(s.pe,20))) O.push(h); } }
+  if(!C.length) return {err:"Charging window is empty."};
+  const day=P.reduce((a,v)=>a+v,0);
+  const need=X=>{ // storage discharge needed and charge available for chiller nominal X
+    let dis=0,chg=0; D.forEach(h=>{ const lim=s.strategy==="full"?0:(s.strategy==="demand"&&O.includes(h)?0:X); dis+=Math.max(0,P[h]-lim); });
+    C.forEach(h=>{ chg+=Math.max(0,X*cf-P[h]); dis+=Math.max(0,P[h]-X*cf); }); return {dis,chg}; };
+  let lo=0,hi=day/(C.length*cf)+Math.max(...P)+1; for(let i=0;i<80;i++){ const m=(lo+hi)/2, q=need(m); if(q.chg>=q.dis) hi=m; else lo=m; }
+  const X=hi, q=need(X), cap=q.dis*(1+num(s.loss,3)/100);
+  let unitKWh=num(s.tank,570), model="", vol=NaN;
+  if(s.kind==="ice"){ const M=CAT.ice.calmac.units.find(u=>u[0]===(s.model||"1190C"))||CAT.ice.calmac.units[4]; unitKWh=M[1]; model="CALMAC IceBank "+M[0]; }
+  else if(s.kind==="module"){ vol=cap/CAT.ice.ess.kwhm3; unitKWh=cap; model="ESS ice bank (custom)"; }
+  else { const dT=Math.max(3,num(s.dT,8)); vol=cap*3600/(4.18*dT*1000)/0.9; unitKWh=cap; model="Stratified CHW tank"; }
+  const tanks=Math.ceil(cap/Math.max(1,unitKWh));
+  // 48-hour run (two identical design days); inventory starts full at the end of charging
+  const hrs=[]; let inv=cap; const start=num(s.ce,6);
+  for(let k=0;k<96;k++){ const h=(start+k)%24, L=P[h]; let ch=0,toLoad=0,dis=0;
+    if(C.includes(h)){ const avail=X*cf; toLoad=Math.min(L,avail); ch=Math.min(avail-toLoad,(cap-inv)/(1-0)); if(L>avail){ dis=Math.min(L-avail,inv); } }
+    else { const lim=s.strategy==="full"?0:(s.strategy==="demand"&&O.includes(h)?0:X); toLoad=Math.min(L,lim); dis=Math.min(L-toLoad,inv); }
+    inv=Math.max(0,Math.min(cap,inv+ch-dis)); hrs.push({h,L,toLoad,dis,ch,inv,unmet:Math.max(0,L-toLoad-dis)}); }
+  const i0=((24-start)%24)+24, H48=hrs.slice(i0,i0+48); // second and third day, from 0:00
+  return {X,cf,cap,tanks,unitKWh,model,vol,day,dis:q.dis,C,D,O,H:H48,nonStor:Math.max(...P),saving:1-X/Math.max(...P)};
+}
+
+/* ---------- catalogue selection: chillers, towers ---------- */
+function pickChiller(pl,eachKW,flowEach){
+  const tons=eachKW/3.517, kind=pl.type==="wcc"?"wcc":pl.type==="acc"?"acc":"awhp";
+  const fams=CAT.chiller.filter(f=>f.plant===kind);
+  let list=pl.fam&&pl.fam!=="auto"?fams.filter(f=>f.fam===pl.fam):fams;
+  for(const f of (pl.fam&&pl.fam!=="auto"?list:list.slice().sort((a,b)=>(a.sizes?a.sizes[a.sizes.length-1]:a.range[1])-(b.sizes?b.sizes[b.sizes.length-1]:b.range[1])))){
+    if(f.sizes){ const i=f.sizes.findIndex(z=>z>=tons-0.01); if(i<0) continue; const z=f.sizes[i];
+      const fl=f.fmin?{min:f.fmin[i],max:f.fmax[i]}:null; return {f,model:f.fam+" "+String(z).padStart(3,"0"),tons:z,kW:z*3.517,flow:fl,flowOK:fl?flowEach>=fl.min&&flowEach<=fl.max:null}; }
+    if(f.range&&tons<=f.range[1]){ if(tons<f.range[0]&&!(pl.fam&&pl.fam!=="auto")) continue; const z=Math.max(f.range[0],Math.ceil(tons/25)*25); return {f,model:f.fam+" ≈ "+z+" t",tons:z,kW:z*3.517,flow:null,flowOK:null,below:tons<f.range[0]}; }
+  }
+  return {f:null,model:tons<120?"Below catalogue range ("+f1(tons,0)+" t)":"Above catalogue range",tons,kW:eachKW,flow:null,flowOK:null,below:tons<120};
+}
+function pickTower(pl,lpmTot,WB,range){
+  const T=CAT.tower, n=Math.max(1,num(pl.nTower,num(pl.n,1))), need=lpmTot/n;
+  const wb=Math.min(29,Math.max(27,WB)), cap=x=>wb<=28?x[2]+(x[3]-x[2])*(wb-27):x[3]+(x[4]-x[3])*(wb-28);
+  const u=T.units.find(x=>cap(x)>=need)||null;
+  return {n,need,u,cap:u?cap(u):NaN,WB,beyond:WB>29,rangeNote:Math.abs(range-5)>0.01};
+}
+
+/* ============================================================
+   Charts and system illustrations (SVG)
+   ============================================================ */
+const GCOL={North:"#4b8bbe",East:"#e9c46a",South:"#e08a2c",West:"#c4562a",Roof:"#8e6bbf",Interior:"#2a9d74","North-East":"#7fb2d9","South-East":"#f4a261","South-West":"#d1495b","North-West":"#5c7a99",
+  "Fresh air":"#9aa9b5","Fans & ducts":"#5c7a3a",PAU:"#b5179e"};
+const gcol=(k,i)=>GCOL[k]||["#1c5a85","#4b8bbe","#7fb2d9","#e08a2c","#c4562a","#8e6bbf","#2a9d74","#e9c46a"][i%8];
+/* stacked hourly bars, series: [{k, v:[24]}] in kW */
+function chartStack(series,o={}){
+  const W=760,H=300,L=54,R=14,T=26,B=44, n=24, tot=new Array(n).fill(0).map((_,h)=>series.reduce((a,s)=>a+Math.max(0,s.v[h]),0));
+  const neg=new Array(n).fill(0).map((_,h)=>series.reduce((a,s)=>a+Math.min(0,s.v[h]),0));
+  const hiV=Math.max(...tot,o.line?Math.max(...o.line.v):0,1), loV=Math.min(...neg,0), step=niceMax((hiV-loV)/4), ymax=Math.ceil(hiV/step)*step, ymin=loV<0?-Math.ceil(-loV/step)*step:0, sy=v=>T+(H-T-B)*(ymax-v)/(ymax-ymin), bw=(W-L-R)/n;
+  let g=`<svg viewBox="0 0 ${W} ${H}" class="c10" role="img">`;
+  for(let v=ymin;v<=ymax+1e-9;v+=step){ const y=sy(v); g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e6ecf1"/><text x="${L-6}" y="${y+4}" font-size="10" text-anchor="end" fill="#5a6a77">${f1(v,0)}</text>`; }
+  for(let h=0;h<n;h++){ let up=0,dn=0; series.forEach((s,i)=>{ const v=s.v[h]; if(!v) return; const y0=v>0?up:dn, y1=y0+v; if(v>0) up=y1; else dn=y1;
+      g+=`<rect x="${L+h*bw+1}" y="${sy(Math.max(y0,y1))}" width="${bw-2}" height="${Math.abs(sy(y0)-sy(y1))}" fill="${s.c||gcol(s.k,i)}"><title>${esc(s.k)} · ${h+1}:00 · ${f1(v,1)} kW</title></rect>`; });
+    if(h%2===0) g+=`<text x="${L+h*bw+bw/2}" y="${H-B+14}" font-size="10" text-anchor="middle" fill="#5a6a77">${(o.lab?o.lab(h):h+1)}</text>`; }
+  if(o.line){ const pts=o.line.v.map((v,h)=>`${L+h*bw+bw/2},${sy(v)}`).join(" "); g+=`<polyline points="${pts}" fill="none" stroke="${o.line.c||"#13212c"}" stroke-width="2"/>`; }
+  g+=`<line x1="${L}" x2="${W-R}" y1="${sy(0)}" y2="${sy(0)}" stroke="#9fb3c2"/><text x="12" y="${T-10}" font-size="10" fill="#5a6a77">${esc(o.yl||"kW")}</text><text x="${(W+L)/2}" y="${H-8}" font-size="10" text-anchor="middle" fill="#5a6a77">${esc(o.xl||"Hour")}</text>`;
+  return g+`</svg><div class="lgd">${series.map((s,i)=>`<span><i style="background:${s.c||gcol(s.k,i)}"></i>${esc(s.k)}</span>`).join("")}${o.line?`<span><i style="background:${o.line.c||"#13212c"};height:3px"></i>${esc(o.line.k)}</span>`:""}</div>`;
+}
+function niceMax(v){ if(!(v>0)) return 1; const e=Math.pow(10,Math.floor(Math.log10(v))), f=v/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+/* 48-hour thermal storage chart */
+function chartStorage(st){
+  const n=48,W=860,H=320,L=54,R=54,T=26,B=44;
+  const ymax=niceMax(Math.max(...st.H.map(x=>Math.max(x.L,x.toLoad+x.ch)),1)), sy=v=>T+(H-T-B)*(ymax-v)/ymax, bw=(W-L-R)/n, sp=v=>T+(H-T-B)*(1-v);
+  let g=`<svg viewBox="0 0 ${W} ${H}" class="c10">`;
+  for(let k=0;k<=4;k++){ const v=ymax*k/4,y=sy(v); g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e6ecf1"/><text x="${L-6}" y="${y+4}" font-size="10" text-anchor="end" fill="#5a6a77">${f1(v,0)}</text><text x="${W-R+6}" y="${y+4}" font-size="10" fill="#8e6bbf">${k*25}%</text>`; }
+  st.H.forEach((x,i)=>{ const X=L+i*bw+1, w=bw-2; let y=0;
+    const bar=(v,c,lab)=>{ if(v<=0) return; g+=`<rect x="${X}" y="${sy(y+v)}" width="${w}" height="${sy(y)-sy(y+v)}" fill="${c}"><title>${lab} · ${x.h}:00–${x.h+1}:00 · ${f1(v,0)} kW</title></rect>`; y+=v; };
+    if(st.C.includes(x.h)) g+=`<rect x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" fill="#eef4fb"/>`;
+    bar(x.toLoad,"#1c5a85","Chiller → load"); bar(x.dis,"#2a9d74","Storage → load"); bar(x.ch,"#7fb2d9","Chiller → charging storage"); if(x.unmet>0.5) bar(x.unmet,"#d1495b","Not met");
+    if(i%3===0) g+=`<text x="${L+i*bw+bw/2}" y="${H-B+14}" font-size="10" text-anchor="middle" fill="#5a6a77">${x.h}</text>`; });
+  g+=`<polyline points="${st.H.map((x,i)=>`${L+i*bw+bw/2},${sy(x.L)}`).join(" ")}" fill="none" stroke="#13212c" stroke-width="1.6"/>`;
+  g+=`<polyline points="${st.H.map((x,i)=>`${L+i*bw+bw/2},${sp(st.cap?x.inv/st.cap:0)}`).join(" ")}" fill="none" stroke="#8e6bbf" stroke-width="2.2" stroke-dasharray="6 3"/>`;
+  g+=`<line x1="${L+24*bw}" x2="${L+24*bw}" y1="${T}" y2="${H-B}" stroke="#9fb3c2" stroke-dasharray="3 3"/><text x="${L+12*bw}" y="${T-8}" font-size="11" text-anchor="middle" fill="#33475b">Design day 1</text><text x="${L+36*bw}" y="${T-8}" font-size="11" text-anchor="middle" fill="#33475b">Design day 2</text>`;
+  g+=`<text x="12" y="${T-10}" font-size="10" fill="#5a6a77">kW</text><text x="${W-12}" y="${T-10}" font-size="10" text-anchor="end" fill="#8e6bbf">Inventory</text><text x="${(W+L)/2}" y="${H-8}" font-size="10" text-anchor="middle" fill="#5a6a77">Hour of day (shaded = charging window)</text></svg>`;
+  return g+`<div class="lgd"><span><i style="background:#1c5a85"></i>Chiller → load</span><span><i style="background:#2a9d74"></i>Storage → load</span><span><i style="background:#7fb2d9"></i>Chiller → charging</span><span><i style="background:#13212c;height:3px"></i>Cooling load</span><span><i style="background:#8e6bbf;height:3px"></i>Storage inventory, %</span></div>`;
+}
+
+/* ---------- illustrations (flat style, after the Trane system diagrams) ---------- */
+const IC={pipeS:"#1c6fb5",pipeR:"#d1495b",cw:"#2a9d74",ref:"#e08a2c",air:"#7fb2d9",box:"#f3f6f9",ln:"#33475b"};
+function box(x,y,w,h,t,sub,fill){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${fill||IC.box}" stroke="${IC.ln}" stroke-width="1.4"/><text x="${x+w/2}" y="${y+h/2+(sub?-3:4)}" font-size="11" font-weight="700" text-anchor="middle" fill="#13212c">${t}</text>${sub?`<text x="${x+w/2}" y="${y+h/2+11}" font-size="9.5" text-anchor="middle" fill="#5a6a77">${sub}</text>`:""}`; }
+function pipe(pts,c,w){ return `<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${c}" stroke-width="${w||3}" stroke-linejoin="round"/>`; }
+function pump(x,y){ return `<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="${IC.ln}" stroke-width="1.4"/><path d="M${x-5} ${y+4} L${x+6} ${y} L${x-5} ${y-4} Z" fill="${IC.ln}"/>`; }
+function fanIcon(x,y){ return `<circle cx="${x}" cy="${y}" r="10" fill="#fff" stroke="${IC.ln}"/><path d="M${x} ${y} l7 -4 M${x} ${y} l-7 -4 M${x} ${y} l0 8" stroke="${IC.ln}" stroke-width="2"/>`; }
+function room(x,y,w,h,t){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#9fb3c2" stroke-dasharray="4 3"/><text x="${x+6}" y="${y+14}" font-size="10" fill="#5a6a77">${t}</text>`; }
+function illus(type,o={}){
+  let g=""; const W=720,H=260;
+  if(type==="fcuA"||type==="fcuB"||type==="ahu"){
+    g+=box(20,96,110,58,"Chiller","CHW "+(o.s||7)+" / "+(o.r||12)+" °C","#e8f1fa")+pump(160,110)+pipe([[130,110],[151,110]],IC.pipeS)+pipe([[169,110],[200,110],[200,40],[640,40]],IC.pipeS)+pipe([[640,60],[220,60],[220,140],[130,140]],IC.pipeR);
+    [0,1,2].forEach(i=>{ const x=300+i*120; g+=room(x-30,120,110,110,"Room "+(i+1))+box(x-10,80,70,30,"FCU","")+pipe([[x+10,40],[x+10,80]],IC.pipeS,2)+pipe([[x+40,80],[x+40,60]],IC.pipeR,2)+`<path d="M${x+25} 112 l0 28" stroke="${IC.air}" stroke-width="3" marker-end="url(#ar)"/>`; });
+    if(type==="fcuA") g+=box(610,150,90,46,"PAU","OA → "+(o.pau||14)+" °C","#fdf0e3")+pipe([[610,173],[560,173],[560,210],[300,210]],IC.air,4)+`<text x="440" y="226" font-size="10" fill="#5a6a77">Treated fresh air to each room</text>`;
+    else if(type==="fcuB") g+=`<path d="M690 100 L620 100 L620 160 L420 160" fill="none" stroke="${IC.air}" stroke-width="4" stroke-dasharray="6 4"/><text x="560" y="176" font-size="10" fill="#5a6a77">Fresh air ducted to each FCU return</text>`;
+    g+=`<text x="20" y="30" font-size="12" font-weight="700" fill="#13212c">${type==="ahu"?"AHU on the chilled-water plant":type==="fcuA"?"Fan coils + pre-treated fresh air (PAU)":"Fan coils, fresh air direct to the FCU"}</text>`;
+  } else if(type==="vrf"){
+    g+=box(30,90,120,70,"VRF outdoor","modules","#fdf0e3")+pipe([[150,115],[640,115]],IC.ref,3)+pipe([[150,135],[640,135]],IC.ref,2);
+    [0,1,2,3].forEach(i=>{ const x=230+i*110; g+=`<rect x="${x-4}" y="110" width="8" height="30" fill="${IC.ref}"/>`+room(x-45,160,96,80,"Room "+(i+1))+box(x-30,160,60,26,"IDU","")+pipe([[x,140],[x,160]],IC.ref,2); });
+    g+=`<text x="20" y="30" font-size="12" font-weight="700" fill="#13212c">VRF: one refrigerant circuit, branch joints to indoor units</text><text x="160" y="105" font-size="10" fill="#5a6a77">Liquid / gas lines</text>`;
+  } else if(type==="split"){
+    [0,1,2].forEach(i=>{ const x=80+i*220; g+=room(x,70,170,160,"Room "+(i+1))+box(x+40,84,90,26,"Indoor","")+box(x+60,20,70,34,"Outdoor","","#fdf0e3")+pipe([[x+95,54],[x+95,84]],IC.ref,2); });
+    g+=`<text x="20" y="250" font-size="12" font-weight="700" fill="#13212c">Split units: one outdoor unit per indoor unit</text>`;
+  } else if(type==="pkgA"||type==="pkgW"){
+    g+=box(40,90,150,80,"Packaged unit",type==="pkgW"?"water-cooled condenser":"air-cooled condenser","#fdf0e3")+fanIcon(170,110);
+    g+=pipe([[190,110],[640,110]],IC.air,8)+pipe([[640,170],[190,170]],"#c9d6e1",8); [0,1,2].forEach(i=>g+=`<path d="M${300+i*130} 114 l0 40" stroke="${IC.air}" stroke-width="3" marker-end="url(#ar)"/>`);
+    g+=room(240,150,420,90,"Conditioned space (supply and return ducts)");
+    if(type==="pkgW") g+=box(40,10,120,46,"Cooling tower","","#e3f5ee")+pipe([[70,56],[70,90]],IC.cw,3)+pipe([[130,90],[130,56]],IC.pipeR,3);
+    g+=`<text x="260" y="30" font-size="12" font-weight="700" fill="#13212c">${type==="pkgW"?"Water-cooled packaged unit with cooling tower":"Air-cooled packaged unit, ducted"}</text>`;
+  } else if(type==="crac"){
+    g+=`<rect x="40" y="200" width="640" height="30" fill="#eef4fb" stroke="#9fb3c2"/><text x="360" y="219" font-size="10" text-anchor="middle" fill="#5a6a77">Raised floor plenum — cold supply</text>`;
+    [0,1].forEach(i=>g+=box(50+i*590,90,70,110,"CRAC","",o.cool==="chw"?"#e8f1fa":"#fdf0e3"));
+    [0,1,2,3].forEach(i=>{ const x=200+i*110; g+=`<rect x="${x}" y="100" width="40" height="100" fill="#d7dee5" stroke="${IC.ln}"/><text x="${x+20}" y="155" font-size="9" text-anchor="middle" transform="rotate(-90 ${x+20} 155)">Rack</text>`;
+      g+=`<path d="M${x+55} 198 l0 -60" stroke="${IC.air}" stroke-width="3" marker-end="url(#ar)"/>`; if(i<3) g+=`<path d="M${x+75} 100 l0 -30" stroke="#e08a2c" stroke-width="3" marker-end="url(#ar)"/>`; });
+    g+=`<text x="20" y="30" font-size="12" font-weight="700" fill="#13212c">CRAC / CRAH: cold aisle from the floor, hot aisle back to the units</text><text x="380" y="62" font-size="10" fill="#c4562a">Hot aisle return</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" class="illus"><defs><marker id="ar" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${IC.air}"/></marker></defs>${g}</svg>`;
+}
+function illusPlant(pl,o){
+  const P=PLANTS[pl.type], n=Math.max(1,num(pl.n,1))+Math.max(0,num(pl.standby,0)), ser=pl.arr==="series"; let g=""; const W=760,H=300;
+  g+=`<text x="16" y="24" font-size="12" font-weight="700" fill="#13212c">${esc(P.n)} · ${ser?"series":"parallel"} · ${n} unit${n>1?"s":""}${num(pl.standby,0)?" (incl. "+pl.standby+" standby)":""}${o&&o.st?" · thermal storage":""}</text>`;
+  const k=Math.min(n,4);
+  if(ser){ for(let i=0;i<Math.min(2,k);i++) g+=box(180+i*170,110,130,60,"Chiller "+(i+1),i?"downstream":"upstream","#e8f1fa"); g+=pipe([[80,140],[180,140]],IC.pipeR)+pipe([[310,140],[350,140]],"#7d5ba6")+pipe([[480,140],[560,140]],IC.pipeS); }
+  else { for(let i=0;i<k;i++){ const y=50+i*58; g+=box(250,y,130,46,"Chiller "+(i+1)+(i>=num(pl.n,1)?" (standby)":""),"","#e8f1fa")+pump(210,y+23)+pipe([[150,y+23],[201,y+23]],IC.pipeR,2)+pipe([[219,y+23],[250,y+23]],IC.pipeR,2)+pipe([[380,y+23],[470,y+23]],IC.pipeS,2); }
+    g+=pipe([[150,73],[150,50+(k-1)*58+23]],IC.pipeR,4)+pipe([[470,73],[470,50+(k-1)*58+23]],IC.pipeS,4)+pipe([[470,140],[560,140]],IC.pipeS)+pipe([[80,140],[150,140]],IC.pipeR); }
+  g+=box(560,110,150,60,"Load","AHU / FCU coils","#fff")+`<text x="512" y="132" font-size="10" fill="${IC.pipeS}">${pl.chwS} °C</text><text x="96" y="132" font-size="10" fill="${IC.pipeR}">${pl.chwR} °C</text>`;
+  if(P.cw) g+=box(250,240,130,44,"Cooling tower","CW "+pl.cwS+" / "+pl.cwR+" °C","#e3f5ee")+pipe([[300,240],[300,215]],IC.cw,3);
+  if(P.heat) g+=box(560,210,150,50,P.four?"Heating loop (4-pipe)":"Heating (change-over)","HW "+pl.hS+" / "+pl.hR+" °C","#fdecea");
+  if(o&&o.st) g+=box(40,210,120,60,o.st.kind==="chw"?"CHW tank":"Ice storage",o.st.kind==="ice"?"tank (coil)":o.st.kind==="module"?"modules":"stratified","#eef0fb")+pipe([[100,210],[100,140]],"#8e6bbf",3);
+  return `<svg viewBox="0 0 ${W} ${H}" class="illus">${g}</svg>`;
+}
+
+/* ============================================================
+   Views
+   ============================================================ */
+const MNl=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const kw=v=>f1(v/1000,1);
+const EST=`<span class="est">Estimate</span>`;
+function sysName(o){ return (o.sys.tag||"(no tag)")+" · "+TYPES[o.sys.type].n; }
+function roomSys(id){ return S.systems.filter(s=>(s.rooms||[]).includes(id)); }
+
+/* ---------- 1 · Sources ---------- */
+function vSrc(){
+  const L=LOADS(), a8=app8Map(), a1=app1Map(); let a3=[]; try{ a3=JSON.parse(localStorage.getItem("hvac-ahu-summary-v1")||"[]"); }catch(e){}
+  let live=null; try{ live=JSON.parse(localStorage.getItem("hvac-spaceload-v1")||"null"); }catch(e){}
+  const st=`<div class="cards">
+    <div class="card"><b>App 9 · Space load</b><p>${S.useSample?"Using the built-in sample (App 9 sample project).":"Using "+esc((S.loads&&S.loads.source&&S.loads.source.project)||"imported loads")+" · saved "+esc((S.loads&&S.loads.savedAt||"").slice(0,16).replace("T"," "))}</p>
+      <p class="hint">${live?`Loads published by App 9 in this browser: ${esc(live.source&&live.source.project||"")} · ${live.rooms.length} rooms · ${esc((live.savedAt||"").slice(0,16).replace("T"," "))}`:"No loads published by App 9 in this browser yet."}</p>
+      <div class="row"><button class="btn sm" data-a="impLive"${live?"":" disabled"}>Use App 9 loads (this browser)</button><button class="btn sm" data-a="impFile">Open loads file (.json)</button><button class="btn sm" data-a="useSample">Use sample</button></div></div>
+    <div class="card"><b>App 8 · Fresh air</b><p>${Object.keys(a8).length?Object.keys(a8).length/2+" rooms published":"Nothing published in this browser"}.</p><p class="hint">Pick “App 8” as the fresh-air source of a system to use the App 8 design rate; otherwise the App 9 room rate (Rp, Ra) is used.</p></div>
+    <div class="card"><b>App 1 · Dew point</b><p>${Object.keys(a1).length?Object.keys(a1).length/2+" rooms":"No rows"} in this browser.</p><p class="hint">Room conditions come from App 9 (which links App 1); the dew point decides the supply-air minimum (LAT ≥ dew point + 1 K).</p></div>
+    <div class="card"><b>App 3 · AHU</b><p>${Array.isArray(a3)&&a3.length?a3.length+" AHU rows":"No AHU rows"} in this browser.</p><div class="row"><button class="btn sm" data-a="impAhu"${Array.isArray(a3)&&a3.length?"":" disabled"}>Add AHUs as systems</button></div><p class="hint">Each AHU becomes a constant chilled-water load (cooling coil total + pre/post coils) on the plant you choose.</p></div></div>`;
+  const W=L.weather||{}; const pk=(W.months||[]).map((M,m)=>[m,Math.max(...M.DB),Math.max(...M.WB)]);
+  const rows=roomsAll().map(r=>{ const c=roomCond(r), ss=roomSys(r.id); return `<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.name)}</td><td>${esc(r.level||"")}</td><td class="num">${f1(r.area,1)}</td><td class="num">${f1(c.T,1)} / ${f1(c.RH,0)}</td><td class="num">${f1(c.DP,1)}</td><td class="num">${kw(r.peak.total)}</td><td class="num">${kw(r.peak.sensible)}</td><td class="num">${MNl[r.peak.month-1]} ${r.peak.hour}:00</td><td class="num">${f1(num(r.oa&&r.oa.ls,0),1)}</td><td>${esc(r.orientationGroup||"")}</td><td>${ss.length?ss.map(s=>esc(s.tag||TYPES[s.type].n)).join(", "):`<span class="warn">not assigned</span>`}</td></tr>`; }).join("");
+  return sec("Data sources",st)+sec(`Rooms (${roomsAll().length}) · weather ${esc(L.project&&L.project.station||"")}`,`<div class="tb"><table class="gr sum"><thead><tr><th>Room</th><th>Name</th><th>Level</th><th>Area<small>m²</small></th><th>Set point<small>°C / %RH</small></th><th>Dew point<small>°C</small></th><th>Peak total<small>kW</small></th><th>Peak sensible<small>kW</small></th><th>Peak at</th><th>Fresh air (App 9)<small>L/s</small></th><th>Orientation</th><th>System</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint">Weather: monthly design days from App 9 (basis ${esc(L.project&&L.project.monthlyBasis||"")} %). Highest DB ${f1(Math.max(...pk.map(x=>x[1])),1)} °C, highest WB ${f1(Math.max(...pk.map(x=>x[2])),1)} °C.</p>`);
+}
+ACT.impLive=()=>{ try{ const d=JSON.parse(localStorage.getItem("hvac-spaceload-v1")); if(!d||!d.rooms) throw 0; S.loads=d; S.useSample=0; dirty(); saveNow(); renderTab(); toast(d.rooms.length+" rooms loaded from App 9"); }catch(e){ toast("No App 9 loads in this browser"); } };
+ACT.useSample=()=>{ S.useSample=1; dirty(); saveNow(); renderTab(); };
+ACT.impFile=()=>{ const f=document.createElement("input"); f.type="file"; f.accept=".json"; f.onchange=async()=>{ try{ const d=JSON.parse(await f.files[0].text()); if(!d.rooms||d.schema!=="hvac-spaceload") throw new Error("Not an App 9 loads file"); S.loads=d; S.useSample=0; dirty(); saveNow(); renderTab(); toast(d.rooms.length+" rooms loaded"); }catch(e){ toast(e.message||"Could not read the file"); } }; f.click(); };
+ACT.impAhu=()=>{ let a=[]; try{ a=JSON.parse(localStorage.getItem("hvac-ahu-summary-v1")||"[]"); }catch(e){} let n=0;
+  a.forEach(r=>{ const tag=r.tag||r.ahu||r.id||"AHU"; if(S.systems.some(s=>s.type==="ahu"&&s.tag===tag)) return; const q=num(r.qTot,0)+num(r.pcQ,0)+num(r.poQ,0); S.systems.push(newSystem("ahu",{tag,constKW:+q.toFixed(1),plant:S.plants[0]?S.plants[0].id:""})); n++; });
+  dirty(); save(); renderTab(); toast(n+" AHUs added"); };
+
+/* ---------- 2 · Systems ---------- */
+function vSys(){
+  const R=SYS(), i=Math.min(S.ui.sys||0,S.systems.length-1);
+  const list=`<div class="slist">${R.map((o,k)=>`<button class="sitem${k===i?" on":""}" data-a="pickSys" data-i="${k}"><b>${esc(o.sys.tag||"(no tag)")}</b><span>${esc(TYPES[o.sys.type].n)}</span><em>${kw(o.peak.v)} kW · ${o.rooms.length} rooms</em></button>`).join("")}
+    <div class="row" style="margin-top:8px"><select id="newType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select><button class="btn sm" data-a="addSys">+ Add system</button></div></div>`;
+  if(i<0) return sec("Systems",list+`<p class="hint">Add a system, then tick its rooms.</p>`);
+  const o=R[i], s=o.sys, T=TYPES[s.type], p=`systems.${i}`;
+  const f=[fi("Tag",p+".tag"),fi("Type",p+".type",{opts:Object.entries(TYPES).map(([k,v])=>[k,v.n])})];
+  if(!T.ext&&!T.crac) f.push(fi("Fresh air source",p+".oaMode",{opts:[["room","App 9 room rate"],["app8","App 8 design rate"],["none","No fresh air in this system"]]}));
+  if(s.type==="fcuA") f.push(fi("PAU off-coil DB",p+".pauT",{n:1,unit:"°C"}));
+  if(s.type==="vrf") f.push(fi("Heat recovery (HRV) effectiveness",p+".hrv",{n:1,unit:"%"}));
+  if(!T.ext) f.push(fi("Fan heat",p+".fan",{n:1,unit:"% of sens."}),fi("Duct gain",p+".duct",{n:1,unit:"%"}),fi("Safety factor",p+".safety",{n:1,unit:"%"}));
+  if(T.term) f.push(fi("Min. units per room",p+".minUnits",{n:1}),fi("Capacity factor vs catalogue",p+".capF",{n:1,ph:"1.0"}));
+  if(T.term&&!T.water) f.push(fi("SHR assumed (no sensible in catalogue)",p+".shr",{n:1}));
+  if(T.water) f.push(fi("CHW EWT",p+".ewt",{n:1,unit:"°C"}),fi("CHW LWT",p+".lwt",{n:1,unit:"°C"}));
+  if(s.type==="pkgA"||s.type==="pkgW"||T.crac) f.push(fi("Duty units",p+".n",{n:1}));
+  if(T.crac) f.push(fi("Standby units",p+".red",{n:1}),fi("Cooling",p+".dcCool",{opts:[["dx","DX (CRAC)"],["chw","Chilled water (CRAH)"]]}),fi("Inlet class (ASHRAE 2023 Appl. Ch.20)",p+".dcClass",{opts:Object.entries(DC_CLASS).map(([k,v])=>[k,v.n+" "+v.lo+"–"+v.hi+" °C"])}),fi("Supply air",p+".sat",{n:1,unit:"°C"}),fi("Air ΔT (hot − cold aisle)",p+".dcDT",{n:1,unit:"K"}));
+  if(T.dx||T.crac) f.push(fi("EER at design",p+".eer",{n:1}));
+  if(T.ext) f.push(fi("Coil load (constant)",p+".constKW",{n:1,unit:"kW"}));
+  if(T.water||T.cw||(T.crac&&s.dcCool==="chw")) f.push(fi(T.cw?"Condenser water from plant":"Chilled water from plant",p+".plant",{opts:[["","—"],...S.plants.map(q=>[q.id,q.name||PLANTS[q.type].n])]}));
+  const acts=`<button class="btn sm" data-a="dupSys">⧉ Duplicate</button><button class="btn sm" data-a="delSys">✕ Delete</button>`;
+  // room assignment tree by level
+  const lv={}; roomsAll().forEach(r=>(lv[r.level||"—"]=lv[r.level||"—"]||[]).push(r));
+  const tree=T.ext?"":Object.entries(lv).map(([L,rs])=>`<details open><summary><label><input type="checkbox" data-a="lvAll" data-l="${esc(L)}"${rs.every(r=>s.rooms.includes(r.id))?" checked":""}> <b>${esc(L)}</b></label></summary>${rs.map(r=>{ const other=roomSys(r.id).filter(x=>x!==s); return `<label class="ck"><input type="checkbox" data-a="rmTog" data-id="${esc(r.id)}"${s.rooms.includes(r.id)?" checked":""}> ${esc(r.id)} ${esc(r.name)} <em>${kw(r.peak.total)} kW</em>${other.length?(s.rooms.includes(r.id)?` <span class="warn">also in ${esc(other.map(x=>x.tag).join(", "))}</span>`:` <span class="hint">in ${esc(other.map(x=>x.tag).join(", "))}</span>`):""}</label>`; }).join("")}</details>`).join("");
+  // results
+  const m=o.peak.m, grp=Object.keys(o.byGroup);
+  const series=[...grp.map(g=>({k:g,v:o.byGroup[g][m].map(v=>v/1000)})),{k:"Fresh air",v:o.oaS[m].map((v,h)=>(v+o.oaL[m][h])/1000)},{k:"Fans & ducts",v:o.fan[m].map(v=>v/1000)}];
+  if(s.type==="fcuA") series.push({k:"PAU",v:o.pau[m].map(v=>v/1000)});
+  const tiles=`<div class="tiles"><div><span>Block peak (coincident)</span><b>${kw(o.peak.v)} kW</b><em>${MNl[o.peak.m]} ${o.peak.h+1}:00</em></div><div><span>Σ room peaks at terminals</span><b>${kw(o.nc)} kW</b><em>non-coincident${o.nc>0?" · diversity "+f1(o.peak.v/o.nc,2):""}</em></div><div><span>Fresh air</span><b>${f1(o.oaLs,0)} L/s</b><em>${esc({room:"App 9",app8:"App 8",none:"none"}[s.oaMode]||"")}</em></div>${T.water?`<div><span>CHW flow at block</span><b>${f1(o.peak.v/1000/(CP_W*(num(s.lwt,12)-num(s.ewt,7))),2)} L/s</b><em>${s.ewt}/${s.lwt} °C</em></div>`:""}</div>`;
+  const chart=sec(`Hourly block load · ${MNl[m]} (peak month) · stacked by orientation group`,chartStack(series,{yl:"kW"})+`<p class="hint">Room loads are grouped by each room's main exposure from App 9; fresh air and fan/duct gains are added at the coil. Bars are coil loads, hour by hour (non-coincident room peaks are not added).</p>`);
+  return sec("Systems",`<div class="sgrid">${list}<div>${sec(`${esc(s.tag||"System")} · ${esc(T.n)}`,`<div class="kv">${f.join("")}</div>`,acts)}
+    ${T.ext?"":sec("Rooms served",`<div class="tree">${tree}</div>`)}${tiles}${chart}${selHTML(o)}${sec("Illustration",illus(s.type==="crac"?"crac":s.type,{s:s.ewt,r:s.lwt,pau:s.pauT,cool:s.dcCool}))}</div></div>`);
+}
+function selHTML(o){
+  const s=o.sys, T=TYPES[s.type], sel=o.sel; if(!sel) return "";
+  let h="";
+  if(T.term&&sel.rows.length){ const C=CAT[T.cat];
+    h+=sec(`Terminal selection ${EST}`,`<div class="tb"><table class="gr sum"><thead><tr><th>Room</th><th>Required total<small>kW</small></th><th>Required sensible<small>kW</small></th><th>Units</th><th>Model</th><th>Capacity / unit<small>kW total · sens.</small></th><th>Airflow / unit<small>m³/h</small></th><th>Room DP<small>°C</small></th><th>LAT<small>°C</small></th><th>Check</th>${T.water?"<th>CHW / unit<small>L/s</small></th>":""}</tr></thead><tbody>${sel.rows.map(r=>`<tr><td><b>${esc(r.x.r.id)}</b> ${esc(r.x.r.name)}</td><td class="num">${f1(r.reqT,2)}</td><td class="num">${f1(r.reqS,2)}</td><td class="num">${r.n}</td><td>${r.u?esc(r.u.model):`<span class="warn">none fits</span>`}</td><td class="num">${f1(r.capT,2)} · ${f1(r.capS,2)}</td><td class="num">${r.u?f1(r.u.m3h,0):"–"}</td><td class="num">${f1(r.x.c.DP,1)}</td><td class="num">${f1(r.LAT,1)}</td><td>${r.ok?"OK — LAT ≥ DP + 1 K":`<span class="warn">LAT below DP + 1 K: raise airflow / supply temperature</span>`}</td>${T.water?`<td class="num">${f1(r.wDes,3)}</td>`:""}</tr>`).join("")}</tbody></table></div><p class="hint">Catalogue: ${esc(C.src)}. Units are the smallest model whose rated total and sensible capacity (× capacity factor) cover the room peak at the terminal (+ safety factor). LAT = room DB − sensible per unit ÷ (1.23 × airflow). Confirm with the manufacturer's selection software.</p>`); }
+  if(sel.odu){ const d=sel.odu; h+=sec(`VRF outdoor ${EST}`,`<dl class="props"><dt>Required at block</dt><dd>${f1(d.req,1)} kW</dd><dt>Selected</dt><dd>${d.k} × ${esc(d.m.hp)} (${esc(d.m.model)}) · ${f1(d.m.kWt*d.k,1)} kW · EER ${d.m.EER}</dd><dt>Connection ratio Σ IDU / ODU</dt><dd class="${d.ratio<50||d.ratio>130?"warn":""}">${f1(d.ratio,0)} % (50–130 %)</dd><dt>Indoor units</dt><dd class="${d.nIdu>d.maxIdu?"warn":""}">${d.nIdu} of max ${d.maxIdu}</dd></dl><p class="hint">${esc(CAT.vrfOdu.limits)}</p>`); }
+  if(sel.units){ const u=sel.units; h+=sec(`Unit sizing ${EST}`,`<dl class="props"><dt>Required at block</dt><dd>${f1(u.req,1)} kW (sensible ${f1(u.S,1)} kW)</dd><dt>Units</dt><dd>${u.n} duty${u.red?" + "+u.red+" standby":""} × ${f1(u.each,0)} kW</dd><dt>Supply air</dt><dd>${f1(u.airLs,0)} L/s${T.crac?" at ΔT "+s.dcDT+" K":" at ΔT 10 K"}</dd>${u.dc?`<dt>Inlet class</dt><dd class="${u.dc.ok?"":"warn"}">${esc(u.dc.C.n)} ${u.dc.C.lo}–${u.dc.C.hi} °C; supply ${u.dc.sat} °C ${u.dc.ok?"in range":"out of range"} · dew point ${u.dc.C.dpLo} to ${u.dc.C.dpHi} °C, ≤ ${u.dc.C.rh} %RH</dd><dt>Sensible heat ratio</dt><dd>${f1(u.dc.shr,2)}</dd>`:""}</dl>`); }
+  return h;
+}
+ACT.pickSys=b=>{ S.ui.sys=+b.dataset.i; save(); renderTab(); };
+ACT.addSys=()=>{ const ty=$("newType").value; S.systems.push(newSystem(ty,{tag:ty.toUpperCase()+"-"+(S.systems.length+1),plant:S.plants[0]?S.plants[0].id:""})); S.ui.sys=S.systems.length-1; dirty(); save(); renderTab(); };
+ACT.dupSys=()=>{ const s=JSON.parse(JSON.stringify(S.systems[S.ui.sys])); s.id=uid(); s.tag+="-copy"; s.rooms=[]; S.systems.push(s); S.ui.sys=S.systems.length-1; dirty(); save(); renderTab(); };
+ACT.delSys=()=>{ if(!confirm("Delete this system?")) return; S.systems.splice(S.ui.sys,1); S.ui.sys=Math.max(0,S.ui.sys-1); dirty(); save(); renderTab(); };
+ACT.rmTog=b=>{ const s=S.systems[S.ui.sys], id=b.dataset.id; if(b.checked){ if(!s.rooms.includes(id)) s.rooms.push(id); } else s.rooms=s.rooms.filter(x=>x!==id); dirty(); save(); renderTab(); };
+ACT.lvAll=b=>{ const s=S.systems[S.ui.sys], ids=roomsAll().filter(r=>(r.level||"—")===b.dataset.l).map(r=>r.id); if(b.checked) ids.forEach(id=>{ if(!s.rooms.includes(id)) s.rooms.push(id); }); else s.rooms=s.rooms.filter(x=>!ids.includes(x)); dirty(); save(); renderTab(); };
+document.addEventListener("change",e=>{ const p=e.target.dataset&&e.target.dataset.b; if(p&&/^systems\.\d+\.type$/.test(p)){ const s=S.systems[+p.split(".")[1]]; s.eer=EER_DEF[s.type]; } });
+
+/* ---------- 3 · Plants ---------- */
+function vPlant(){
+  const R=PLN(), i=Math.min(S.ui.plant||0,S.plants.length-1);
+  const list=`<div class="slist">${R.map((o,k)=>`<button class="sitem${k===i?" on":""}" data-a="pickPl" data-i="${k}"><b>${esc(o.pl.name||"Plant")}</b><span>${esc(o.P.n)}</span><em>${f1(o.des,0)} kW</em></button>`).join("")}
+   <div class="row" style="margin-top:8px"><select id="newPl">${Object.entries(PLANTS).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select><button class="btn sm" data-a="addPl">+ Add plant</button></div></div>`;
+  if(i<0) return sec("Plants",list);
+  const o=R[i], pl=o.pl, p=`plants.${i}`, P=o.P;
+  const f=[fi("Name",p+".name"),fi("Type",p+".type",{opts:Object.entries(PLANTS).map(([k,v])=>[k,v.n])}),fi("Duty units",p+".n",{n:1}),fi("Standby units",p+".standby",{n:1}),fi("Arrangement",p+".arr",{opts:[["parallel","Parallel"],["series","Series (2 units)"]]}),
+    fi("CHW supply",p+".chwS",{n:1,unit:"°C"}),fi("CHW return",p+".chwR",{n:1,unit:"°C"}),fi("Diversity on coil loads",p+".div",{n:1}),fi("Safety factor",p+".safety",{n:1,unit:"%"}),fi("COP at design",p+".cop",{n:1}),fi("Chiller catalogue",p+".fam",{opts:[["auto","Auto (smallest family that fits)"],...CAT.chiller.filter(f=>f.plant===(pl.type==="wcc"?"wcc":pl.type==="acc"?"acc":"awhp")).map(f=>[f.fam,f.n])]})];
+  if(P.cw) f.push(fi("CW supply (to chiller)",p+".cwS",{n:1,unit:"°C"}),fi("CW return",p+".cwR",{n:1,unit:"°C"}),fi("Tower approach",p+".approach",{n:1,unit:"K"}),fi("CW pump head",p+".cwHead",{n:1,unit:"kPa"}),fi("Cooling towers (blank = duty chillers)",p+".nTower",{n:1}));
+  else f.push(fi("CW pump head (if water-cooled units)",p+".cwHead",{n:1,unit:"kPa"}),fi("Tower approach",p+".approach",{n:1,unit:"K"}),fi("CW supply / return",p+".cwS",{n:1,unit:"°C"}),fi("",p+".cwR",{n:1,unit:"°C"}));
+  if(P.heat) f.push(fi("HW supply",p+".hS",{n:1,unit:"°C"}),fi("HW return",p+".hR",{n:1,unit:"°C"}),fi("Hot water for other uses",p+".dhw",{n:1,unit:"kW"}));
+  f.push(fi("CHW pump head",p+".chwHead",{n:1,unit:"kPa"}),fi("Pump efficiency",p+".eta",{n:1}));
+  const served=o.R.length?o.R.map(x=>`${esc(x.sys.tag)} (${esc(TYPES[x.sys.type].n)}) ${kw(x.peak.v)} kW`).join(" · "):`<span class="warn">No system uses this plant — pick it in tab Systems.</span>`;
+  const m=o.pk.m; const series=o.R.filter(x=>TYPES[x.sys.type].water||x.sys.dcCool==="chw").map((x,k)=>({k:x.sys.tag||("System "+(k+1)),v:x.tot[m].map(v=>v/1000*num(pl.div,1))}));
+  const res=`<div class="tiles"><div><span>Plant peak (coincident)</span><b>${f1(o.pk.v/1000,1)} kW</b><em>${MNl[o.pk.m]} ${o.pk.h+1}:00 · Σ systems non-coincident ${f1(o.nc/1000,0)} kW</em></div>
+    <div><span>Design capacity</span><b>${f1(o.des,0)} kW</b><em>${o.n} × ${f1(o.each,0)} kW (${f1(o.each/3.517,0)} RT)${num(pl.standby,0)?" + "+pl.standby+" standby":""}</em></div>
+    <div><span>CHW flow</span><b>${f1(o.chw,1)} L/s</b><em>ΔT ${f1(o.dT,1)} K · pump ≈ ${f1(o.pChw,1)} kW ${EST}</em></div>
+    ${o.towerQ>0?`<div><span>Heat rejection / CW</span><b>${f1(o.towerQ,0)} kW</b><em>${f1(o.towerL,1)} L/s · pump ≈ ${f1(o.pCw,1)} kW</em></div>`:""}
+    ${o.chSel?`<div><span>Chiller (catalogue)</span><b>${esc(o.chSel.model)}</b><em>${esc(o.chSel.f?o.chSel.f.n:"")}${o.chSel.flow?` · flow/unit ${f1(o.chw/o.n,1)} L/s (${o.chSel.flow.min}–${o.chSel.flow.max})${o.chSel.flowOK?"":" ⚠"}`:""}${o.chSel.f&&o.chSel.f.range?" · select in Trane Select Assist":""}${o.chSel.below?" · ⚠ unit smaller than the catalogue range — use fewer units or an air-cooled CGAM":""} · 60 Hz rating, confirm 50 Hz</em></div>`:""}${o.twSel?`<div><span>Cooling tower (catalogue)</span><b>${o.twSel.n} × LVN ${o.twSel.u?esc(o.twSel.u[1]):"—"}</b><em>${f1(o.twSel.need,0)} L/min each at WB ${f1(o.twSel.WB,1)} °C${o.twSel.u?" · rated "+f1(o.twSel.cap,0)+" L/min":" · beyond table"}${o.twSel.beyond?" · ⚠ WB above 29 °C table limit":""}${o.twSel.rangeNote?" · table is 37 → 32 °C":""}</em></div>`:""}<div><span>Chiller power at design</span><b>${f1(o.elec,0)} kW</b><em>COP ${f1(o.cop,2)} ${EST}</em></div>${P.heat?`<div><span>Heating</span><b>${f1(o.heat/1000,1)} kW</b><em>rooms (App 9) + other uses${P.four?" · 4-pipe recovers up to "+f1(Math.min(o.heat/1000,o.des*(1+1/o.cop)),0)+" kW":""}</em></div>`:""}</div>
+    ${P.cw?`<p class="${o.cwsMin>num(pl.cwS,32)?"warn":"hint"}">Design WB ${f1(o.WBd,1)} °C + approach ${pl.approach} K = ${f1(o.cwsMin,1)} °C coldest CW the tower can give; CW supply set ${pl.cwS} °C${o.cwsMin>num(pl.cwS,32)?" — not reachable, raise CW supply or choose a closer approach":""}.</p>`:""}`;
+  const s=pl.stor, sp=p+".stor";
+  const stF=`<div class="kv">${fi("Thermal storage",sp+".on",{n:1,opts:[[0,"No"],[1,"Yes"]]})}${num(s.on,0)?[fi("Strategy",sp+".strategy",{opts:[["full","Full storage (chiller off in the day)"],["level","Partial — load levelling"],["demand","Partial — demand limiting (off in peak hours)"]]}),
+    fi("Storage type",sp+".kind",{opts:[["ice","Ice tank, internal melt coil (Trane CALMAC type)"],["module","Ice modules (ESS type)"],["chw","Chilled-water tank"]]}),fi("Charge from",sp+".cs",{n:1,unit:"h"}),fi("Charge to",sp+".ce",{n:1,unit:"h"}),
+    fi("Peak window from",sp+".ps",{n:1,unit:"h"}),fi("Peak window to",sp+".pe",{n:1,unit:"h"}),fi("Charging capacity factor",sp+".cf",{n:1}),(s.kind==="ice"?fi("CALMAC model (CS-57)",sp+".model",{opts:CAT.ice.calmac.units.map(u=>[u[0],u[0]+" · "+u[1]+" kWh net"])}):s.kind==="chw"?fi("Tank ΔT",sp+".dT",{n:1,unit:"K"}):""),fi("Losses",sp+".loss",{n:1,unit:"%"})].join(""):""}</div>`;
+  const st=o.st; const stR=st?(st.err?`<p class="warn">${esc(st.err)}</p>`:`<div class="tiles"><div><span>Chiller nominal with storage</span><b>${f1(st.X,0)} kW</b><em>vs ${f1(st.nonStor,0)} kW without (${f1(st.saving*100,0)} % smaller)</em></div><div><span>Storage needed</span><b>${f1(st.cap,0)} kWh</b><em>${f1(st.cap/3.517,0)} ton-h · ${s.kind==="ice"?st.tanks+" × "+esc(st.model)+" ("+f1(st.unitKWh,0)+" kWh)":esc(st.model)+" ≈ "+f1(st.vol,0)+" m³"}</em></div><div><span>Design-day load</span><b>${f1(st.day,0)} kWh</b><em>charging ${st.C.length} h at ${f1(st.cf*100,0)} % capacity</em></div></div>${chartStorage(st)}<p class="hint">${EST} Trane ice-storage sizing on the peak-month design day: chiller nominal X solves Σ(charge hours) (X·cf − load) = Σ(day hours) max(0, load − chiller limit). Tanks: ${esc(s.kind==="ice"?CAT.ice.calmac.src:s.kind==="module"?CAT.ice.ess.src:"stratified chilled water, 90 % figure of merit")}.</p>`):"";
+  return sec("Plants",`<div class="sgrid">${list}<div>${sec(esc(pl.name||"Plant"),`<div class="kv">${f.join("")}</div><p class="hint">Serves: ${served}</p>`,`<button class="btn sm" data-a="delPl">✕ Delete</button>`)}${res}
+    ${sec(`Plant load · ${MNl[m]} · by system`,chartStack(series,{yl:"kW"}))}${sec("Thermal storage — 48-hour design run",stF+stR)}${sec("Illustration",illusPlant(pl,{st:num(s.on,0)?s:null}))}</div></div>`);
+}
+ACT.pickPl=b=>{ S.ui.plant=+b.dataset.i; save(); renderTab(); };
+ACT.addPl=()=>{ const ty=$("newPl").value; S.plants.push(newPlant(ty,{name:"Plant "+(S.plants.length+1)})); S.ui.plant=S.plants.length-1; dirty(); save(); renderTab(); };
+ACT.delPl=()=>{ if(!confirm("Delete this plant?")) return; const id=S.plants[S.ui.plant].id; S.plants.splice(S.ui.plant,1); S.systems.forEach(s=>{ if(s.plant===id) s.plant=""; }); S.ui.plant=0; dirty(); save(); renderTab(); };
+
+/* ---------- 4 · Analysis (Trane application guides; all estimates) ---------- */
+document.addEventListener("change",e=>{ const p=e.target.dataset&&e.target.dataset.b; if(p&&/^plants\.\d+\.type$/.test(p)){ const q=S.plants[+p.split(".")[1]]; q.cop=PLANTS[q.type].cop; dirty(); save(); renderTab(); } });
+function vAnalysis(){
+  const R=PLN(), i=Math.min(S.ui.plant||0,R.length-1); if(i<0) return sec("Analysis","<p class='hint'>Add a plant first.</p>");
+  const o=R[i], pl=o.pl, Q=o.des, cop=o.cop; const head=`<div class="rowbar"><label class="f"><span>Plant</span><select data-b="ui.plant" data-n="1">${R.map((x,k)=>`<option value="${k}"${k===i?" selected":""}>${esc(x.pl.name||"Plant")}</option>`).join("")}</select></label><span class="hint">All figures on this tab are ${EST} rules of thumb from the Trane application guides, for comparing options early; confirm with the selected equipment.</span></div>`;
+  const pumpKW=(Ls,kPa)=>Ls*kPa/num(pl.eta,0.7)/1000;
+  // 1 CHW ΔT
+  const dts=[5,6,7,8,9,10]; const base=num(pl.chwR,12)-num(pl.chwS,7), baseF=Q/(CP_W*base), baseP=pumpKW(baseF,num(pl.chwHead,250));
+  const t1=dts.map(d=>{ const F=Q/(CP_W*d), r=F/baseF, P=baseP*Math.pow(r,3); const sup=num(pl.chwS,7)-(d-base)/2; const chP=Q/cop*(1+0.025*(num(pl.chwS,7)-sup)); return [d,f1(sup,1)+" / "+f1(sup+d,1),f1(F,1),f1(P,1),f1(chP,0),f1(P+chP,0)]; });
+  // 2 series vs parallel
+  const up=num(pl.chwR,12)-(num(pl.chwR,12)-num(pl.chwS,7))/2;
+  const ser=`<table class="gr sum"><thead><tr><th>Arrangement</th><th>Leaving CHW<small>°C</small></th><th>Lift change vs parallel<small>K</small></th><th>Chiller power<small>kW</small></th></tr></thead><tbody>
+    <tr><td>Parallel (both at ${pl.chwS} °C)</td><td class="num">${pl.chwS} / ${pl.chwS}</td><td class="num">0</td><td class="num">${f1(Q/cop,0)}</td></tr>
+    <tr><td>Series, upstream chiller</td><td class="num">${f1(up,1)}</td><td class="num">−${f1(up-num(pl.chwS,7),1)}</td><td rowspan="2" class="num">${f1(Q/cop*(1-0.025*(up-num(pl.chwS,7))/2),0)}</td></tr><tr><td>Series, downstream chiller</td><td class="num">${pl.chwS}</td><td class="num">0</td></tr></tbody></table>
+    <p class="hint">Upstream chiller works at a higher evaporator temperature: about 2–3 % less compressor power per K (Trane SYS-APG). Series suits large ΔT (≥ 8 K) and low flow; pressure drop is through both evaporators.</p>`;
+  // 3 condenser water flow
+  const cwR=[[5,"Standard (≈ 3 gpm/ton)"],[6.5,"Reduced"],[8,"Low flow (≈ 2 gpm/ton)"]].map(([d,n])=>{ const rej=Q*(1+1/cop), F=rej/(CP_W*d), P=pumpKW(F,num(pl.cwHead,200))*Math.pow(F/(rej/(CP_W*5)),2); const chP=Q/cop*(1+0.015*(d-5)); return [n,d,f1(F,1),f1(P,1),f1(chP,0),f1(P+chP,0)]; });
+  // 4 cooling tower
+  const WB=o.WBd, ap=num(pl.approach,3.5), cwS=num(pl.cwS,32), cwR2=num(pl.cwR,37), rej=Q*(1+1/cop);
+  const tw=`<dl class="props"><dt>Design WB (highest monthly)</dt><dd>${f1(WB,1)} °C</dd><dt>Approach / range</dt><dd>${ap} K / ${f1(cwR2-cwS,1)} K → CW ${f1(WB+ap,1)} °C possible, ${cwS} °C set</dd><dt>Heat rejection</dt><dd>${f1(rej,0)} kW (cooling + compressor)</dd><dt>Evaporation (≈ 1.5 % of flow per 10 K range)</dt><dd>${f1(rej/2450*3600/1000,1)} m³/h</dd><dt>Fan power</dt><dd>≈ ${f1(rej*0.012,1)} kW (0.012 kW per kW rejected)</dd></dl>`;
+  // 5 coil water temperature (FCU)
+  const ewts=[5.5,6,7,8,9,10,12]; const t5=ewts.map(e=>[e,f1(100*(1-0.075*(e-7)),0),f1(100*(1-0.045*(e-7)),0),e>=10?"Sensible-only duty (dry coil) — dehumidify elsewhere":e<=6?"More dehumidification, lower chiller COP":""]);
+  // 6 diversity, 7 LAT checks, 8 VRF ratio, 9 design-day energy
+  const SR=SYS(); const div=SR.map(x=>[x.sys.tag,TYPES[x.sys.type].n,kw(x.nc),kw(x.peak.v),x.nc>0?f1(x.peak.v/x.nc,2):"–"]);
+  const lat=SR.flatMap(x=>(x.sel&&x.sel.rows||[]).filter(r=>!r.ok).map(r=>`${x.sys.tag}: ${r.x.r.id} ${r.x.r.name} LAT ${f1(r.LAT,1)} °C < DP ${f1(r.x.c.DP,1)} + 1 K`));
+  const vrf=SR.filter(x=>x.sel&&x.sel.odu).map(x=>`${x.sys.tag}: ${x.sel.odu.k} × ${x.sel.odu.m.hp}, ratio ${f1(x.sel.odu.ratio,0)} %`);
+  const en=SR.map(x=>{ const m=x.peak.m, e=x.tot[m].reduce((a,v)=>a+v,0)/1000, eer=TYPES[x.sys.type].water||x.sys.dcCool==="chw"?cop/(1+0.08):num(x.sys.eer,3); return [x.sys.tag,f1(e,0),f1(eer,2),f1(e/eer,0)]; });
+  const tb2=(h,rows)=>`<div class="tb"><table class="gr sum"><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td class="${/^[−\-\d.,\s\/]+$/.test(String(v))?"num":""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return head+sec("1 · Chilled-water ΔT",tb2(["ΔT<small>K</small>","Supply / return<small>°C</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],t1)+`<p class="hint">Half of any ΔT increase is taken by a colder supply and half by a warmer return (same coils); pump power ∝ flow³ with the same pipes; chiller power +2.5 % per K colder supply (Trane Chilled-Water Systems guide). Larger ΔT saves pump power and pipe size; coils need more rows.</p>`)
+    +sec("2 · Chillers in series or parallel",ser)
+    +sec("3 · Condenser-water flow (Trane condenser water guide, p.20)",tb2(["Option","ΔT<small>K</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],cwR)+`<p class="hint">Lower flow raises condensing temperature (≈ +1.5 % chiller power per K of range) but cuts pump power, pipe and tower size.</p>`)
+    +sec("4 · Cooling tower (p.26)",tw)+sec("5 · Coil water temperature (p.34) — FCU capacity vs catalogue at 7 °C",tb2(["EWT<small>°C</small>","Total capacity<small>%</small>","Sensible capacity<small>%</small>","Note"],t5))
+    +sec("6 · Diversity: block vs Σ room peaks",tb2(["System","Type","Σ room peaks<small>kW</small>","Block<small>kW</small>","Ratio"],div))
+    +sec("7 · Supply air vs room dew point",lat.length?`<ul class="warnlist">${lat.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>All terminals: LAT ≥ room dew point + 1 K.</p>")
+    +sec("8 · VRF outdoor and piping",vrf.length?`<p>${vrf.map(esc).join("<br>")}</p><p class="hint">${esc(CAT.vrfOdu.limits)}</p>`:"<p class='hint'>No VRF system.</p>")
+    +sec("9 · Design-day energy (peak month)",tb2(["System","Cooling<small>kWh</small>","System EER","Electricity<small>kWh</small>"],en)+`<p class="hint">Water systems: plant COP less 8 % for pumps and tower fans; DX systems: EER entered per system.</p>`)
+    +sec("10 · Thermal storage",o.st&&!o.st.err?`<p>Chiller ${f1(o.st.X,0)} kW instead of ${f1(o.st.nonStor,0)} kW; storage ${f1(o.st.cap,0)} kWh (${o.st.tanks} units). Shifted from day hours: ${f1(o.st.dis,0)} kWh.</p>`:"<p class='hint'>Storage is off for this plant (tab Plants).</p>");
+}
+
+/* ---------- 5 · Compare ---------- */
+const CMP_TYPES=["fcuA","fcuB","vrf","split","pkgA","pkgW","crac"];
+function vCompare(){
+  const ids=S.ui.cmpRooms&&S.ui.cmpRooms.length?S.ui.cmpRooms:roomsAll().map(r=>r.id);
+  const pick=`<div class="tree" style="max-height:220px">${roomsAll().map(r=>`<label class="ck"><input type="checkbox" data-a="cmpTog" data-id="${esc(r.id)}"${ids.includes(r.id)?" checked":""}> ${esc(r.id)} ${esc(r.name)} <em>${kw(r.peak.total)} kW</em></label>`).join("")}</div>
+    <div class="row"><button class="btn sm" data-a="cmpAll">All rooms</button><button class="btn sm" data-a="cmpNone">None</button>${S.systems.map((s,k)=>`<button class="btn sm" data-a="cmpSys" data-i="${k}">Rooms of ${esc(s.tag)}</button>`).join("")}</div>`;
+  const rows=CMP_TYPES.map(ty=>{ const s=newSystem(ty,{rooms:ids,tag:"cmp",n:Math.max(1,Math.ceil(roomsAll().filter(r=>ids.includes(r.id)).reduce((a,r)=>a+r.peak.total,0)/1000/100))}); const o=runSystem(s);
+    const eer=TYPES[ty].water?4.0:(o.sel.odu?o.sel.odu.m.EER/1.15:ty==="split"?2.8:num(s.eer,3));
+    const nU=o.sel.rows.length?o.sel.rows.reduce((a,r)=>a+r.n,0):(o.sel.units?o.sel.units.n+o.sel.units.red:0);
+    const miss=o.sel.rows.filter(r=>!r.u).length, latBad=o.sel.rows.filter(r=>!r.ok).length;
+    const m=o.peak.m, day=o.tot[m].reduce((a,v)=>a+v,0)/1000;
+    const note={fcuA:"Best humidity control; needs CHW plant + PAU",fcuB:"Simple; fresh air load on every FCU coil",vrf:"No plant room; refrigerant piping limits",split:"Cheapest for small rooms; many outdoor units",pkgA:"Large open areas; outdoor space for condensers",pkgW:"Large areas; needs cooling tower",crac:"Data rooms only (sensible, 24/7)"}[ty];
+    return {ty,o,eer,nU,miss,latBad,day,elec:o.peak.v/1000/eer,note}; });
+  const body=rows.map(x=>`<tr><td><b>${esc(TYPES[x.ty].n)}</b></td><td class="num">${kw(x.o.peak.v)}</td><td class="num">${kw(x.o.nc)}</td><td class="num">${x.nU}</td><td class="num">${f1(x.eer,2)}</td><td class="num">${f1(x.elec,1)}</td><td class="num">${f1(x.day/x.eer,0)}</td><td>${x.miss?`<span class="warn">${x.miss} room(s) without a fitting unit</span> `:""}${x.latBad?`<span class="warn">${x.latBad} LAT < DP+1</span> `:""}${esc(x.note)}</td><td><button class="btn sm" data-a="cmpApply" data-t="${x.ty}">Apply</button></td></tr>`).join("");
+  return sec("Compare systems for the same rooms",pick)+sec(`Options ${EST}`,`<div class="tb"><table class="gr sum"><thead><tr><th>System</th><th>Block load<small>kW</small></th><th>Σ room peaks<small>kW</small></th><th>Units<small>indoor / total</small></th><th>EER</th><th>Peak power<small>kW</small></th><th>Design-day energy<small>kWh</small></th><th>Notes</th><th></th></tr></thead><tbody>${body}</tbody></table></div><p class="hint">Same rooms, same weather and fresh air (App 9 rates). EER: water systems = plant COP 5.6 less pumps and towers (≈ 4.0); VRF = catalogue EER of the selected outdoor unit ÷ 1.15 for piping length and real operation; others as entered. “Apply” creates a system of that type with these rooms; rooms are removed from other systems.</p>`);
+}
+ACT.cmpTog=b=>{ let a=S.ui.cmpRooms&&S.ui.cmpRooms.length?S.ui.cmpRooms:roomsAll().map(r=>r.id); a=b.checked?[...new Set([...a,b.dataset.id])]:a.filter(x=>x!==b.dataset.id); S.ui.cmpRooms=a.length?a:["__none"]; save(); renderTab(); };
+ACT.cmpAll=()=>{ S.ui.cmpRooms=[]; save(); renderTab(); };
+ACT.cmpNone=()=>{ S.ui.cmpRooms=["__none"]; save(); renderTab(); };
+ACT.cmpSys=b=>{ S.ui.cmpRooms=[...S.systems[+b.dataset.i].rooms]; save(); renderTab(); };
+ACT.cmpApply=b=>{ const ids=(S.ui.cmpRooms&&S.ui.cmpRooms.length?S.ui.cmpRooms:roomsAll().map(r=>r.id)).filter(x=>x!=="__none"); if(!ids.length) return;
+  if(!confirm(`Create a ${TYPES[b.dataset.t].n} system for ${ids.length} rooms and take them out of other systems?`)) return;
+  S.systems.forEach(s=>s.rooms=s.rooms.filter(x=>!ids.includes(x)));
+  S.systems.push(newSystem(b.dataset.t,{tag:b.dataset.t.toUpperCase()+"-"+(S.systems.length+1),rooms:ids,plant:S.plants[0]?S.plants[0].id:""})); S.ui.sys=S.systems.length-1; S.ui.tab="sys"; dirty(); save(); renderTab(); };
+
+/* ---------- 6 · Schedules & export ---------- */
+const H=(en,vi,u,fmt,w)=>({en,vi,u:u||"",fmt:fmt||"0.0",w:w||11});
+function subT(){ return [S.meta.project,S.meta.rev?("Rev. "+S.meta.rev):"",S.meta.date].filter(Boolean).join(" · "); }
+function TABLES(){
+  const R=SYS(), P=PLN(), T=[];
+  T.push({id:"blk",title:["System block loads","Tải tổng theo hệ thống"],cols:[H("System","Hệ thống","","t",14),H("Type","Loại","","t",30),H("Rooms","Số phòng","","0",7),H("Fresh air","Gió tươi","L/s","0",9),H("Σ room peaks","Σ đỉnh phòng","kW","0.0",10),H("Block peak","Tải khối","kW","0.0",10),H("Peak at","Thời điểm","","t",11),H("Plant","Trạm","","t",14)],
+    rows:R.map(o=>[o.sys.tag,TYPES[o.sys.type].n,o.rooms.length,o.oaLs,o.nc/1000,o.peak.v/1000,MNl[o.peak.m]+" "+(o.peak.h+1)+":00",(S.plants.find(p=>p.id===o.sys.plant)||{}).name||"—"]),notes:[t("Block peak = coincident hour-by-hour sum of room loads, fresh air at the coil and fan/duct gains.","Tải khối = tổng đồng thời theo giờ của tải phòng, gió tươi tại coil và nhiệt quạt/ống gió.")]});
+  const fr=[]; let k=0;
+  R.filter(o=>TYPES[o.sys.type].water&&o.sel.rows.length).forEach(o=>o.sel.rows.forEach(r=>{ k++; fr.push([k,r.x.r.id,r.x.r.name,r.x.r.level||"",f1(r.x.c.T,0),f1(r.x.c.RH,0),o.sys.tag+"/"+String(k).padStart(3,"0"),r.n,r.u?r.u.model:"—",r.capT,r.capS,r.reqS/r.n,r.u?r.u.m3h:NaN,r.u?r.u.W/1000:NaN,r.u?r.u.dBA:NaN,r.wDes,o.sys.ewt+" / "+o.sys.lwt,o.sys.type==="fcuA"?"PAU":o.oaLs?f1(r.x.Q*3.6,0):"—",r.LAT,f1(r.x.c.DP,1),r.ok?"OK — LAT ≥ DP + 1 K":"LAT < DP + 1 K"]); }));
+  T.push({id:"fcu",title:["Fan coil unit schedule","Bảng thông số FCU"],cols:[H("No.","STT","","0",5),H("Room No.","Mã phòng","","t",9),H("Served area","Khu vực","","t",20),H("Level","Tầng","","t",8),H("Temp.","Nhiệt độ","°C","t",6),H("Humid.","Độ ẩm","%RH","t",6),H("FCU tag","Ký hiệu","","t",14),H("Qty","SL","set","0",5),H("Model","Model","","t",10),H("Total (rated)","Lạnh tổng","kW","0.00",8),H("Sensible (rated)","Lạnh hiện","kW","0.00",8),H("Sensible req. at design","Hiện yêu cầu","kW","0.00",9),H("Airflow","Lưu lượng gió","m³/h","0",8),H("Fan power","CS quạt","kW","0.00",7),H("Sound","Độ ồn","dB(A)","0.0",7),H("CHW flow","Lưu lượng nước","L/s","0.00",8),H("EWT / LWT","Nước vào / ra","°C","t",8),H("Fresh air in","Gió tươi vào","m³/h","t",8),H("LAT DB","Nhiệt độ gió cấp","°C","0.0",7),H("Room DP","Điểm sương phòng","°C","t",7),H("Anti-condensation","Chống đọng sương","","t",18)],rows:fr,notes:[t("Rated capacities: "+CAT.fcu.src+". Selection is an estimate; confirm with the manufacturer.","Công suất định mức: "+CAT.fcu.src+". Lựa chọn mang tính ước tính; xác nhận với nhà sản xuất.")]});
+  const vr=[]; R.filter(o=>o.sys.type==="vrf"||o.sys.type==="split").forEach(o=>{ o.sel.rows.forEach(r=>vr.push([r.x.r.id,r.x.r.name,f1(r.x.c.T,0)+" / "+f1(r.x.c.RH,0),r.x.r.level||"",r.u?r.u.m3h/3.6*r.n:NaN,o.sys.tag,r.u?r.u.model:"—",r.n,r.capT,r.capS,r.capT*r.n,r.LAT,r.u&&r.u.pipe?r.u.pipe:"",r.u?r.u.W/1000:NaN]));
+    if(o.sel.odu){ const d=o.sel.odu; vr.push(["","","","","",o.sys.tag+"-CU",d.m.model,d.k,d.m.kWt,"",d.m.kWt*d.k,"","",d.m.kWt/d.m.EER]); } });
+  T.push({id:"vrf",title:["VRF / split equipment schedule","Bảng thông số VRF / split"],cols:[H("Room ID","Mã phòng","","t",9),H("Room name","Tên phòng","","t",20),H("Room condition","Điều kiện phòng","°C / %RH","t",9),H("Level","Tầng","","t",8),H("Supply air","Gió cấp","L/s","0",8),H("Tag","Ký hiệu","","t",10),H("Model","Model","","t",18),H("Qty","SL","","0",5),H("Capacity / unit","CS / máy","kW","0.0",8),H("Sensible / unit","Hiện / máy","kW","0.0",8),H("Total capacity","Tổng CS","kW","0.0",8),H("LAT","Gió cấp","°C","0.0",6),H("Liquid / gas","Ống lỏng / hơi","mm","t",9),H("Power / unit","Điện / máy","kW","0.00",8)],rows:vr,notes:[t(CAT.vrfOdu.limits,CAT.vrfOdu.limits)]});
+  T.push({id:"pkg",title:["Packaged / CRAC unit schedule","Bảng thông số máy packaged / CRAC"],cols:[H("Tag","Ký hiệu","","t",12),H("Type","Loại","","t",26),H("Duty","Chạy","","0",6),H("Standby","Dự phòng","","0",7),H("Capacity / unit","CS / máy","kW","0",9),H("Required","Yêu cầu","kW","0.0",9),H("Sensible","Hiện","kW","0.0",9),H("Supply air","Gió cấp","L/s","0",9),H("EER","EER","","0.00",6),H("Power / unit","Điện / máy","kW","0.0",8)],
+    rows:R.filter(o=>o.sel.units).map(o=>{ const u=o.sel.units; return [o.sys.tag,TYPES[o.sys.type].n,u.n,u.red,u.each,u.req,u.S,u.airLs,num(o.sys.eer,3),u.each/num(o.sys.eer,3)]; })});
+  T.push({id:"plant",title:["Plant schedule","Bảng thông số trạm lạnh"],cols:[H("Plant","Trạm","","t",14),H("Type","Loại","","t",30),H("Duty × size","Số máy × CS","kW","t",14),H("Chiller model","Model chiller","","t",14),H("Cooling tower","Tháp giải nhiệt","","t",14),H("Standby","Dự phòng","","0",7),H("Design","Thiết kế","kW","0",9),H("CHW S / R","Nước lạnh","°C","t",8),H("CHW flow","Lưu lượng","L/s","0.0",8),H("CHW pump","Bơm nước lạnh","kW","0.0",8),H("Heat rejection","Thải nhiệt","kW","0",9),H("CW flow","Nước giải nhiệt","L/s","0.0",8),H("Storage","Trữ lạnh","kWh","0",8),H("Chiller with storage","Chiller khi trữ lạnh","kW","0",9)],
+    rows:P.map(o=>[o.pl.name,o.P.n,o.n+" × "+f1(o.each,0),o.chSel?o.chSel.model:"",o.twSel&&o.twSel.u?o.twSel.n+" × LVN "+o.twSel.u[1]:"",num(o.pl.standby,0),o.des,o.pl.chwS+" / "+o.pl.chwR,o.chw,o.pChw,o.towerQ,o.towerL,o.st&&!o.st.err?o.st.cap:0,o.st&&!o.st.err?o.st.X:NaN]),notes:[t("Estimates for coordination; confirm with the chiller, tower and storage manufacturers.","Số liệu ước tính để phối hợp; xác nhận với nhà sản xuất chiller, tháp giải nhiệt và bồn trữ lạnh.")]});
+  const hr=[]; R.forEach(o=>{ const m=o.peak.m; hr.push([o.sys.tag,MNl[m],...o.tot[m].map(v=>v/1000)]); });
+  T.push({id:"hour",title:["Hourly block load, peak month","Tải khối theo giờ, tháng đỉnh"],cols:[H("System","Hệ thống","","t",12),H("Month","Tháng","","t",6),...Array.from({length:24},(_,h)=>H(String(h+1),String(h+1),"kW","0",6))],rows:hr});
+  return T;
+}
+function tableHTML(T){
+  const head=`<tr>${T.cols.map(c=>`<th>${tb(c.en,c.vi)}${c.u?`<small class="u">${esc(c.u)}</small>`:""}</th>`).join("")}</tr>`;
+  const body=T.rows.map(r=>`<tr>${r.map((v,i)=>{ const c=T.cols[i]; const tx=typeof v==="number"?EXPORT.cellText(v,c.fmt==="0.000"?"0.000":c.fmt):String(v==null?"":v); return `<td class="${typeof v==="number"?"num":""}">${esc(tx)}</td>`; }).join("")}</tr>`).join("");
+  return `<div class="sec" id="tbl-${T.id}"><h3>${tb(T.title[0],T.title[1])}<span class="sp"></span><button class="btn sm" data-a="xTbl" data-id="${T.id}" data-f="pdf">PDF</button><button class="btn sm" data-a="xTbl" data-id="${T.id}" data-f="xlsx">Excel</button></h3>
+    <div class="bd"><div class="tb"><table class="gr sum"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${T.cols.length}" class="hint">No rows.</td></tr>`}</tbody></table></div>${T.notes&&T.notes.length?`<ol class="tn">${T.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>`:""}</div></div>`;
+}
+function toExport(T){ return {sheet:T.title[0].replace(/[\\/?*\[\]:]/g," ").slice(0,31),title:t(T.title[0],T.title[1]),subtitle:subT(),cols:T.cols.map(c=>({h:t(c.en,c.vi),u:c.u,w:c.w,fmt:c.fmt==="t"?undefined:c.fmt})),rows:T.rows,notes:T.notes}; }
+const fname=s=>(S.meta.project||"AC-system").replace(/[\\/:*?"<>|]+/g,"_").slice(0,60)+"_"+s;
+const FOOT="Room loads: ASHRAE Fundamentals 2021 Ch.18 (RTS); data rooms: ASHRAE Applications 2023 Ch.20; plants and storage: Trane application guides. Selections are estimates.";
+ACT.xTbl=b=>{ const T=TABLES().find(x=>x.id===b.dataset.id), o=toExport(T); if(b.dataset.f==="xlsx") EXPORT.xlsx({file:fname(T.id)+".xlsx",sheets:[o]}); else EXPORT.pdf({file:fname(T.id)+".xlsx",sections:[o],paper:T.cols.length>14?"A3":"A4",footer:FOOT}); };
+ACT.xAll=b=>{ const all=TABLES().map(toExport); if(b.dataset.f==="xlsx") EXPORT.xlsx({file:fname("schedules")+".xlsx",sheets:all}); else EXPORT.pdf({file:fname("schedules")+".xlsx",sections:all,paper:"A3",footer:FOOT}); };
+function vSched(){
+  return `<div class="rowbar"><span>Tables:</span>${[["en","English"],["bi","English + Tiếng Việt"]].map(([k,l])=>`<button class="stab${LANG===k?" on":""}" data-a="lang" data-v="${k}">${l}</button>`).join("")}<span class="sp"></span><button class="btn sm" data-a="xAll" data-f="pdf">All tables · PDF</button><button class="btn sm" data-a="xAll" data-f="xlsx">All tables · Excel</button></div>`+TABLES().map(tableHTML).join("");
+}
+function vMethod(){
+  return sec("Method",`<ol class="meth">
+  <li><b>Room loads</b> come from App 9 (ASHRAE Fundamentals 2021 Ch.18, RTS) as 12 months × 24 h sensible and latent profiles, with set points, dew point and fresh air.</li>
+  <li><b>Fresh air at the coil</b>: q<sub>s</sub> = 1.23·Q·Δt, q<sub>l</sub> = 3010·Q·ΔW (Q in L/s), with the outdoor DB and humidity ratio of the same hour. FCU + PAU: the PAU cools fresh air to its off-coil DB (≤ 95 %RH); the room terminal then sees 1.23·Q·(t<sub>PAU</sub> − t<sub>room</sub>). VRF can take an HRV effectiveness.</li>
+  <li><b>Block load</b> of a system is the hour-by-hour sum (coincident) of room loads, fresh air and fan/duct gains; terminals are sized on each room's own peak (non-coincident).</li>
+  <li><b>Terminals</b>: smallest catalogue model covering total and sensible demand; LAT = t<sub>room</sub> − q<sub>s</sub>/(1.23·airflow), checked against room dew point + 1 K (anti-condensation).</li>
+  <li><b>Data rooms</b>: inlet temperature classes from ASHRAE Applications 2023 Ch.20 (recommended 18–27 °C, dew point −9 to 15 °C, ≤ 70 %RH; allowable A1–A4).</li>
+  <li><b>Plants</b>: coincident sum of the water-side systems × diversity + safety; CHW flow = Q/(4.18·ΔT); heat rejection = Q·(1 + 1/COP). Analysis rules after the Trane Chilled-Water Systems, Condenser Water and Thermal Storage guides.</li>
+  <li><b>Thermal storage</b>: peak-month design day, charging window with reduced chiller capacity (ice), full / load-levelling / demand-limiting strategies, 48-hour inventory run.</li></ol>
+  <p class="hint">Catalogues in use: ${esc(CAT.chiller.map(f=>f.n).join("; "))}; ${esc(CAT.tower.src)}; ${esc(CAT.ice.calmac.src)}; ${esc(CAT.ice.ess.src)}; ${esc(CAT.fcu.src)}; ${esc(CAT.vrfIdu.src)}; ${esc(CAT.vrfOdu.src)}; ${esc(CAT.split.src)}.</p>`);
+}
+
+/* ---------- publish for App 3 / App 7 ---------- */
+function publish(){
+  const R=SYS(), P=PLN();
+  const doc={schema:"hvac-acsys",version:1,savedAt:new Date().toISOString(),source:{app:"App 10 – AC System",project:S.meta.project||"",loads:S.useSample?"sample":"App 9"},
+    systems:R.map(o=>({tag:o.sys.tag,type:o.sys.type,typeName:TYPES[o.sys.type].n,rooms:o.sys.rooms,oaLs:o.oaLs,block:{kW:o.peak.v/1000,month:o.peak.m+1,hour:o.peak.h+1},sumRoomPeaks:o.nc/1000,plant:(S.plants.find(p=>p.id===o.sys.plant)||{}).name||"",
+      units:o.sel.rows.map(r=>({room:r.x.r.id,model:r.u?r.u.model:null,qty:r.n,LAT:+r.LAT.toFixed(2),ok:r.ok})),odu:o.sel.odu?{model:o.sel.odu.m.model,qty:o.sel.odu.k,ratio:+o.sel.odu.ratio.toFixed(1)}:null,profile:o.tot[o.peak.m].map(v=>Math.round(v))})),
+    plants:P.map(o=>({name:o.pl.name,type:o.pl.type,design:o.des,units:o.n,each:o.each,standby:num(o.pl.standby,0),chw:{S:o.pl.chwS,R:o.pl.chwR,Ls:o.chw},heatRejection:o.towerQ,storage:o.st&&!o.st.err?{kWh:o.st.cap,chiller:o.st.X,units:o.st.tanks}:null}))};
+  try{ localStorage.setItem("hvac-acsys-v1",JSON.stringify(doc)); }catch(e){}
+}
+
+/* ---------- tabs ---------- */
+const TABS=[["src","1 · Sources",vSrc],["sys","2 · Systems",vSys],["plant","3 · Plants & storage",vPlant],["ana","4 · Analysis",vAnalysis],["cmp","5 · Compare",vCompare],["sch","6 · Schedules & export",vSched],["meth","7 · Method",vMethod]];
+function renderTab(){
+  const k=S.ui.tab||"src", v=TABS.find(x=>x[0]===k)||TABS[0];
+  $("tabs").innerHTML=TABS.map(([id,l])=>`<button class="tab" role="tab" aria-selected="${id===v[0]}" data-a="tab" data-v="${id}">${l}</button>`).join("");
+  const y=window.scrollY; let html=""; try{ html=v[2](); }catch(e){ console.error(e); html=`<div class="warnbox">This view could not be drawn: ${esc(e.message)}</div>`; }
+  $("view").innerHTML=html; window.scrollTo(0,y);
+  const R=SYS(), P=PLN(), un=roomsAll().filter(r=>!roomSys(r.id).length).length;
+  $("sideTiles").innerHTML=`<dl class="props"><dt>Rooms</dt><dd>${roomsAll().length}${un?` <span class="warn">(${un} unassigned)</span>`:""}</dd><dt>Systems</dt><dd>${R.length}</dd>${R.map(o=>`<dt>${esc(o.sys.tag)}</dt><dd>${kw(o.peak.v)} kW</dd>`).join("")}${P.map(o=>`<dt>${esc(o.pl.name)}</dt><dd><b>${f1(o.des,0)} kW</b></dd>`).join("")}<dt>Loads</dt><dd>${S.useSample?"Sample":"App 9"}</dd></dl>`;
+}
+ACT.resetSample=()=>{ if(!confirm("Replace everything in this tool with the sample project?")) return; S=sampleState(); LANG="en"; dirty(); saveNow(); renderTab(); };
+document.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.b&&e.target.dataset.b.startsWith("ui.")) renderTab(); });
+
+const EXPORT=(function(){
+  const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+  // CRC32 + "stored" ZIP writer (enough for an .xlsx package)
+  const T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+  function zip(files){
+    const enc=new TextEncoder(), parts=[], cd=[]; let off=0;
+    files.forEach(f=>{
+      const nm=enc.encode(f.name), d=enc.encode(f.text), c=crc(d);
+      const h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+      h.setUint16(10,0,true); h.setUint16(12,0x21,true); h.setUint32(14,c,true); h.setUint32(18,d.length,true);
+      h.setUint32(22,d.length,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+      parts.push(new Uint8Array(h.buffer),nm,d);
+      const e=new DataView(new ArrayBuffer(46));
+      e.setUint32(0,0x02014b50,true); e.setUint16(4,20,true); e.setUint16(6,20,true); e.setUint16(8,0x0800,true);
+      e.setUint16(10,0,true); e.setUint16(12,0,true); e.setUint16(14,0x21,true); e.setUint32(16,c,true);
+      e.setUint32(20,d.length,true); e.setUint32(24,d.length,true); e.setUint16(28,nm.length,true);
+      e.setUint32(42,off,true);
+      cd.push(new Uint8Array(e.buffer),nm);
+      off+=30+nm.length+d.length;
+    });
+    const size=cd.reduce((a,b)=>a+b.length,0), end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+    end.setUint32(12,size,true); end.setUint32(16,off,true);
+    return new Blob([...parts,...cd,new Uint8Array(end.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  }
+  const colRef=i=>{let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;};
+  const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  // styles: 0 default · 1 header · 2 num 0.0 · 3 title · 4 num 0 · 5 num 0.00 · 6 text w/ border · 7 unit row · 8 centred text w/ border — black on white, thin black borders, centred (for CAD)
+  const STY=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts><fonts count="4"><font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font><font><i/><sz val="10"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const groupSpans=cols=>{ // [{g,start,len}] for consecutive identical group labels
+    const out=[]; cols.forEach((c,i)=>{ const last=out[out.length-1];
+      if(c.g && last && last.g===c.g && last.start+last.len===i) last.len++; else out.push({g:c.g||null,start:i,len:1}); });
+    return out;
+  };
+  function sheetXml(o){
+    const cols=o.cols, hasG=cols.some(c=>c.g), hasU=cols.some(c=>c.u);
+    const cell=(ci,ri,v,s)=>{
+      const ref=colRef(ci)+ri;
+      if(typeof v==="number") return isFinite(v)?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="6"/>`;
+      if(v==null||v==="") return `<c r="${ref}" s="${s===3||s===0?0:s===1||s===7?s:6}"/>`;
+      return `<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+    };
+    let r=1; const out=[], merges=[];
+    out.push(`<row r="${r}">${cell(0,r,o.title,3)}</row>`); r++;
+    if(o.subtitle){ out.push(`<row r="${r}">${cell(0,r,o.subtitle,0)}</row>`); r++; }
+    r++;
+    const firstHead=r;
+    if(hasG){
+      const gr=r, hr=r+1;
+      out.push(`<row r="${gr}" ht="20" customHeight="1">${cols.map((c,i)=>cell(i,gr,c.g?c.g:c.h,1)).join("")}</row>`);
+      groupSpans(cols).forEach(sp=>{
+        if(sp.g){ if(sp.len>1) merges.push(`${colRef(sp.start)}${gr}:${colRef(sp.start+sp.len-1)}${gr}`); }
+        else merges.push(`${colRef(sp.start)}${gr}:${colRef(sp.start)}${hr}`);
+      });
+      out.push(`<row r="${hr}" ht="30" customHeight="1">${cols.map((c,i)=>cell(i,hr,c.g?c.h:"",1)).join("")}</row>`);
+      r=hr+1;
+    }else{
+      out.push(`<row r="${r}" ht="32" customHeight="1">${cols.map((c,i)=>cell(i,r,c.h,1)).join("")}</row>`); r++;
+    }
+    if(hasU){ out.push(`<row r="${r}">${cols.map((c,i)=>cell(i,r,c.u||"",7)).join("")}</row>`); r++; }
+    const lastHead=r-1;
+    o.rows.forEach(row=>{
+      out.push(`<row r="${r}">${row.map((v,i)=>{ const f=cols[i].fmt; return cell(i,r,v, typeof v==="number"?(f==="0"?4:f==="0.00"?5:2):(cols[i].c?8:6)); }).join("")}</row>`); r++;
+    });
+    const last=colRef(cols.length-1), lastRow=lastHead+Math.max(1,o.rows.length);
+    const fx=o.freezeCols==null?2:o.freezeCols;
+    const ws=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane xSplit="${fx}" ySplit="${lastHead}" topLeftCell="${colRef(fx)}${lastHead+1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w||12}" customWidth="1"/>`).join("")}</cols><sheetData>${out.join("")}</sheetData><autoFilter ref="A${lastHead}:${last}${lastRow}"/>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="${o.paper==="A3"?8:9}" orientation="landscape"/></worksheet>`;
+    return {ws,firstHead,lastHead,lastRow,last};
+  }
+  function xlsx(o){ // o:{file, sheets:[{sheet,title,subtitle,cols,rows}]} or a single sheet object
+    const sheets=o.sheets||[o];
+    const built=sheets.map(sheetXml);
+    const names=sheets.map((s,i)=>xe((s.sheet||("Sheet"+(i+1))).replace(/[\[\]\*\?\/\\:]/g," ").slice(0,31)));
+    const defs=built.map((b,i)=>`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${names[i]}'!$A$${b.lastHead}:$${b.last}$${b.lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${names[i]}'!$${b.firstHead}:$${b.lastHead}</definedName>`).join("");
+    const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS}><sheets>${names.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><definedNames>${defs}</definedNames></workbook>`;
+    const files=[
+      {name:"[Content_Types].xml",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${built.map((b,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+      {name:"_rels/.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+      {name:"xl/workbook.xml",text:wb},
+      {name:"xl/_rels/workbook.xml.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${built.map((b,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${built.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+      ...built.map((b,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,text:b.ws})),
+      {name:"xl/styles.xml",text:STY}
+    ];
+    download(zip(files),o.file);
+  }
+  function download(blob,name){
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000);
+  }
+  function cellText(v,f){
+    if(typeof v!=="number") return v==null||v===""?"":String(v);
+    if(!isFinite(v)) return "–";
+    const d=f==="0"?0:f==="0.00"?2:1;
+    return v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+  }
+  function headHTML(cols,extraLead,deco){ // returns <tr>… rows (group + header + units)
+    const hasG=cols.some(c=>c.g), hasU=cols.some(c=>c.u), lead=extraLead?`<th rowspan="${hasG?2:1}"></th>`:"";
+    let h="";
+    if(hasG){
+      h+=`<tr>${lead}${groupSpans(cols).map(sp=>sp.g?`<th colspan="${sp.len}" class="grp">${xe(sp.g)}</th>`:`<th rowspan="2">${xe(cols[sp.start].h)}${deco?deco(cols[sp.start]):""}</th>`).join("")}</tr>`;
+      h+=`<tr>${cols.filter(c=>c.g).map(c=>`<th>${xe(c.h)}${deco?deco(c):""}</th>`).join("")}</tr>`;
+    }else h+=`<tr>${lead}${cols.map(c=>`<th>${xe(c.h)}${deco?deco(c):""}</th>`).join("")}</tr>`;
+    if(hasU) h+=`<tr class="units">${extraLead?"<th></th>":""}${cols.map(c=>`<th>${xe(c.u||"")}</th>`).join("")}</tr>`;
+    return h;
+  }
+  function reportHTML(o){ // printable report; o.sections or single table
+    const secs=o.sections||[{title:o.title,subtitle:o.subtitle,cols:o.cols,rows:o.rows}];
+    const big=secs.some(s=>s.cols.length>26);
+    const body=secs.map((s,si)=>{
+      const rows=s.rows.map(r=>`<tr>${r.map((v,i)=>{ const t=cellText(v,s.cols[i].fmt);
+        const cls=typeof v==="number"?"n":(["Pass","Note","Fail"].includes(v)?v:(s.cols[i].c?"c":""));
+        return `<td class="${cls}">${xe(t)}</td>`; }).join("")}</tr>`).join("");
+      return `<section${si?' class="brk"':""}><h1>${xe(s.title)}</h1><p class="sub">${xe(s.subtitle||o.subtitle||"")}</p>
+<table><thead>${headHTML(s.cols,false)}</thead><tbody>${rows}</tbody></table>${s.notes&&s.notes.length?`<ol class="tn">${s.notes.map(x=>`<li>${xe(x)}</li>`).join("")}</ol>`:""}</section>`;
+    }).join("");
+    const paper=o.paper||(big?"A3":"A4");
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${xe(o.file.replace(/\.xlsx$/,""))}</title><style>
+@page{size:${paper} landscape;margin:8mm}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}
+body{font-family:"Segoe UI",Arial,"Helvetica Neue",sans-serif;color:#13212c;margin:0}
+h1{font-size:14pt;margin:0 0 2pt}
+.sub{color:#5a6a77;margin:0 0 6pt;font-size:8.5pt}
+table{border-collapse:collapse;width:100%}
+th,td{border:.5pt solid #c4cfd8;padding:2pt 3pt;vertical-align:top}
+th{background:#1c5a85;color:#fff;font-weight:600;font-size:${big?6:7}pt;text-align:center;vertical-align:middle}
+th.grp{background:#164a6e}
+tr.units th{background:#e6eff6;color:#1c5a85;font-weight:500;font-style:italic}
+td{font-size:${big?6.3:7.5}pt}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.c{text-align:center}
+tbody tr:nth-child(even) td{background:#f2f5f8}
+thead{display:table-header-group}
+tr{page-break-inside:avoid}
+section.brk{page-break-before:always}
+.Pass{color:#1d7548;font-weight:700}.Note{color:#9a5c00;font-weight:700}.Fail{color:#b0281f;font-weight:700}
+.foot{margin-top:8pt;color:#5a6a77;font-size:7pt}
+ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
+</style></head><body>${body}<p class="foot">${xe(o.footer||"")}</p></body></html>`;
+  }
+  function pdf(o){
+    const f=document.createElement("iframe");
+    f.setAttribute("aria-hidden","true");
+    f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(f);
+    const d=f.contentWindow.document; d.open(); d.write(reportHTML(o)); d.close();
+    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(()=>f.remove(),60000); },350);
+  }
+  return {xlsx,pdf,reportHTML,cellText,headHTML};
+})();
+
+/* summary tables: highlight the row and the column under the pointer */
+(function(){
+  if(window.__sumHl) return; window.__sumHl=1;
+  const st=document.createElement("style");
+  st.textContent="table.sum tbody td.hl-r,table.sum tbody td.hl-c{background:rgba(28,90,133,.10)!important}table.sum tbody td.hl-x{background:rgba(28,90,133,.24)!important;box-shadow:inset 0 0 0 1.5px rgba(28,90,133,.75)}table.sum thead th.hl-h{background:#d3dfe9!important}table.sum tbody td.frz.hl-r,table.sum tbody td.frz.hl-c{background:linear-gradient(rgba(28,90,133,.10),rgba(28,90,133,.10)),var(--surface)!important}";
+  document.head.appendChild(st);
+  let cur=null;
+  const clear=()=>{ if(!cur) return; cur.querySelectorAll(".hl-r,.hl-c,.hl-x,.hl-h").forEach(e=>e.classList.remove("hl-r","hl-c","hl-x","hl-h")); cur=null; };
+  const colOf=td=>{ let c=0; for(const x of td.parentNode.cells){ if(x===td) return c; c+=x.colSpan||1; } return c; };
+  document.addEventListener("mouseover",e=>{
+    const td=e.target.closest&&e.target.closest("table.sum tbody td"); if(!td){ clear(); return; }
+    const tb=td.closest("table"); clear(); cur=tb; const ci=colOf(td);
+    [...td.parentNode.cells].forEach(x=>x.classList.add("hl-r"));
+    tb.tBodies[0]&&[...tb.tBodies[0].rows].forEach(r=>{ let c=0; for(const x of r.cells){ const n=x.colSpan||1; if(ci>=c&&ci<c+n&&n===1) x.classList.add("hl-c"); c+=n; } });
+    td.classList.add("hl-x");
+    // header cell of the column: last header row that has it
+    const hr=tb.tHead?[...tb.tHead.rows]:[]; const grid=[]; hr.forEach((r,ri)=>{ grid[ri]=grid[ri]||[]; let c=0; for(const x of r.cells){ while(grid[ri][c]) c++; const cs=x.colSpan||1, rs=x.rowSpan||1;
+      for(let a=0;a<rs;a++) for(let b=0;b<cs;b++){ grid[ri+a]=grid[ri+a]||[]; grid[ri+a][c+b]=x; } c+=cs; } });
+    grid.forEach(row=>{ const h=row&&row[ci]; if(h&&(h.colSpan||1)===1) h.classList.add("hl-h"); });
+  });
+})();
+
+window.__PROJ={prefix:"hvac-acsys-",app:"hvac-acsys",ext:".acsys.json",def:"ac-system-project",title:"AC System tool",what:"systems, plants, storage",flush:()=>saveNow()};
+
+/* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
+(function(){
+  const P=window.__PROJ;
+  const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
+  const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
+  const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
+  const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
+  const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
+  document.getElementById("projSave").addEventListener("click",()=>{
+    flush();
+    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return;
+    const name=nm.trim()||P.def; try{ localStorage.setItem(P.prefix+"project-name",name); }catch(e){}
+    const data={}; keys().forEach(k=>{ data[k]=localStorage.getItem(k); });
+    const doc={app:P.app,format:1,name,saved:new Date().toISOString(),data};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:"application/json"}));
+    const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext}`);
+  });
+  const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
+  document.getElementById("projOpen").addEventListener("click",()=>fi.click());
+  fi.addEventListener("change",async()=>{ const f=fi.files[0]; fi.value=""; if(!f) return;
+    let doc; try{ doc=JSON.parse(await f.text()); }catch(e){ alert("This file is not a project file (.json could not be read)."); return; }
+    if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+    if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+    if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+    try{ Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") localStorage.setItem(k,doc.data[k]); }); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); }
+    catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+    location.reload(); });
+  document.getElementById("projNew").addEventListener("click",()=>{
+    if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); });
+  show();
+})();
+
+/* ---------- boot ---------- */
+function renderAside(){
+  $("aside").innerHTML=`<h2>Project</h2><div class="kv n1">${fi("Project","meta.project")}${fi("Prepared by","meta.by")}${fi("Revision","meta.rev")}${fi("Date","meta.date")}${fi("Note","meta.note")}</div>
+  <h2 style="margin-top:14px">Results</h2><div id="sideTiles"></div>
+  <p class="hint">Room loads: App 9. Fresh air: App 9 or App 8. AHUs: App 3.</p>`;
+}
+load(); renderAside(); renderTab(); saveNow();
+const tt=$("toTop"); const ttUpd=()=>{ const sc=window.scrollY>300||[...document.querySelectorAll(".panel,.tb,.tree")].some(e=>e.scrollTop>300); tt.classList.toggle("on",sc); };
+window.addEventListener("scroll",ttUpd,{passive:true}); document.addEventListener("scroll",ttUpd,{capture:true,passive:true});
+tt.addEventListener("click",()=>{ window.scrollTo({top:0,behavior:"smooth"}); document.querySelectorAll(".panel,.tb,.tree").forEach(e=>{ if(e.scrollTop) e.scrollTo({top:0,behavior:"smooth"}); }); });
+
+})();
+</script>
+</body>
+</html>
