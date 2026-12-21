@@ -604,7 +604,7 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
             <li><strong>Size and weight (estimate):</strong> face area = supply airflow / coil face velocity, width ≈ 1.5 × height, plus panels; length is the sum of the section lengths (inlet and discharge plenums, mixing box, every component and each access / maintenance section). A length or weight entered in a component card replaces the estimate. Operating weight sums 50 mm double-skin panels, base frame, and typical weights per m² of face area for each section (wet coils included). Use the manufacturer's selection for the final figures.</li>
           </ul>
           <h2>Linking with the other tools</h2>
-          <p>All tools on this site share the browser's storage. “Link data” reads the room summaries of the <a href="../">dew point &amp; supply air tool</a> (airflow, room condition, coil leaving DB and dew point, supply temperature) and, when present, the <a href="../chw-temperature/">chilled water tool</a> (required chilled water supply and ΔT). Rooms are grouped by AC equipment name into AHUs: airflows are added, and the coil and supply targets follow the most demanding room (lowest dew point / coil leaving temperature).</p>
+          <p>All tools on this site share the browser's storage. “Link data” reads the room summaries of the <a href="../">dew point &amp; supply air tool</a> (airflow, room condition, coil leaving DB and dew point, supply temperature) or, with the source switched in the link dialog, the rooms of the <a href="../space-load/">space load tool</a> (room set point, peak sensible and latent loads; airflow from a supply ΔT) and, when present, the <a href="../chw-temperature/">chilled water tool</a> (required chilled water supply and ΔT). Rooms are grouped by AC equipment name into AHUs: airflows are added, and the coil and supply targets follow the most demanding room (lowest dew point / coil leaving temperature).</p>
         </div>
       </section>
     </main>
@@ -2888,14 +2888,25 @@ function dewCases(){
   m.forEach(cs=>cs.sort((a,b)=>(b.rec?1:0)-(a.rec?1:0)||(parseFloat(a.equip)||0)-(parseFloat(b.equip)||0)));
   return m;
 }
+/* rooms from the space load tool (App 9): peak sensible / latent of each room, supply at room DB − ΔT */
+const LKSRC_KEY="hvac-ahu-linksrc", LKDT_KEY="hvac-ahu-link-dt";
+function slDoc(){ try{ const d=JSON.parse(localStorage.getItem("hvac-spaceload-v1")||"null"); return d&&Array.isArray(d.rooms)?d:null; }catch(e){ return null; } }
+function linkSrc(){ let v=null; try{ v=localStorage.getItem(LKSRC_KEY); }catch(e){} if(v==="sl"||v==="dew") return v; return readShared("dew").length||!slDoc()?"dew":"sl"; }
+function linkDT(){ let v=NaN; try{ v=parseFloat(localStorage.getItem(LKDT_KEY)); }catch(e){} return isFinite(v)&&v>=3&&v<=20?v:10; }
+function slRooms(){ const d=slDoc(); if(!d) return []; const dT=linkDT();
+  const dp=(t,rh)=>{ const a=17.62,b=243.12,g=Math.log(Math.max(1,rh)/100)+a*t/(b+t); return b*g/(a-g); };
+  return d.rooms.map(r=>{ const pk=r.peak||{}, qs=(+pk.sensible||+r.sensible||0)/1000, ql=(+pk.latent||+r.latent||Math.max(0,(+pk.total||0)-(+pk.sensible||0)))/1000, t=+r.Tset||24, rh=+r.RHset||55;
+    return {id:String(r.id||""),name:r.name||"",equip:"App 9",rec:true,src:"App 9",t,rh,td:dp(t,rh),qs,ql,mw:ql*3600/2501,qsMin:0,Ts:t-dT,Tc:t-dT,flow:qs*1000/(1.23*dT)*3.6,oaLs:r.oa&&+r.oa.ls||0,level:r.level||""}; }).filter(r=>r.qs>0); }
 $("linkBtn").addEventListener("click",()=>{
-  const rooms=dewRooms(), chwRows=readShared("chw"), CASES=dewCases(), pick=rooms.map(r=>r);
+  const SRC=linkSrc(), slD=slDoc(), rooms=SRC==="sl"?slRooms():dewRooms(), chwRows=readShared("chw"), CASES=SRC==="sl"?new Map(rooms.map(r=>[r.id||"—",[r]])):dewCases(), pick=rooms.map(r=>r);
   let dlg=document.getElementById("linkDlg"); if(dlg) dlg.remove();
   dlg=document.createElement("dialog"); dlg.id="linkDlg"; dlg.className="dlg";
   const cur=$("ahuId").value.trim();
   dlg.innerHTML=`<form method="dialog" class="dlg-body" style="max-width:760px">
-    <h2>Link rooms from the dew point &amp; supply air tool</h2>
-    <p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>
+    <h2>Link rooms</h2>
+    <div class="grid3" style="margin:0 0 8px"><div class="field"><label for="lkSrc">Source</label><div class="inp"><select id="lkSrc"><option value="dew"${SRC==="dew"?" selected":""}>Dew point &amp; supply air tool (App 1)</option><option value="sl"${SRC==="sl"?" selected":""}>Space load (App 9)${slD?` · ${slD.rooms.length} rooms`:" · nothing published"}</option></select></div></div>
+      ${SRC==="sl"?`<div class="field"><label for="lkDT">Supply air ΔT below the room (App 9 rooms)</label><div class="inp"><input id="lkDT" type="number" min="3" max="20" step="0.5" value="${linkDT()}"><span class="u">K</span></div></div>`:""}</div>
+    ${SRC==="sl"?`<p class="note">Rooms from the space load tool${slD&&slD.source&&slD.source.project?` (${esc(slD.source.project)})`:""}: room set point, peak sensible and latent loads (the air targets are then calculated from them). Airflow = q<sub>s</sub> ÷ (1.23 × ΔT); change ΔT above or the airflow afterwards. Tick one room and enter the number of AHUs to split it, or tick several rooms for one AHU.</p>`:`<p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>`}
     ${rooms.length?`<div class="tbl-wrap" style="max-height:300px"><table class="sum"><thead><tr><th></th><th>Room ID</th><th>Room name</th><th>Case</th><th class="r">Airflow (m³/h)</th><th class="r">Room</th><th class="r">Supply / coil (°C)</th></tr></thead><tbody>
       ${rooms.map((r,i)=>`<tr><td><input type="checkbox" data-lk="${i}" aria-label="Select ${esc(r.id||"")}"></td><td>${esc(r.id||"—")}</td><td>${esc(r.name||"")}</td><td class="ctr">${(()=>{ const cs=CASES.get(r.id||"—")||[r]; return cs.length>1
           ?`<select data-case="${i}" aria-label="Case of ${esc(r.id||"")}" style="min-width:150px">${cs.map((c,j)=>`<option value="${j}"${c===r?" selected":""}>${esc(c.equip||"–")}${c.rec?" ✓":""} · ${fmt(c.t)}/${fmt(c.rh,0)}${c.result==="Fail"?" · Fail":""}</option>`).join("")}</select>`
@@ -2906,12 +2917,15 @@ $("linkBtn").addEventListener("click",()=>{
       <div class="field"><label for="lkN">Number of AHUs (equal split)</label><div class="inp"><input id="lkN" type="number" min="1" step="1" value="1"><span class="u">sets</span></div></div>
       <div class="field"><label>Airflow per AHU</label><div class="inp"><input id="lkQ" type="text" readonly tabindex="-1" style="font-family:var(--font-num)"><span class="u">m³/h</span></div></div>
     </div><p class="note" id="lkSum"></p>`
-    :`<p class="err">No rooms found. Open the <a href="../#supply">dew point &amp; supply air tool</a>, add each room (and its cases) to the summary first. Both tools must be opened in the same browser.</p>`}
+    :SRC==="sl"?`<p class="err">No rooms from the space load tool. Open the <a href="../space-load/">space load tool (App 9)</a> in this browser; it publishes its rooms automatically.</p>`:`<p class="err">No rooms found. Open the <a href="../#supply">dew point &amp; supply air tool</a>, add each room (and its cases) to the summary first, or switch the source to the space load tool (App 9). Both tools must be opened in the same browser.</p>`}
     <div class="btns" style="justify-content:flex-end;margin-top:14px">
       <button class="btn ghost" value="cancel" type="submit">Cancel</button>
       ${rooms.length?`<button class="btn primary" id="lkGo" type="button" disabled>Link &amp; fill</button>`:""}
     </div></form>`;
   document.body.appendChild(dlg);
+  const reopen=()=>{ dlg.close(); dlg.remove(); $("linkBtn").click(); };
+  dlg.querySelector("#lkSrc").addEventListener("change",e=>{ try{ localStorage.setItem(LKSRC_KEY,e.target.value); }catch(_){} reopen(); });
+  const dtI=dlg.querySelector("#lkDT"); if(dtI) dtI.addEventListener("change",e=>{ try{ localStorage.setItem(LKDT_KEY,e.target.value); }catch(_){} reopen(); });
   const sel=()=>[...dlg.querySelectorAll("[data-lk]:checked")].map(c=>pick[+c.dataset.lk]);
   dlg.addEventListener("change",e=>{ const sc=e.target.closest("[data-case]"); if(!sc) return; const i=+sc.dataset.case, r=rooms[i], c=(CASES.get(r.id||"—")||[r])[+sc.value]||r; pick[i]=c;
     const tr=sc.closest("tr"); tr.querySelector('[data-c="flow"]').textContent=fmt(c.flow,0); tr.querySelector('[data-c="room"]').textContent=`${fmt(c.t)} °C / ${fmt(c.rh,0)}%`; tr.querySelector('[data-c="st"]').textContent=`${fmt(c.Ts)} / ${fmt(c.Tc)}`;
