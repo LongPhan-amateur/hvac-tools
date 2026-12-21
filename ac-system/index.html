@@ -376,6 +376,29 @@ svg.c10,svg.illus{width:100%;max-width:100%;box-sizing:border-box;height:auto;di
 .lgd{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:#33475b;margin:6px 0}.lgd i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 ol.meth li{margin:.35em 0}
 @media(max-width:900px){.sgrid{grid-template-columns:1fr}.slist{position:static}}
+/* Assign tab */
+.asg{display:grid;grid-template-columns:minmax(0,1fr) 190px minmax(0,1.25fr);gap:12px;align-items:stretch}
+.asg2{display:grid;grid-template-columns:minmax(0,1fr) 190px minmax(0,1.25fr);gap:12px;align-items:stretch}
+.asg-pane{border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;flex-direction:column;min-height:260px}
+.asg-h{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line);font-weight:700;background:#f6f9fb;border-radius:8px 8px 0 0}
+.asg-h em{font-style:normal;font-weight:600;color:#5a6a77}.asg-h .sp{flex:1}
+.asg-find{width:150px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.84rem}
+.asg-list{overflow:auto;max-height:430px;padding:4px 6px}
+.asg-lv{font-size:.76rem;font-weight:700;color:#5a6a77;text-transform:uppercase;letter-spacing:.04em;margin:8px 4px 2px}
+.asg-it{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;font-size:.86rem;cursor:grab}
+.asg-it:hover{background:#eef5fb}.asg-it em,.asg-node em{margin-left:auto;font-style:normal;color:#1c5a85;font-size:.78rem;white-space:nowrap}
+.asg-it.dim{opacity:.6;cursor:default}
+.asg-kids{padding-left:22px;border-left:1px dotted #9fb3c2;margin-left:14px}
+.asg-sys{border-radius:8px;margin:3px 0;border:1px solid transparent}.asg-sys.on{border-color:#1c5a85;background:#f3f8fc}
+.asg-node{display:flex;align-items:center;gap:6px;padding:4px 6px;cursor:pointer;font-size:.88rem}
+.asg-over{outline:2px dashed #1c5a85;outline-offset:-2px;background:#e8f2fb!important}
+.asg-btns{display:flex;flex-direction:column;gap:6px;align-items:stretch}.asg-btns hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.asg-btns select{width:100%}.asg-sum{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:.82rem;margin:0 6px 6px;background:#f9fbfc}
+.ic{display:inline-block;width:14px;height:12px;border-radius:2px;flex:0 0 auto}.ic.room{background:#e9c46a;border:1px solid #8a6d1d}
+.ic.sys{background:#1c5a85;border-radius:50%;width:12px}.ic.plant{background:#4b8bbe;width:14px;height:10px}.ic.plant.heat{background:#d1495b}
+@media(max-width:1000px){.asg,.asg2{grid-template-columns:1fr}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:1100px){.g2{grid-template-columns:1fr}}
+.asg-node b,.asg-it b{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -464,7 +487,7 @@ const TYPES={
   pkgA:{n:"Packaged unit, air-cooled",vi:"Máy lạnh tủ / packaged giải nhiệt gió",dx:1},
   pkgW:{n:"Packaged unit, water-cooled",vi:"Máy packaged giải nhiệt nước",dx:1,cw:1},
   crac:{n:"CRAC / CRAH (data rooms)",vi:"CRAC / CRAH (phòng dữ liệu)",crac:1},
-  ahu:{n:"AHU (from App 3)",vi:"AHU (từ App 3)",water:1,ext:1}
+  ahu:{n:"AHU (App 3 coil or assigned rooms)",vi:"AHU (coil từ App 3 hoặc phòng được gán)",water:1,ext:1}
 };
 const PLANTS={wcc:{n:"Water-cooled chiller plant",vi:"Trạm chiller giải nhiệt nước",cop:5.6,cw:1},acc:{n:"Air-cooled chiller plant",vi:"Trạm chiller giải nhiệt gió",cop:3.1},
   awhp2:{n:"Air-to-water heat pump, 2-pipe",vi:"Bơm nhiệt gió–nước, 2 ống",cop:3.0,heat:1},awhp4:{n:"Air-to-water heat pump, 4-pipe (multi-function)",vi:"Bơm nhiệt gió–nước, 4 ống (đa năng)",cop:3.0,heat:1,four:1}};
@@ -474,7 +497,7 @@ const DC_CLASS={rec:{n:"Recommended (A1–A4)",lo:18,hi:27,dpLo:-9,dpHi:15,rh:70
 const EER_DEF={fcuA:4.0,fcuB:4.0,vrf:3.6,split:2.8,pkgA:2.9,pkgW:4.0,crac:3.2,ahu:4.0};
 
 function newSystem(type,o={}){ return Object.assign({id:uid(),tag:"",type,rooms:[],oaMode:"room",pauT:14,hrv:0,fan:5,duct:3,safety:10,minUnits:1,
-  ewt:7,lwt:12,capF:1,shr:0.75,eer:EER_DEF[type],plant:"",dcClass:"rec",dcCool:"dx",dcDT:12,red:1,n:1,sat:18,constKW:0},o); }
+  ahuSrc:"app3",ewt:7,lwt:12,capF:1,shr:0.75,eer:EER_DEF[type],plant:"",dcClass:"rec",dcCool:"dx",dcDT:12,red:1,n:1,sat:18,constKW:0},o); }
 function newPlant(type,o={}){ return Object.assign({id:uid(),name:"",type,n:2,standby:1,arr:"parallel",chwS:7,chwR:12,cwS:32,cwR:37,cop:PLANTS[type].cop,div:1,safety:5,
   hS:45,hR:40,dhw:0,chwHead:250,cwHead:200,eta:0.7,approach:3.5,fam:"auto",nTower:"",stor:{on:0,strategy:"level",cs:22,ce:6,ps:17,pe:20,cf:0.65,kind:"ice",model:"1190C",tank:570,loss:3,dT:8}},o); }
 
@@ -568,7 +591,7 @@ function runSystem(sys){
   const T=TYPES[sys.type]||TYPES.fcuB, p=pBar(), rooms=(sys.rooms||[]).map(roomById).filter(Boolean);
   const out={sys,rooms,roomS:Z(),roomL:Z(),oaS:Z(),oaL:Z(),pau:Z(),fan:Z(),tot:Z(),byGroup:{},per:[],oaLs:0};
   const fanF=(num(sys.fan,0)+num(sys.duct,0))/100, hrv=Math.min(0.9,Math.max(0,num(sys.hrv,0)))/100*(sys.type==="vrf"?1:0)*100/100;
-  if(T.ext){ const q=num(sys.constKW,0)*1000; for(let m=0;m<12;m++) for(let h=0;h<24;h++){ out.tot[m][h]=q; out.roomS[m][h]=q; } out.peak={v:q,m:4,h:14}; out.nc=q; return out; }
+  if(T.ext&&sys.ahuSrc!=="rooms"){ const q=num(sys.constKW,0)*1000; for(let m=0;m<12;m++) for(let h=0;h<24;h++){ out.tot[m][h]=q; out.roomS[m][h]=q; } out.peak={v:q,m:4,h:14}; out.nc=q; return out; }
   rooms.forEach(r=>{
     const c=roomCond(r), Q=T.crac?0:oaOf(sys,r); out.oaLs+=Q;
     const g=r.orientationGroup||"Interior"; if(!out.byGroup[g]) out.byGroup[g]=Z();
@@ -619,7 +642,7 @@ function selectUnits(sys,o){
     const idu=rows.reduce((a,r)=>a+(r.u?r.u.kWt*r.n:0),0), nIdu=rows.reduce((a,r)=>a+r.n,0);
     odu={k,m,req,ratio:idu/(m.kWt*k)*100,nIdu,maxIdu:m.maxIdu*k}; }
   let units=null;
-  if(sys.type==="pkgA"||sys.type==="pkgW"||sys.type==="crac"){
+  if(sys.type==="pkgA"||sys.type==="pkgW"||sys.type==="crac"||sys.type==="ahu"){
     const n=Math.max(1,num(sys.n,1)), red=T.crac?Math.max(0,num(sys.red,1)):0, req=o.peak.v/1000*sf;
     const each=Math.ceil(req/n/5)*5; const S=Math.max(...o.roomS.map((a,m)=>Math.max(...a.map((v,h)=>v+o.oaS[m][h]+o.fan[m][h]))))/1000*sf;
     let dc=null;
@@ -791,6 +814,32 @@ function illusPlant(pl,o){
   if(o&&o.st) g+=box(40,210,120,60,o.st.kind==="chw"?"CHW tank":"Ice storage",o.st.kind==="ice"?"tank (coil)":o.st.kind==="module"?"modules":"stratified","#eef0fb")+pipe([[100,210],[100,140]],"#8e6bbf",3);
   return `<svg viewBox="0 0 ${W} ${H}" class="illus">${g}</svg>`;
 }
+/* category chart: bars (grouped or stacked) and lines on one value axis. series: [{k, v:[], type:"bar"|"line", c, y2}] */
+function chartXY(cats,series,o={}){
+  const W=760,H=o.h||280,L=58,R=o.y2?58:16,T=26,B=o.rot?70:46, n=cats.length, bars=series.filter(s=>s.type!=="line"), lines=series.filter(s=>s.type==="line");
+  const v1=s=>!s.y2, stk=!!o.stack;
+  const vals=[]; if(stk) cats.forEach((_,i)=>vals.push(bars.filter(v1).reduce((a,s)=>a+Math.max(0,num(s.v[i],0)),0))); else bars.filter(v1).forEach(s=>s.v.forEach(v=>vals.push(num(v,0))));
+  lines.filter(v1).forEach(s=>s.v.forEach(v=>isFinite(v)&&vals.push(v))); (o.refs||[]).forEach(r=>vals.push(r.v));
+  const lo0=o.min!=null?o.min:Math.min(0,...vals), hi0=Math.max(...vals,lo0+1), step=niceMax((hi0-lo0)/4), ymax=Math.ceil(hi0/step)*step, ymin=Math.floor(lo0/step)*step, sy=v=>T+(H-T-B)*(ymax-v)/(ymax-ymin);
+  let sy2=null,y2max=1; if(o.y2){ const v2=series.filter(s=>s.y2).flatMap(s=>s.v).filter(isFinite); const st2=niceMax(Math.max(...v2,1)/4); y2max=Math.ceil(Math.max(...v2,1)/st2)*st2; sy2=v=>T+(H-T-B)*(y2max-v)/y2max;
+  }
+  const cw=(W-L-R)/n; let g=`<svg viewBox="0 0 ${W} ${H}" class="c10" role="img">`;
+  for(let v=ymin;v<=ymax+1e-9;v+=step){ const y=sy(v); g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e6ecf1"/><text x="${L-6}" y="${y+4}" font-size="10" text-anchor="end" fill="#5a6a77">${f1(v,step<1?1:0)}</text>`; }
+  if(o.y2) for(let k=0;k<=4;k++){ const v=y2max*k/4; g+=`<text x="${W-R+6}" y="${sy2(v)+4}" font-size="10" fill="#5a6a77">${f1(v,y2max<5?1:0)}</text>`; }
+  (o.bands||[]).forEach(b=>{ g+=`<rect x="${L}" y="${sy(b.hi)}" width="${W-L-R}" height="${sy(b.lo)-sy(b.hi)}" fill="${b.c||"#2a9d74"}" opacity=".08"/>`; });
+  const nb=stk?1:bars.length, bw=Math.min(46,cw*0.8/Math.max(1,nb));
+  cats.forEach((c,i)=>{ const x0=L+i*cw+(cw-bw*nb)/2; let up=0;
+    bars.forEach((s,j)=>{ const v=num(s.v[i],0), f=s.y2?sy2:sy, col=s.c||gcol(s.k,j); if(!isFinite(v)) return;
+      if(stk){ const y0=up, y1=up+v; up=y1; g+=`<rect x="${x0}" y="${f(Math.max(y0,y1))}" width="${bw}" height="${Math.abs(f(y0)-f(y1))}" fill="${col}"><title>${esc(c)} · ${esc(s.k)} · ${f1(v,1)}</title></rect>`; }
+      else { const x=x0+j*bw; const b0=s.y2?0:Math.max(ymin,Math.min(0,ymax)); g+=`<rect x="${x+1}" y="${f(Math.max(b0,v))}" width="${bw-2}" height="${Math.abs(f(b0)-f(v))}" fill="${col}"><title>${esc(c)} · ${esc(s.k)} · ${f1(v,1)}</title></rect>`; } });
+    const lx=L+i*cw+cw/2; g+=o.rot?`<text transform="translate(${lx},${H-B+10}) rotate(-35)" font-size="10" text-anchor="end" fill="#5a6a77">${esc(c)}</text>`:`<text x="${lx}" y="${H-B+14}" font-size="10" text-anchor="middle" fill="#5a6a77">${esc(c)}</text>`; });
+  lines.forEach((s,j)=>{ const f=s.y2?sy2:sy, col=s.c||gcol(s.k,j+bars.length), pts=s.v.map((v,i)=>isFinite(v)?[L+i*cw+cw/2,f(v)]:null).filter(Boolean);
+    g+=`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="2.2"${s.dash?' stroke-dasharray="5 4"':""}/>`+pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="${col}"><title>${esc(cats[i])} · ${esc(s.k)} · ${f1(s.v[i],1)}</title></circle>`).join(""); });
+  (o.refs||[]).forEach(r=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${sy(r.v)}" y2="${sy(r.v)}" stroke="${r.c||"#c4562a"}" stroke-dasharray="6 4"/><text x="${W-R-4}" y="${sy(r.v)-4}" font-size="10" text-anchor="end" fill="${r.c||"#c4562a"}">${esc(r.k)}</text>`; });
+  if(o.mark!=null) g+=`<rect x="${L+o.mark*cw}" y="${T}" width="${cw}" height="${H-T-B}" fill="#1c5a85" opacity=".07"/>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${sy(Math.max(ymin,0))}" y2="${sy(Math.max(ymin,0))}" stroke="#9fb3c2"/><text x="12" y="${T-10}" font-size="10" fill="#5a6a77">${esc(o.yl||"")}</text>${o.y2?`<text x="${W-12}" y="${T-10}" font-size="10" text-anchor="end" fill="#5a6a77">${esc(o.y2)}</text>`:""}<text x="${(W+L)/2}" y="${H-6}" font-size="10" text-anchor="middle" fill="#5a6a77">${esc(o.xl||"")}</text>`;
+  return g+`</svg><div class="lgd">${series.map((s,i)=>`<span><i style="background:${s.c||gcol(s.k,i)}${s.type==="line"?";height:3px":""}"></i>${esc(s.k)}${s.y2?" (right axis)":""}</span>`).join("")}${(o.refs||[]).map(r=>`<span><i style="background:${r.c||"#c4562a"};height:2px"></i>${esc(r.k)}</span>`).join("")}</div>`;
+}
 
 /* ============================================================
    Views
@@ -821,7 +870,9 @@ ACT.impLive=()=>{ try{ const d=JSON.parse(localStorage.getItem("hvac-spaceload-v
 ACT.useSample=()=>{ S.useSample=1; dirty(); saveNow(); renderTab(); };
 ACT.impFile=()=>{ const f=document.createElement("input"); f.type="file"; f.accept=".json"; f.onchange=async()=>{ try{ const d=JSON.parse(await f.files[0].text()); if(!d.rooms||d.schema!=="hvac-spaceload") throw new Error("Not an App 9 loads file"); S.loads=d; S.useSample=0; dirty(); saveNow(); renderTab(); toast(d.rooms.length+" rooms loaded"); }catch(e){ toast(e.message||"Could not read the file"); } }; f.click(); };
 ACT.impAhu=()=>{ let a=[]; try{ a=JSON.parse(localStorage.getItem("hvac-ahu-summary-v1")||"[]"); }catch(e){} let n=0;
-  a.forEach(r=>{ const tag=r.tag||r.ahu||r.id||"AHU"; if(S.systems.some(s=>s.type==="ahu"&&s.tag===tag)) return; const q=num(r.qTot,0)+num(r.pcQ,0)+num(r.poQ,0); S.systems.push(newSystem("ahu",{tag,constKW:+q.toFixed(1),plant:S.plants[0]?S.plants[0].id:""})); n++; });
+  a.forEach(r=>{ const tag=r.tag||r.ahu||r.id||"AHU"; if(S.systems.some(s=>s.type==="ahu"&&s.tag===tag)) return; const q=num(r.qTot,0)+num(r.pcQ,0)+num(r.poQ,0);
+    const rm=(Array.isArray(r.rooms)?r.rooms.map(x=>String(x&&x.id||x)):String(r.inputs&&r.inputs.rooms||"").split(/[,;]\s*/)).filter(id=>id&&roomById(id));
+    S.systems.push(newSystem("ahu",{tag,constKW:+q.toFixed(1),rooms:rm,n:Math.max(1,Math.round(num(r.qty,1))),plant:S.plants[0]?S.plants[0].id:""})); n++; });
   dirty(); save(); renderTab(); toast(n+" AHUs added"); };
 
 /* ---------- 2 · Systems ---------- */
@@ -830,24 +881,26 @@ function vSys(){
   const list=`<div class="slist">${R.map((o,k)=>`<button class="sitem${k===i?" on":""}" data-a="pickSys" data-i="${k}"><b>${esc(o.sys.tag||"(no tag)")}</b><span>${esc(TYPES[o.sys.type].n)}</span><em>${kw(o.peak.v)} kW · ${o.rooms.length} rooms</em></button>`).join("")}
     <div class="row" style="margin-top:8px"><select id="newType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select><button class="btn sm" data-a="addSys">+ Add system</button></div></div>`;
   if(i<0) return sec("Systems",list+`<p class="hint">Add a system, then tick its rooms.</p>`);
-  const o=R[i], s=o.sys, T=TYPES[s.type], p=`systems.${i}`;
+  const o=R[i], s=o.sys, T=TYPES[s.type], p=`systems.${i}`, ext=T.ext&&s.ahuSrc!=="rooms";
   const f=[fi("Tag",p+".tag"),fi("Type",p+".type",{opts:Object.entries(TYPES).map(([k,v])=>[k,v.n])})];
-  if(!T.ext&&!T.crac) f.push(fi("Fresh air source",p+".oaMode",{opts:[["room","App 9 room rate"],["app8","App 8 design rate"],["none","No fresh air in this system"]]}));
+  if(T.ext) f.push(fi("AHU load from",p+".ahuSrc",{opts:[["app3","App 3 coil load (constant)"],["rooms","Assigned rooms (App 9, hour by hour)"]]}));
+  if(!ext&&!T.crac) f.push(fi("Fresh air source",p+".oaMode",{opts:[["room","App 9 room rate"],["app8","App 8 design rate"],["none","No fresh air in this system"]]}));
   if(s.type==="fcuA") f.push(fi("PAU off-coil DB",p+".pauT",{n:1,unit:"°C"}));
   if(s.type==="vrf") f.push(fi("Heat recovery (HRV) effectiveness",p+".hrv",{n:1,unit:"%"}));
-  if(!T.ext) f.push(fi("Fan heat",p+".fan",{n:1,unit:"% of sens."}),fi("Duct gain",p+".duct",{n:1,unit:"%"}),fi("Safety factor",p+".safety",{n:1,unit:"%"}));
+  if(!ext) f.push(fi("Fan heat",p+".fan",{n:1,unit:"% of sens."}),fi("Duct gain",p+".duct",{n:1,unit:"%"}),fi("Safety factor",p+".safety",{n:1,unit:"%"}));
   if(T.term) f.push(fi("Min. units per room",p+".minUnits",{n:1}),fi("Capacity factor vs catalogue",p+".capF",{n:1,ph:"1.0"}));
   if(T.term&&!T.water) f.push(fi("SHR assumed (no sensible in catalogue)",p+".shr",{n:1}));
   if(T.water) f.push(fi("CHW EWT",p+".ewt",{n:1,unit:"°C"}),fi("CHW LWT",p+".lwt",{n:1,unit:"°C"}));
   if(s.type==="pkgA"||s.type==="pkgW"||T.crac) f.push(fi("Duty units",p+".n",{n:1}));
   if(T.crac) f.push(fi("Standby units",p+".red",{n:1}),fi("Cooling",p+".dcCool",{opts:[["dx","DX (CRAC)"],["chw","Chilled water (CRAH)"]]}),fi("Inlet class (ASHRAE 2023 Appl. Ch.20)",p+".dcClass",{opts:Object.entries(DC_CLASS).map(([k,v])=>[k,v.n+" "+v.lo+"–"+v.hi+" °C"])}),fi("Supply air",p+".sat",{n:1,unit:"°C"}),fi("Air ΔT (hot − cold aisle)",p+".dcDT",{n:1,unit:"K"}));
   if(T.dx||T.crac) f.push(fi("EER at design",p+".eer",{n:1}));
-  if(T.ext) f.push(fi("Coil load (constant)",p+".constKW",{n:1,unit:"kW"}));
+  if(ext) f.push(fi("Coil load (constant)",p+".constKW",{n:1,unit:"kW"}));
+  if(s.type==="ahu"&&!ext) f.push(fi("Number of AHUs",p+".n",{n:1}));
   if(T.water||T.cw||(T.crac&&s.dcCool==="chw")) f.push(fi(T.cw?"Condenser water from plant":"Chilled water from plant",p+".plant",{opts:[["","—"],...S.plants.map(q=>[q.id,q.name||PLANTS[q.type].n])]}));
   const acts=`<button class="btn sm" data-a="dupSys">⧉ Duplicate</button><button class="btn sm" data-a="delSys">✕ Delete</button>`;
   // room assignment tree by level
   const lv={}; roomsAll().forEach(r=>(lv[r.level||"—"]=lv[r.level||"—"]||[]).push(r));
-  const tree=T.ext?"":Object.entries(lv).map(([L,rs])=>`<details open><summary><label><input type="checkbox" data-a="lvAll" data-l="${esc(L)}"${rs.every(r=>s.rooms.includes(r.id))?" checked":""}> <b>${esc(L)}</b></label></summary>${rs.map(r=>{ const other=roomSys(r.id).filter(x=>x!==s); return `<label class="ck"><input type="checkbox" data-a="rmTog" data-id="${esc(r.id)}"${s.rooms.includes(r.id)?" checked":""}> ${esc(r.id)} ${esc(r.name)} <em>${kw(r.peak.total)} kW</em>${other.length?(s.rooms.includes(r.id)?` <span class="warn">also in ${esc(other.map(x=>x.tag).join(", "))}</span>`:` <span class="hint">in ${esc(other.map(x=>x.tag).join(", "))}</span>`):""}</label>`; }).join("")}</details>`).join("");
+  const tree=ext?"":Object.entries(lv).map(([L,rs])=>`<details open><summary><label><input type="checkbox" data-a="lvAll" data-l="${esc(L)}"${rs.every(r=>s.rooms.includes(r.id))?" checked":""}> <b>${esc(L)}</b></label></summary>${rs.map(r=>{ const other=roomSys(r.id).filter(x=>x!==s); return `<label class="ck"><input type="checkbox" data-a="rmTog" data-id="${esc(r.id)}"${s.rooms.includes(r.id)?" checked":""}> ${esc(r.id)} ${esc(r.name)} <em>${kw(r.peak.total)} kW</em>${other.length?(s.rooms.includes(r.id)?` <span class="warn">also in ${esc(other.map(x=>x.tag).join(", "))}</span>`:` <span class="hint">in ${esc(other.map(x=>x.tag).join(", "))}</span>`):""}</label>`; }).join("")}</details>`).join("");
   // results
   const m=o.peak.m, grp=Object.keys(o.byGroup);
   const series=[...grp.map(g=>({k:g,v:o.byGroup[g][m].map(v=>v/1000)})),{k:"Fresh air",v:o.oaS[m].map((v,h)=>(v+o.oaL[m][h])/1000)},{k:"Fans & ducts",v:o.fan[m].map(v=>v/1000)}];
@@ -855,7 +908,7 @@ function vSys(){
   const tiles=`<div class="tiles"><div><span>Block peak (coincident)</span><b>${kw(o.peak.v)} kW</b><em>${MNl[o.peak.m]} ${o.peak.h+1}:00</em></div><div><span>Σ room peaks at terminals</span><b>${kw(o.nc)} kW</b><em>non-coincident${o.nc>0?" · diversity "+f1(o.peak.v/o.nc,2):""}</em></div><div><span>Fresh air</span><b>${f1(o.oaLs,0)} L/s</b><em>${esc({room:"App 9",app8:"App 8",none:"none"}[s.oaMode]||"")}</em></div>${T.water?`<div><span>CHW flow at block</span><b>${f1(o.peak.v/1000/(CP_W*(num(s.lwt,12)-num(s.ewt,7))),2)} L/s</b><em>${s.ewt}/${s.lwt} °C</em></div>`:""}</div>`;
   const chart=sec(`Hourly block load · ${MNl[m]} (peak month) · stacked by orientation group`,chartStack(series,{yl:"kW"})+`<p class="hint">Room loads are grouped by each room's main exposure from App 9; fresh air and fan/duct gains are added at the coil. Bars are coil loads, hour by hour (non-coincident room peaks are not added).</p>`);
   return sec("Systems",`<div class="sgrid">${list}<div>${sec(`${esc(s.tag||"System")} · ${esc(T.n)}`,`<div class="kv">${f.join("")}</div>`,acts)}
-    ${T.ext?"":sec("Rooms served",`<div class="tree">${tree}</div>`)}${tiles}${chart}${selHTML(o)}${sec("Illustration",illus(s.type==="crac"?"crac":s.type,{s:s.ewt,r:s.lwt,pau:s.pauT,cool:s.dcCool}))}</div></div>`);
+    ${ext?(s.rooms.length?sec("Rooms served (from App 3)",`<p>${s.rooms.map(esc).join(", ")}</p><p class="hint">Switch “AHU load from” to assigned rooms to work the load out hour by hour from these rooms.</p>`):""):sec("Rooms served",`<div class="tree">${tree}</div><p class="hint">Or use tab <b>Assign</b> to move rooms between systems.</p>`)}${tiles}${chart}${selHTML(o)}${sec("Illustration",illus(s.type==="crac"?"crac":s.type,{s:s.ewt,r:s.lwt,pau:s.pauT,cool:s.dcCool}))}</div></div>`);
 }
 function selHTML(o){
   const s=o.sys, T=TYPES[s.type], sel=o.sel; if(!sel) return "";
@@ -907,6 +960,76 @@ ACT.pickPl=b=>{ S.ui.plant=+b.dataset.i; save(); renderTab(); };
 ACT.addPl=()=>{ const ty=$("newPl").value; S.plants.push(newPlant(ty,{name:"Plant "+(S.plants.length+1)})); S.ui.plant=S.plants.length-1; dirty(); save(); renderTab(); };
 ACT.delPl=()=>{ if(!confirm("Delete this plant?")) return; const id=S.plants[S.ui.plant].id; S.plants.splice(S.ui.plant,1); S.systems.forEach(s=>{ if(s.plant===id) s.plant=""; }); S.ui.plant=0; dirty(); save(); renderTab(); };
 
+/* ---------- 2 · Assign: rooms → systems, systems → plants (TRACE-style) ---------- */
+const ASG={rooms:new Set(),sys:new Set(),drag:null};
+const needsPlant=s=>{ const T=TYPES[s.type]; return !!(T.water||T.cw||(T.crac&&s.dcCool==="chw")); };
+function asgOpen(k){ S.ui.asgOpen=S.ui.asgOpen||{}; return S.ui.asgOpen[k]!==0; }
+function vAssign(){
+  const R=SYS(), q=String(S.ui.asgFind||"").trim().toLowerCase(), hit=r=>!q||(r.id+" "+r.name+" "+(r.level||"")).toLowerCase().includes(q);
+  const tgt=S.systems.find(s=>s.id===S.ui.asgTgt)||null;
+  const un=roomsAll().filter(r=>!roomSys(r.id).length);
+  const lv={}; un.filter(hit).forEach(r=>(lv[r.level||"—"]=lv[r.level||"—"]||[]).push(r));
+  const left=`<div class="asg-pane" data-drop="un"><div class="asg-h">Unassigned rooms <em>${un.length}</em></div><div class="asg-list">${Object.keys(lv).length?Object.entries(lv).map(([L,rs])=>`<div class="asg-lv">${esc(L)}</div>${rs.map(r=>`<label class="asg-it" draggable="true" data-drag="room" data-id="${esc(r.id)}"><input type="checkbox" data-a="asgCk" data-id="${esc(r.id)}"${ASG.rooms.has(r.id)?" checked":""}><span class="ic room"></span><b>${esc(r.id)}</b> ${esc(r.name)}<em>${kw(r.peak.total)} kW</em></label>`).join("")}`).join(""):`<p class="hint" style="padding:8px">${un.length?"No unassigned room matches the search.":"Every room is assigned to a system."}</p>`}</div>
+    <label class="ck" style="margin-top:6px"><input type="checkbox" data-a="asgSumTog"${S.ui.asgSum?" checked":""}> Summary information</label>
+    ${S.ui.asgSum?`<div class="asg-sum">${(()=>{ const all=roomsAll(), a=all.length-un.length; return `Rooms ${all.length} · assigned ${a} · unassigned ${un.length}<br>Area unassigned ${f1(un.reduce((s,r)=>s+num(r.area,0),0),0)} m² · Σ peaks ${kw(un.reduce((s,r)=>s+r.peak.total,0))} kW<br>Systems ${S.systems.length} · plants ${S.plants.length}`; })()}</div>`:""}</div>`;
+  const tree=`<div class="asg-pane"><div class="asg-h">Systems and rooms <span class="sp"></span><input id="asgFind" class="asg-find" placeholder="Find room or system" value="${esc(S.ui.asgFind||"")}"><button class="btn sm" data-a="asgFindGo">Find</button></div><div class="asg-list">${R.map(o=>{ const s=o.sys, T=TYPES[s.type], ext=T.ext&&s.ahuSrc!=="rooms", rs=s.rooms.map(roomById).filter(Boolean), sh=rs.filter(hit), op=asgOpen(s.id)||!!q;
+      if(q&&!sh.length&&!(s.tag+" "+T.n).toLowerCase().includes(q)) return "";
+      return `<div class="asg-sys${tgt===s?" on":""}" data-drop="sys" data-id="${s.id}"><div class="asg-node" data-a="asgTgt" data-id="${s.id}" draggable="true" data-drag="sys" data-sid="${s.id}"><button class="ib" data-a="asgFold" data-id="${s.id}" title="Expand / collapse">${op?"⊟":"⊞"}</button><span class="ic sys"></span><b>${esc(s.tag||"(no tag)")}</b> <span class="hint">${esc(T.n)}</span><em>${rs.length} rooms · ${kw(o.peak.v)} kW${ext?" · App 3 coil":""}</em></div>
+        ${op?`<div class="asg-kids">${sh.map(r=>{ const other=roomSys(r.id).length>1; return `<div class="asg-it" draggable="true" data-drag="room" data-id="${esc(r.id)}" data-from="${s.id}"><span class="ic room"></span><b>${esc(r.id)}</b> ${esc(r.name)} <span class="hint">${esc(r.level||"")}</span><em>${kw(r.peak.total)} kW</em>${other?` <span class="warn">also in ${esc(roomSys(r.id).filter(x=>x!==s).map(x=>x.tag).join(", "))}</span>`:""}<button class="ib" data-a="asgOut" data-id="${esc(r.id)}" data-s="${s.id}" title="Unassign">↩</button></div>`; }).join("")||`<div class="hint" style="padding:2px 0 4px 26px">Drop rooms here${ext?" (rooms are listed only; the load stays the App 3 coil)":""}.</div>`}</div>`:""}</div>`; }).join("")||`<p class="hint" style="padding:8px">No system yet — add one with New system.</p>`}</div></div>`;
+  const btns=`<div class="asg-btns"><button class="btn sm primary" data-a="asgIn"${tgt&&ASG.rooms.size?"":" disabled"} title="Move the ticked rooms to the selected system">Assign →</button>
+    <span class="hint">${tgt?`to <b>${esc(tgt.tag)}</b>`:"click a system first"}</span><hr>
+    <select id="asgType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select><button class="btn sm" data-a="asgNew">New system</button>
+    <button class="btn sm" data-a="asgEdit"${tgt?"":" disabled"}>Edit</button><button class="btn sm" data-a="asgDel"${tgt?"":" disabled"}>Delete</button><hr>
+    <button class="btn sm" data-a="asgAll" data-v="1">Expand all</button><button class="btn sm" data-a="asgAll" data-v="0">Collapse all</button><button class="btn sm" data-a="asgAuto" title="One system per level for the unassigned rooms">Unassigned → one system per level</button></div>`;
+  /* systems → plants */
+  const P=PLN(), wet=R.filter(o=>needsPlant(o.sys)), unP=wet.filter(o=>!S.plants.some(p=>p.id===o.sys.plant)), dx=R.filter(o=>!needsPlant(o.sys));
+  const sysIt=(o,from)=>`<div class="asg-it" draggable="true" data-drag="sys" data-sid="${o.sys.id}"${from?` data-from="${from}"`:""}>${from?"":`<input type="checkbox" data-a="asgSk" data-id="${o.sys.id}"${ASG.sys.has(o.sys.id)?" checked":""}>`}<span class="ic sys"></span><b>${esc(o.sys.tag)}</b> <span class="hint">${esc(TYPES[o.sys.type].n)}</span><em>${kw(o.peak.v)} kW</em>${from?`<button class="ib" data-a="asgPOut" data-id="${o.sys.id}" title="Unassign">↩</button>`:""}</div>`;
+  const ptgt=S.plants.find(p=>p.id===S.ui.asgPl)||null;
+  const pl=`<div class="asg2"><div class="asg-pane" data-drop="unP"><div class="asg-h">Systems without a plant <em>${unP.length}</em></div><div class="asg-list">${unP.map(o=>sysIt(o)).join("")||`<p class="hint" style="padding:8px">Every chilled / condenser-water system has a plant.</p>`}
+      ${dx.length?`<div class="asg-lv">Own refrigeration (no plant needed)</div>${dx.map(o=>`<div class="asg-it dim"><span class="ic sys"></span><b>${esc(o.sys.tag)}</b> <span class="hint">${esc(TYPES[o.sys.type].n)}</span><em>${kw(o.peak.v)} kW</em></div>`).join("")}`:""}</div></div>
+    <div class="asg-btns"><button class="btn sm primary" data-a="asgPIn"${ptgt&&ASG.sys.size?"":" disabled"}>Assign →</button><span class="hint">${ptgt?`to <b>${esc(ptgt.name)}</b>`:"click a plant first"}</span><hr>
+      <select id="asgPType">${Object.entries(PLANTS).map(([k,v])=>`<option value="${k}">${esc(v.n)}</option>`).join("")}</select><button class="btn sm" data-a="asgPNew">New plant</button><button class="btn sm" data-a="asgPEdit"${ptgt?"":" disabled"}>Edit</button><button class="btn sm" data-a="asgPDel"${ptgt?"":" disabled"}>Delete</button></div>
+    <div class="asg-pane"><div class="asg-h">Plants and systems</div><div class="asg-list">${P.map(o=>{ const p=o.pl, ss=R.filter(x=>x.sys.plant===p.id); return `<div class="asg-sys${ptgt===p?" on":""}" data-drop="plant" data-id="${p.id}"><div class="asg-node" data-a="asgPTgt" data-id="${p.id}"><span class="ic plant${PLANTS[p.type].heat?" heat":""}"></span><b>${esc(p.name||"Plant")}</b> <span class="hint">${esc(PLANTS[p.type].n)}</span><em>${ss.length} systems · ${f1(o.des,0)} kW</em></div><div class="asg-kids">${ss.map(x=>sysIt(x,p.id)).join("")||`<div class="hint" style="padding:2px 0 4px 26px">Drop systems here.</div>`}</div></div>`; }).join("")||`<p class="hint" style="padding:8px">No plant yet.</p>`}</div></div></div>`;
+  return sec("Assign rooms to systems",`<div class="asg">${left}${btns}${tree}</div><p class="hint">Tick rooms and press Assign, or drag rooms onto a system (and back to the left to unassign). Assigning moves a room out of any other system. Click a system to select it; Edit opens it in tab Systems.</p>`)
+    +sec("Assign systems to plants",pl+`<p class="hint">Chilled-water and condenser-water systems need a plant; DX, VRF and split systems carry their own refrigeration.</p>`);
+}
+function asgMove(ids,sid){ S.systems.forEach(s=>{ s.rooms=s.rooms.filter(x=>!ids.includes(x)); }); const t=S.systems.find(s=>s.id===sid); if(t) ids.forEach(id=>{ if(!t.rooms.includes(id)) t.rooms.push(id); }); ASG.rooms.clear(); dirty(); save(); renderTab(); }
+function asgPlant(ids,pid){ S.systems.forEach(s=>{ if(ids.includes(s.id)) s.plant=pid||""; }); ASG.sys.clear(); dirty(); save(); renderTab(); }
+ACT.asgCk=b=>{ b.checked?ASG.rooms.add(b.dataset.id):ASG.rooms.delete(b.dataset.id); renderTab(); };
+ACT.asgSk=b=>{ b.checked?ASG.sys.add(b.dataset.id):ASG.sys.delete(b.dataset.id); renderTab(); };
+ACT.asgSumTog=b=>{ S.ui.asgSum=b.checked?1:0; save(); renderTab(); };
+ACT.asgTgt=b=>{ S.ui.asgTgt=b.dataset.id; save(); renderTab(); };
+ACT.asgPTgt=b=>{ S.ui.asgPl=b.dataset.id; save(); renderTab(); };
+ACT.asgFold=b=>{ S.ui.asgOpen=S.ui.asgOpen||{}; S.ui.asgOpen[b.dataset.id]=asgOpen(b.dataset.id)?0:1; save(); renderTab(); };
+ACT.asgAll=b=>{ S.ui.asgOpen={}; if(b.dataset.v==="0") S.systems.forEach(s=>S.ui.asgOpen[s.id]=0); save(); renderTab(); };
+ACT.asgFindGo=()=>{ S.ui.asgFind=$("asgFind").value; save(); renderTab(); };
+ACT.asgIn=()=>{ if(S.ui.asgTgt&&ASG.rooms.size) asgMove([...ASG.rooms],S.ui.asgTgt); };
+ACT.asgOut=b=>{ const s=S.systems.find(x=>x.id===b.dataset.s); if(s){ s.rooms=s.rooms.filter(x=>x!==b.dataset.id); dirty(); save(); renderTab(); } };
+ACT.asgNew=()=>{ const ty=$("asgType").value, s=newSystem(ty,{tag:ty.toUpperCase()+"-"+(S.systems.length+1),plant:S.plants[0]?S.plants[0].id:""}); if(ty==="ahu") s.ahuSrc="rooms"; S.systems.push(s); S.ui.asgTgt=s.id;
+  if(ASG.rooms.size) asgMove([...ASG.rooms],s.id); else { dirty(); save(); renderTab(); } toast(s.tag+" added"); };
+ACT.asgEdit=()=>{ const i=S.systems.findIndex(s=>s.id===S.ui.asgTgt); if(i<0) return; S.ui.sys=i; S.ui.tab="sys"; save(); renderTab(); window.scrollTo(0,0); };
+ACT.asgDel=()=>{ const i=S.systems.findIndex(s=>s.id===S.ui.asgTgt); if(i<0||!confirm(`Delete system ${S.systems[i].tag}? Its rooms become unassigned.`)) return; S.systems.splice(i,1); S.ui.asgTgt=""; S.ui.sys=0; dirty(); save(); renderTab(); };
+ACT.asgAuto=()=>{ const un=roomsAll().filter(r=>!roomSys(r.id).length); if(!un.length) return toast("No unassigned rooms"); const ty=$("asgType").value, lv={}; un.forEach(r=>(lv[r.level||"—"]=lv[r.level||"—"]||[]).push(r.id));
+  Object.entries(lv).forEach(([L,ids])=>{ const s=newSystem(ty,{tag:ty.toUpperCase()+"-"+String(L).replace(/\s+/g,""),rooms:ids,plant:S.plants[0]?S.plants[0].id:""}); if(ty==="ahu") s.ahuSrc="rooms"; S.systems.push(s); });
+  dirty(); save(); renderTab(); toast(Object.keys(lv).length+" systems added"); };
+ACT.asgPIn=()=>{ if(S.ui.asgPl&&ASG.sys.size) asgPlant([...ASG.sys],S.ui.asgPl); };
+ACT.asgPOut=b=>asgPlant([b.dataset.id],"");
+ACT.asgPNew=()=>{ const ty=$("asgPType").value, p=newPlant(ty,{name:"Plant "+(S.plants.length+1)}); S.plants.push(p); S.ui.asgPl=p.id; if(ASG.sys.size) asgPlant([...ASG.sys],p.id); else { dirty(); save(); renderTab(); } };
+ACT.asgPEdit=()=>{ const i=S.plants.findIndex(p=>p.id===S.ui.asgPl); if(i<0) return; S.ui.plant=i; S.ui.tab="plant"; save(); renderTab(); window.scrollTo(0,0); };
+ACT.asgPDel=()=>{ const i=S.plants.findIndex(p=>p.id===S.ui.asgPl); if(i<0||!confirm(`Delete ${S.plants[i].name}?`)) return; const id=S.plants[i].id; S.plants.splice(i,1); S.systems.forEach(s=>{ if(s.plant===id) s.plant=""; }); S.ui.asgPl=""; S.ui.plant=0; dirty(); save(); renderTab(); };
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.id==="asgFind"){ e.preventDefault(); ACT.asgFindGo(); } });
+/* drag and drop */
+document.addEventListener("dragstart",e=>{ const d=e.target.closest&&e.target.closest("[data-drag]"); if(!d) return; ASG.drag={k:d.dataset.drag,id:d.dataset.id||d.dataset.sid,from:d.dataset.from||""}; e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain",ASG.drag.id); }catch(_){} e.stopPropagation(); });
+document.addEventListener("dragover",e=>{ if(!ASG.drag) return; const z=e.target.closest&&e.target.closest("[data-drop]"); if(!z) return; const k=z.dataset.drop, ok=ASG.drag.k==="room"?(k==="sys"||k==="un"):(k==="plant"||k==="unP"); if(!ok) return; e.preventDefault();
+  document.querySelectorAll(".asg-over").forEach(x=>x!==z&&x.classList.remove("asg-over")); z.classList.add("asg-over"); });
+document.addEventListener("dragend",()=>{ ASG.drag=null; document.querySelectorAll(".asg-over").forEach(x=>x.classList.remove("asg-over")); });
+document.addEventListener("drop",e=>{ const D=ASG.drag; if(!D) return; const z=e.target.closest&&e.target.closest("[data-drop]"); ASG.drag=null; if(!z) return; e.preventDefault(); const k=z.dataset.drop;
+  if(D.k==="room"){ const ids=ASG.rooms.has(D.id)?[...ASG.rooms]:[D.id];
+    if(k==="sys") asgMove(ids,z.dataset.id); else if(k==="un"&&D.from){ const s=S.systems.find(x=>x.id===D.from); if(s){ s.rooms=s.rooms.filter(x=>x!==D.id); dirty(); save(); renderTab(); } } }
+  else { const ids=ASG.sys.has(D.id)?[...ASG.sys]:[D.id]; const s=S.systems.find(x=>x.id===D.id); if(!s) return;
+    if(k==="plant"){ if(!needsPlant(s)) return toast(s.tag+" has its own refrigeration — no plant needed"); asgPlant(ids.filter(id=>needsPlant(S.systems.find(x=>x.id===id))),z.dataset.id); }
+    else if(k==="unP"&&D.from) asgPlant([D.id],""); } });
+
 /* ---------- 4 · Analysis (Trane application guides; all estimates) ---------- */
 document.addEventListener("change",e=>{ const p=e.target.dataset&&e.target.dataset.b; if(p&&/^plants\.\d+\.type$/.test(p)){ const q=S.plants[+p.split(".")[1]]; q.cop=PLANTS[q.type].cop; dirty(); save(); renderTab(); } });
 function vAnalysis(){
@@ -934,16 +1057,33 @@ function vAnalysis(){
   const lat=SR.flatMap(x=>(x.sel&&x.sel.rows||[]).filter(r=>!r.ok).map(r=>`${x.sys.tag}: ${r.x.r.id} ${r.x.r.name} LAT ${f1(r.LAT,1)} °C < DP ${f1(r.x.c.DP,1)} + 1 K`));
   const vrf=SR.filter(x=>x.sel&&x.sel.odu).map(x=>`${x.sys.tag}: ${x.sel.odu.k} × ${x.sel.odu.m.hp}, ratio ${f1(x.sel.odu.ratio,0)} %`);
   const en=SR.map(x=>{ const m=x.peak.m, e=x.tot[m].reduce((a,v)=>a+v,0)/1000, eer=TYPES[x.sys.type].water||x.sys.dcCool==="chw"?cop/(1+0.08):num(x.sys.eer,3); return [x.sys.tag,f1(e,0),f1(eer,2),f1(e/eer,0)]; });
+  /* charts (numbers behind the tables) */
+  const C1=dts.map(d=>{ const F=Q/(CP_W*d), P=baseP*Math.pow(F/baseF,3), sup=num(pl.chwS,7)-(d-base)/2, chP=Q/cop*(1+0.025*(num(pl.chwS,7)-sup)); return {F,P,chP}; });
+  const g1=chartXY(dts.map(d=>d+" K"),[{k:"Pump",v:C1.map(x=>x.P),c:"#4b8bbe"},{k:"Chillers",v:C1.map(x=>x.chP),c:"#1c5a85"},{k:"Flow (L/s)",v:C1.map(x=>x.F),type:"line",y2:1,c:"#e08a2c"}],{stack:1,yl:"kW",y2:"L/s",xl:"Chilled-water ΔT",mark:dts.indexOf(Math.round(base))});
+  const g2=chartXY(["Parallel","Series"],[{k:"Chiller power",v:[Q/cop,Q/cop*(1-0.025*(up-num(pl.chwS,7))/2)],c:"#1c5a85"}],{yl:"kW",h:220});
+  const C3=[5,6.5,8].map(d=>{ const r=Q*(1+1/cop), F=r/(CP_W*d), P=pumpKW(F,num(pl.cwHead,200))*Math.pow(F/(r/(CP_W*5)),2); return {d,F,P,chP:Q/cop*(1+0.015*(d-5))}; });
+  const g3=chartXY(C3.map(x=>x.d+" K"),[{k:"CW pump",v:C3.map(x=>x.P),c:"#2a9d74"},{k:"Chillers",v:C3.map(x=>x.chP),c:"#1c5a85"},{k:"Flow (L/s)",v:C3.map(x=>x.F),type:"line",y2:1,c:"#e08a2c"}],{stack:1,yl:"kW",y2:"L/s",xl:"Condenser-water range"});
+  const Wm=(LOADS().weather&&LOADS().weather.months)||[], wbM=Wm.map(M=>Math.max(...M.WB)), dbM=Wm.map(M=>Math.max(...M.DB));
+  const g4=wbM.length?chartXY(MNl,[{k:"Design WB",v:wbM,type:"line",c:"#4b8bbe"},{k:"Coldest CW = WB + approach",v:wbM.map(v=>v+ap),type:"line",c:"#2a9d74"},{k:"Design DB",v:dbM,type:"line",c:"#e08a2c",dash:1}],{yl:"°C",min:Math.floor(Math.min(...wbM)-3),refs:[{k:"CW supply set "+cwS+" °C",v:cwS}],h:240}):"";
+  const g5=chartXY(ewts.map(e=>e+" °C"),[{k:"Total capacity",v:ewts.map(e=>100*(1-0.075*(e-7))),type:"line",c:"#1c5a85"},{k:"Sensible capacity",v:ewts.map(e=>100*(1-0.045*(e-7))),type:"line",c:"#e08a2c"}],{yl:"% of catalogue",xl:"Coil entering water",refs:[{k:"Catalogue 7 °C",v:100,c:"#5a6a77"}],h:240});
+  const g6=SR.length?chartXY(SR.map(x=>x.sys.tag),[{k:"Σ room peaks",v:SR.map(x=>x.nc/1000),c:"#9fb3c2"},{k:"Block (coincident)",v:SR.map(x=>x.peak.v/1000),c:"#1c5a85"}],{yl:"kW",rot:SR.length>6}):"";
+  const LR=SR.flatMap(x=>(x.sel&&x.sel.rows||[]).map(r=>({n:x.sys.tag+" "+r.x.r.id,lat:r.LAT,dp:r.x.c.DP+1,ok:r.ok}))).slice(0,40);
+  const g7=LR.length?chartXY(LR.map(r=>r.n),[{k:"Supply LAT",v:LR.map(r=>r.lat),c:"#4b8bbe"},{k:"Room dew point + 1 K",v:LR.map(r=>r.dp),type:"line",c:"#d1495b"}],{yl:"°C",rot:1,min:Math.floor(Math.min(...LR.map(r=>Math.min(r.lat,r.dp)))-2)}):"";
+  const VR=SR.filter(x=>x.sel&&x.sel.odu); const g8=VR.length?chartXY(VR.map(x=>x.sys.tag),[{k:"Σ IDU / ODU",v:VR.map(x=>x.sel.odu.ratio),c:"#8e6bbf"}],{yl:"%",bands:[{lo:50,hi:130}],refs:[{k:"130 %",v:130},{k:"50 %",v:50,c:"#2a9d74"}],h:220}):"";
+  const EN=SR.map(x=>{ const m=x.peak.m, e=x.tot[m].reduce((a,v)=>a+v,0)/1000, eer=TYPES[x.sys.type].water||x.sys.dcCool==="chw"?cop/(1+0.08):num(x.sys.eer,3); return {k:x.sys.tag,e,el:e/eer}; });
+  const g9=EN.length?chartXY(EN.map(x=>x.k),[{k:"Cooling",v:EN.map(x=>x.e),c:"#7fb2d9"},{k:"Electricity",v:EN.map(x=>x.el),c:"#c4562a"}],{yl:"kWh / design day",rot:EN.length>6}):"";
+  const mPk=o.load.map(a=>Math.max(...a)/1000), g0=chartXY(MNl,[{k:"Plant peak by month",v:mPk,c:"#1c5a85"},{k:"Design capacity",v:MNl.map(()=>Q),type:"line",c:"#d1495b",dash:1}],{yl:"kW",mark:o.pk.m,h:240});
+  const g0b=chartStack(o.R.filter(x=>TYPES[x.sys.type].water||x.sys.dcCool==="chw").map((x,k)=>({k:x.sys.tag||("System "+(k+1)),v:x.tot[o.pk.m].map(v=>v/1000*num(pl.div,1))})),{yl:"kW",line:{k:"Design capacity",v:new Array(24).fill(Q),c:"#d1495b"}});
   const tb2=(h,rows)=>`<div class="tb"><table class="gr sum"><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td class="${/^[−\-\d.,\s\/]+$/.test(String(v))?"num":""}">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  return head+sec("1 · Chilled-water ΔT",tb2(["ΔT<small>K</small>","Supply / return<small>°C</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],t1)+`<p class="hint">Half of any ΔT increase is taken by a colder supply and half by a warmer return (same coils); pump power ∝ flow³ with the same pipes; chiller power +2.5 % per K colder supply (Trane Chilled-Water Systems guide). Larger ΔT saves pump power and pipe size; coils need more rows.</p>`)
-    +sec("2 · Chillers in series or parallel",ser)
-    +sec("3 · Condenser-water flow (Trane condenser water guide, p.20)",tb2(["Option","ΔT<small>K</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],cwR)+`<p class="hint">Lower flow raises condensing temperature (≈ +1.5 % chiller power per K of range) but cuts pump power, pipe and tower size.</p>`)
-    +sec("4 · Cooling tower (p.26)",tw)+sec("5 · Coil water temperature (p.34) — FCU capacity vs catalogue at 7 °C",tb2(["EWT<small>°C</small>","Total capacity<small>%</small>","Sensible capacity<small>%</small>","Note"],t5))
-    +sec("6 · Diversity: block vs Σ room peaks",tb2(["System","Type","Σ room peaks<small>kW</small>","Block<small>kW</small>","Ratio"],div))
-    +sec("7 · Supply air vs room dew point",lat.length?`<ul class="warnlist">${lat.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>All terminals: LAT ≥ room dew point + 1 K.</p>")
-    +sec("8 · VRF outdoor and piping",vrf.length?`<p>${vrf.map(esc).join("<br>")}</p><p class="hint">${esc(CAT.vrfOdu.limits)}</p>`:"<p class='hint'>No VRF system.</p>")
-    +sec("9 · Design-day energy (peak month)",tb2(["System","Cooling<small>kWh</small>","System EER","Electricity<small>kWh</small>"],en)+`<p class="hint">Water systems: plant COP less 8 % for pumps and tower fans; DX systems: EER entered per system.</p>`)
-    +sec("10 · Thermal storage",o.st&&!o.st.err?`<p>Chiller ${f1(o.st.X,0)} kW instead of ${f1(o.st.nonStor,0)} kW; storage ${f1(o.st.cap,0)} kWh (${o.st.tanks} units). Shifted from day hours: ${f1(o.st.dis,0)} kWh.</p>`:"<p class='hint'>Storage is off for this plant (tab Plants).</p>");
+  return head+sec("0 · Plant load",`<div class="g2">${g0}${g0b}</div><p class="hint">Left: highest hour of each month (the peak month is shaded). Right: peak-month design day by system, against the design capacity.</p>`)+sec("1 · Chilled-water ΔT",g1+tb2(["ΔT<small>K</small>","Supply / return<small>°C</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],t1)+`<p class="hint">Half of any ΔT increase is taken by a colder supply and half by a warmer return (same coils); pump power ∝ flow³ with the same pipes; chiller power +2.5 % per K colder supply (Trane Chilled-Water Systems guide). Larger ΔT saves pump power and pipe size; coils need more rows.</p>`)
+    +sec("2 · Chillers in series or parallel",g2+ser)
+    +sec("3 · Condenser-water flow (Trane condenser water guide, p.20)",g3+tb2(["Option","ΔT<small>K</small>","Flow<small>L/s</small>","Pump<small>kW</small>","Chillers<small>kW</small>","Total<small>kW</small>"],cwR)+`<p class="hint">Lower flow raises condensing temperature (≈ +1.5 % chiller power per K of range) but cuts pump power, pipe and tower size.</p>`)
+    +sec("4 · Cooling tower (p.26)",g4+tw)+sec("5 · Coil water temperature (p.34) — FCU capacity vs catalogue at 7 °C",g5+tb2(["EWT<small>°C</small>","Total capacity<small>%</small>","Sensible capacity<small>%</small>","Note"],t5))
+    +sec("6 · Diversity: block vs Σ room peaks",g6+tb2(["System","Type","Σ room peaks<small>kW</small>","Block<small>kW</small>","Ratio"],div))
+    +sec("7 · Supply air vs room dew point",g7+(lat.length?`<ul class="warnlist">${lat.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>All terminals: LAT ≥ room dew point + 1 K.</p>"))
+    +sec("8 · VRF outdoor and piping",g8+(vrf.length?`<p>${vrf.map(esc).join("<br>")}</p><p class="hint">${esc(CAT.vrfOdu.limits)}</p>`:"<p class='hint'>No VRF system.</p>"))
+    +sec("9 · Design-day energy (peak month)",g9+tb2(["System","Cooling<small>kWh</small>","System EER","Electricity<small>kWh</small>"],en)+`<p class="hint">Water systems: plant COP less 8 % for pumps and tower fans; DX systems: EER entered per system.</p>`)
+    +sec("10 · Thermal storage",o.st&&!o.st.err?chartStorage(o.st)+`<p>Chiller ${f1(o.st.X,0)} kW instead of ${f1(o.st.nonStor,0)} kW; storage ${f1(o.st.cap,0)} kWh (${o.st.tanks} units). Shifted from day hours: ${f1(o.st.dis,0)} kWh.</p>`:"<p class='hint'>Storage is off for this plant (tab Plants).</p>");
 }
 
 /* ---------- 5 · Compare ---------- */
@@ -1023,13 +1163,13 @@ function publish(){
   const R=SYS(), P=PLN();
   const doc={schema:"hvac-acsys",version:1,savedAt:new Date().toISOString(),source:{app:"App 10 – AC System",project:S.meta.project||"",loads:S.useSample?"sample":"App 9"},
     systems:R.map(o=>({tag:o.sys.tag,type:o.sys.type,typeName:TYPES[o.sys.type].n,rooms:o.sys.rooms,oaLs:o.oaLs,block:{kW:o.peak.v/1000,month:o.peak.m+1,hour:o.peak.h+1},sumRoomPeaks:o.nc/1000,plant:(S.plants.find(p=>p.id===o.sys.plant)||{}).name||"",
-      units:o.sel.rows.map(r=>({room:r.x.r.id,model:r.u?r.u.model:null,qty:r.n,LAT:+r.LAT.toFixed(2),ok:r.ok})),odu:o.sel.odu?{model:o.sel.odu.m.model,qty:o.sel.odu.k,ratio:+o.sel.odu.ratio.toFixed(1)}:null,profile:o.tot[o.peak.m].map(v=>Math.round(v))})),
+      units:(o.sel?o.sel.rows:[]).map(r=>({room:r.x.r.id,model:r.u?r.u.model:null,qty:r.n,LAT:+r.LAT.toFixed(2),ok:r.ok})),odu:o.sel&&o.sel.odu?{model:o.sel.odu.m.model,qty:o.sel.odu.k,ratio:+o.sel.odu.ratio.toFixed(1)}:null,profile:o.tot[o.peak.m].map(v=>Math.round(v))})),
     plants:P.map(o=>({name:o.pl.name,type:o.pl.type,design:o.des,units:o.n,each:o.each,standby:num(o.pl.standby,0),chw:{S:o.pl.chwS,R:o.pl.chwR,Ls:o.chw},heatRejection:o.towerQ,storage:o.st&&!o.st.err?{kWh:o.st.cap,chiller:o.st.X,units:o.st.tanks}:null}))};
   try{ localStorage.setItem("hvac-acsys-v1",JSON.stringify(doc)); }catch(e){}
 }
 
 /* ---------- tabs ---------- */
-const TABS=[["src","1 · Sources",vSrc],["sys","2 · Systems",vSys],["plant","3 · Plants & storage",vPlant],["ana","4 · Analysis",vAnalysis],["cmp","5 · Compare",vCompare],["sch","6 · Schedules & export",vSched],["meth","7 · Method",vMethod]];
+const TABS=[["src","1 · Sources",vSrc],["asg","2 · Assign",vAssign],["sys","3 · Systems",vSys],["plant","4 · Plants & storage",vPlant],["ana","5 · Analysis",vAnalysis],["cmp","6 · Compare",vCompare],["sch","7 · Schedules & export",vSched],["meth","8 · Method",vMethod]];
 function renderTab(){
   const k=S.ui.tab||"src", v=TABS.find(x=>x[0]===k)||TABS[0];
   $("tabs").innerHTML=TABS.map(([id,l])=>`<button class="tab" role="tab" aria-selected="${id===v[0]}" data-a="tab" data-v="${id}">${l}</button>`).join("");
