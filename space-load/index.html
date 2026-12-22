@@ -381,6 +381,13 @@ table.ctab td.act .ib:disabled{opacity:.3;cursor:default}
 @media(max-width:1200px){.sgrid{grid-template-columns:1fr}}
 table.rtab tr.lvrow td{background:#e3ecf5!important;font-weight:700;color:#12406b}
 /* layout window */
+.rsel{font:inherit;font-size:1rem;font-weight:700;color:var(--accent);padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:#fff;min-width:320px;max-width:100%}.rpick{align-items:center!important}
+.cnt{font-style:normal;font-size:.72rem;opacity:.75}.warn{color:#b3261e}tr.lnk td{background:#f3f6fa!important}tr.neww td{background:#fffdf0!important}
+.wx2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}@media(max-width:1100px){.wx2{grid-template-columns:minmax(0,1fr)}}
+.kv label.f{align-self:end}
+.wxbins{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:12px}.wxbin{border:1px solid var(--line);border-radius:8px;padding:8px;overflow:auto}.wxbin table.gr{border-top:1px solid var(--line)}.wxt{flex:1;font:inherit;font-weight:600;border:1px solid transparent;border-radius:5px;padding:2px 5px}.wxt:hover,.wxt:focus{border-color:var(--line)}
+table.gr td.wxc{white-space:nowrap}td.wxc input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:2px 4px;text-align:right}td.wxc.a{background:#fff6e0!important}td.wxc.b{background:#eaf4fd!important}
+.wx2 svg.chart{min-width:0}td.wxc select{max-width:74px}.wxbins{grid-template-columns:repeat(auto-fill,minmax(385px,1fr))}
 body.lvopen{overflow:hidden}
 .lvwin{position:fixed;inset:0;z-index:120;background:rgba(10,25,40,.45)}
 .lvw-box{position:absolute;inset:10px;background:var(--surface);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden}
@@ -628,6 +635,9 @@ const wallsOf=r=>(r.walls||[]);
 const wallArea=w=>Math.max(0,num(w.len,0))*Math.max(0,num(w.hgt,0));
 function glassArea(w){ const wa=wallArea(w); if(String(w.gby||"pct")==="pct") return wa*Math.max(0,Math.min(100,num(w.gpct,0)))/100;
   return Math.max(0,num(w.gw,0))*Math.max(0,num(w.gh,0))*Math.max(0,num(w.gq,1)); }
+/* extra misc loads typed in Rooms → Int loads, in the same form as a tab-4 equipment row (kW into the room) */
+const miscKW=(x,A)=>x.by==="wm2"?num(x.q,0)*A/1000:num(x.q,0);
+function miscRows(r,g){ return (r.miscs||[]).filter(x=>x&&(num(x.q,0)||num(x.lat,0))).map(x=>{ const q=miscKW(x,g.A), l=num(x.lat,0); return {e:{name:x.n||"Misc load",sched:x.sch||"",rad:num(x.rad,0.3),room:r.no,extra:1},c:{inst:q+l,into:q+l,up:0,sens:q,lat:l}}; }); }
 function roomGeom(r){ const L=num(r.L), Wd=num(r.W);
   const A=r.poly&&r.poly.length>2?polyArea(r.poly):isFinite(num(r.area))&&num(r.area)>0?num(r.area):(isFinite(L)&&isFinite(Wd)?L*Wd:0);
   const H=num(r.H,num(levelOf(r).h,3)); return {A,H,V:A*H}; }
@@ -655,7 +665,7 @@ function calcRoom(r,eqMap){
   const lFsa=num(rv(r,"lFsa",lt[1]),lt[1]), lRad=num(rv(r,"lRad",lt[2]),lt[2]);
   const miscSens=(rv(r,"mBy","wm2")==="kw"?num(rv(r,"mKW",0),0)*1000:num(rv(r,"mWm2",0),0)*g.A), miscLat=num(rv(r,"mLatKW",0),0)*1000;
   const mRad=num(rv(r,"mRad",0.3),0.3);
-  const eqs=(eqMap&&eqMap[r.no])||[];
+  const eqs=[...((eqMap&&eqMap[r.no])||[]),...miscRows(r,g)];
   const Qinf=infilLs(r,g);
   const walls=wallsOf(r).map(w=>{ const c=consById(w.cons||rv(r,"wallCons","")); const t=consCTS(c);
       return {w,A:wallArea(w)-glassArea(w),G:glassArea(w),U:consU(c),cts:t?t.cts.map(x=>x/100):null,dir:num(w.dir,0),tilt:num(w.tilt,90),aho:num(w.aho,0.052),
@@ -753,7 +763,7 @@ const t=(en,vi)=>LANG==="bi"&&vi&&vi!==en?en+" / "+vi:en;
 const tb=(en,vi)=>LANG==="bi"&&vi&&vi!==en?esc(en)+"<small>"+esc(vi)+"</small>":esc(en);
 function toast(msg){
   let el=$("toast"); if(!el){ el=document.createElement("div"); el.id="toast";
-    el.style.cssText="position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#13405f;color:#fff;padding:8px 16px;border-radius:8px;font-size:.86rem;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .3s";
+    el.style.cssText="position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#13405f;color:#fff;padding:8px 16px;border-radius:8px;font-size:.86rem;z-index:9999;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .3s";
     document.body.appendChild(el); }
   el.textContent=msg; el.style.opacity="1"; clearTimeout(el.__t); el.__t=setTimeout(()=>{ el.style.opacity="0"; },2400);
 }
@@ -844,7 +854,7 @@ function sampleState(){
       override:{on:false,scope:"all",month:5,db:35,wb:30,dr:7,wbr:3}},
     levels:lv,tmpl:T,rooms,equip,
     lib:{cons:defaultCons(),mats:defaultMaterials(),sched:defaultSched(),groups:defaultGroups()},
-    ui:{tab:"weather",sel:0,rsub:"all",tsub:"int",month:-1,room:"all",lang:"en",selCons:"V-W202"}};
+    ui:{tab:"weather",sel:0,rsub:"roofs",tsub:"int",month:-1,room:"all",lang:"en",selCons:"V-W202"}};
 }
 
 let S=null;
@@ -898,10 +908,13 @@ function rerender(){ renderTab(); }
 document.addEventListener("change",e=>{
   const el=e.target; if(!el.dataset||!el.dataset.b) return;
   let v=el.value; if(el.dataset.n){ v=v.trim()===""?"":num(v,""); }
+  if(/^rooms\.\d+\.no$/.test(el.dataset.b)){ const old=getP(S,el.dataset.b); if(old&&S.rooms.filter(r=>r.no===old).length===1) (S.equip||[]).forEach(e=>{ if(e.room===old) e.room=v; }); }
   setP(S,el.dataset.b,v);
   if(el.dataset.b.startsWith("rooms.")&&/\.(L|W)$/.test(el.dataset.b)){ const i=+el.dataset.b.split(".")[1]; const r=S.rooms[i]; if(isFinite(num(r.L))&&isFinite(num(r.W))) r.area=+(num(r.L)*num(r.W)).toFixed(2); }
-  dirty(); save(); rerender();
+  dirty(); save(); setTimeout(rerenderKeep,0);
 });
+/* redraw after an edit without losing the field the user moved to */
+function rerenderKeep(){ const a=document.activeElement, k=a&&a.dataset&&a.dataset.b, all=k?[...document.querySelectorAll("[data-b]")].filter(x=>x.dataset.b===k):[], i=all.indexOf(a); rerender(); if(!k) return; const n=[...document.querySelectorAll("[data-b]")].filter(x=>x.dataset.b===k)[Math.max(0,i)]; if(n){ n.focus({preventScroll:true}); if(n.select) n.select(); } }
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("[data-a]"); if(!b) return; const f=ACT[b.dataset.a]; if(f){ if(b.tagName!=="INPUT") e.preventDefault(); f(b); }
 });
@@ -917,7 +930,9 @@ ACT.lang=b=>{ LANG=S.ui.lang=b.dataset.v; save(); renderTab(); };
 /* ============================================================
    Tab 1 · Weather
    ============================================================ */
-function vWeather(){
+function vWeather(){ const sub=S.ui.wsub||"design";
+  return `<div class="subtabs">${[["design","Design data"],["an","Analysis"]].map(([k,l])=>`<button class="stab${k===sub?" on":""}" data-a="sub" data-k="wsub" data-v="${k}">${l}</button>`).join("")}</div>`+(sub==="an"?vWxAn():vWxDesign()); }
+function vWxDesign(){
   const W=S.weather, ov=W.override||(W.override={});
   const lv=String(W.basis||"5"), mt=((W.monthly||{})[lv])||[];
   const ann=sec("Design parameters",`<div class="kv">
@@ -958,7 +973,66 @@ ACT.loadEPW=()=>pickFile(".epw",(f,txt)=>{ try{ const e=parseEPW(txt), W=S.weath
   Object.assign(W,{station:e.station,lat:e.lat,lon:e.lon,tz:e.tz,elev:e.elev,epwName:f.name});
   if(e.cool){ W.cool={db:e.cool.db,mcwb:e.cool.mcwb,dr:e.cool.dr,wbr:W.cool&&W.cool.wbr||3}; }
   if(e.heat) W.heatDB=e.heat.db996;
-  W.monthly=e.monthly; dirty(); save(); renderTab(); toast(`EPW loaded: ${e.hours.length} hours`); }catch(err){ alert("EPW could not be read: "+err.message); } });
+  W.monthly=e.monthly; W.hr=packHours(e.hours); _wx=null; dirty(); save(); renderTab(); toast(`EPW loaded: ${e.hours.length} hours`); }catch(err){ alert("EPW could not be read: "+err.message); } });
+/* 8 760 h kept with the project: dry bulb, dew point (0.1 K), month and hour */
+function packHours(H){ const a=new Int16Array(H.length*3); H.forEach((x,i)=>{ a[i*3]=Math.round(x.db*10); a[i*3+1]=Math.round(x.dp*10); a[i*3+2]=x.mo*100+x.hr; }); const u=new Uint8Array(a.buffer); let b=""; for(let i=0;i<u.length;i+=8192) b+=String.fromCharCode(...u.subarray(i,i+8192)); return {n:H.length,d:btoa(b)}; }
+let _wx=null;
+function wxHours(){ const h=S.weather.hr; if(!h||!h.d) return []; if(_wx&&_wx.k===h.d) return _wx.H; const b=atob(h.d), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); const a=new Int16Array(u.buffer), H=[]; for(let i=0;i<h.n;i++) H.push({db:a[i*3]/10,dp:a[i*3+1]/10,mo:Math.floor(a[i*3+2]/100),hr:a[i*3+2]%100}); _wx={k:h.d,H}; return H; }
+/* ---------- Weather → Analysis: how many hours per year ---------- */
+const BINDEF=()=>[
+  {t:"Above 40 °C",r:[[">",40,"",">",20,""],[">",40,"",">",25,""]]},{t:"Up to 40 °C",r:[["le",40,"",">",20,""],["le",40,"",">",25,""]]},{t:"Any dry bulb",r:[["any","","",">",20,""],["any","","",">",25,""]]},
+  {t:"Dry bulb only",r:[["le",40,"","any","",""],[">",40,"","any","",""],[">",44,"","any","",""]]},{t:"Up to 32 °C, dew point 20 °C",r:[["le",32,"","in",20,25],["le",32,"",">",25,""],["le",32,"",">",20,""]]},{t:"Up to 32 °C, dew point 23 °C",r:[["le",32,"","in",23,25],["le",32,"",">",25,""],["le",32,"",">",23,""]]}
+ ].map(g=>({t:g.t,r:g.r.map(x=>({a:x[0],a1:x[1],a2:x[2],b:x[3],b1:x[4],b2:x[5]}))}));
+const BOP=[["any","Any"],["le","≤"],[">",">"],["in","from … to"]];
+function wxAn(){ const W=S.weather, a=W.an||(W.an={}); [["Tx",35],["Th",18],["Tc",24],["dp",""],["h0",0],["h1",24]].forEach(([k,v])=>{ if(a[k]===undefined) a[k]=v; }); if(!Array.isArray(a.bins)) a.bins=BINDEF(); return a; }
+const wxP=()=>{ const a=wxAn(), p=pAtm(num(S.weather.elev,0)), t0=S.tmpl[0]||{}, rT=num(t0.Tc,24), rH=num(t0.RH,55), auto=dewPoint(W_rh(rT,rH,p),p); return {Tx:num(a.Tx,35),Th:num(a.Th,18),Tc:num(a.Tc,24),dp:num(a.dp,Math.round(auto*10)/10),auto,rT,rH,p,h0:num(a.h0,0),h1:num(a.h1,24)}; };
+const inHr=(hr,a,b)=>{ const h=hr-1; return a===b||(a<b?h>=a&&h<b:h>=a||h<b); };
+const cond=(v,op,x,y)=>{ x=num(x); y=num(y); return op==="any"?true:op==="le"?v<=x:op===">"?v>x:op==="in"?v>x&&v<=y:false; }; // from … to: above the lower, up to the upper value
+const condT=(op,x,y)=>op==="any"?"Any":op==="in"?`> ${x} to ${y} °C`:`${op==="le"?"≤":">"} ${x} °C`;
+function wxStats(){ const P=wxP(), H=wxHours().filter(x=>inHr(x.hr,P.h0,P.h1)), n=H.length, wL=W_p(pws(P.dp),P.p), z=()=>({n:0,x:0,h:0,c:0,d:0,cd:0,co:0,dn:0,free:0,hdh:0,cdh:0,mk:0,db1:-99,db0:99,dp1:-99,sdb:0,sdp:0}), M=Array.from({length:12},z), T=z();
+  H.forEach(x=>{ const heat=x.db<P.Th, cool=x.db>P.Tc, dry=x.dp>P.dp, w=W_p(pws(x.dp),P.p); [M[x.mo-1],T].forEach(o=>{ o.n++; if(x.db>P.Tx) o.x++; if(heat){ o.h++; o.hdh+=P.Th-x.db; } if(cool){ o.c++; o.cdh+=x.db-P.Tc; } if(dry){ o.d++; o.mk+=(w-wL)*1000; } if(cool&&dry) o.cd++; if(cool&&!dry) o.co++; if(dry&&!cool) o.dn++; if(!heat&&!cool&&!dry) o.free++;
+    o.db1=Math.max(o.db1,x.db); o.db0=Math.min(o.db0,x.db); o.dp1=Math.max(o.dp1,x.dp); o.sdb+=x.db; o.sdp+=x.dp; }); });
+  return {P,H,n,M,T}; }
+const hrTxt=P=>P.h0===P.h1||(P.h0===0&&P.h1===24)?"all hours of the day":`${P.h0}:00–${P.h1}:00 only`;
+function WXT(){ if(!wxHours().length) return []; const {P,H,n,M,T}=wxStats(), pc=v=>n?v/n*100:0, out=[], src=`${t("Weather","Thời tiết")}: ${S.weather.station||""} · ${S.weather.epwName||"EPW"} · ${n} h (${hrTxt(P)})`;
+  const c2=[H_("Condition","Điều kiện","","t",46),H_("Hours","Số giờ","h","0",10),H_("Frequency","Tần suất","%","0.0",10)];
+  out.push({id:"wxs",title:["Weather analysis – hours by need","Phân tích thời tiết – số giờ theo nhu cầu"],cols:c2,rows:[
+    [t(`Dry bulb above ${P.Tx} °C`,`Nhiệt độ khô trên ${P.Tx} °C`),T.x,pc(T.x)],[t(`Heating: dry bulb below ${P.Th} °C`,`Cần sưởi: nhiệt độ khô dưới ${P.Th} °C`),T.h,pc(T.h)],[t(`Cooling: dry bulb above ${P.Tc} °C`,`Cần làm lạnh: nhiệt độ khô trên ${P.Tc} °C`),T.c,pc(T.c)],
+    [t(`Dehumidification: dew point above ${P.dp} °C`,`Cần khử ẩm: điểm sương trên ${P.dp} °C`),T.d,pc(T.d)],[t("Cooling and dehumidification together","Vừa làm lạnh vừa khử ẩm"),T.cd,pc(T.cd)],[t("Cooling without dehumidification","Chỉ làm lạnh, không khử ẩm"),T.co,pc(T.co)],
+    [t("Dehumidification without cooling (reheat hours)","Chỉ khử ẩm, không cần lạnh (giờ cần sưởi lại)"),T.dn,pc(T.dn)],[t("No treatment needed","Không cần xử lý"),T.free,pc(T.free)]],
+    notes:[src,t(`The hours refer to outdoor air brought to the room condition; rooms with internal heat need cooling in more hours. Cooling degree-hours ${f1(T.cdh,0)} K·h, heating degree-hours ${f1(T.hdh,0)} K·h, moisture above the limit ${f1(T.mk,0)} g/kg·h.`,`Số giờ tính cho không khí ngoài đưa về điều kiện phòng; phòng có nhiệt tỏa bên trong cần làm lạnh nhiều giờ hơn. Độ-giờ lạnh ${f1(T.cdh,0)} K·h, độ-giờ sưởi ${f1(T.hdh,0)} K·h, ẩm vượt mức ${f1(T.mk,0)} g/kg·h.`)]});
+  out.push({id:"wxb",title:["Hours by dry bulb and dew point","Số giờ theo nhiệt độ khô và điểm sương"],cols:[H_("Table","Bảng","","t",26),H_("Dry bulb temp","Nhiệt độ khô","","t",16),H_("Dew point temp","Điểm sương","","t",16),H_("Hours","Số giờ","h","0",10),H_("Frequency","Tần suất","%","0.0",10)],
+    rows:wxAn().bins.flatMap(g=>g.r.map(r=>{ const k=H.filter(x=>cond(x.db,r.a,r.a1,r.a2)&&cond(x.dp,r.b,r.b1,r.b2)).length; return [g.t,condT(r.a,r.a1,r.a2),condT(r.b,r.b1,r.b2),k,pc(k)]; })),notes:[src]});
+  out.push({id:"wxm",title:["Hours by month","Số giờ theo tháng"],cols:[H_("Month","Tháng","","t",9),H_("Hours counted","Số giờ xét","h","0",9),H_(`DB > ${P.Tx} °C`,`Khô > ${P.Tx} °C`,"h","0",9),H_("Heating","Sưởi","h","0",9),H_("Cooling","Làm lạnh","h","0",9),H_("Dehumidification","Khử ẩm","h","0",11),H_("Cooling + dehum.","Lạnh + khử ẩm","h","0",10),H_("No treatment","Không xử lý","h","0",10),H_("Mean DB","Khô TB","°C","0.0",8),H_("Min DB","Khô min","°C","0.0",8),H_("Max DB","Khô max","°C","0.0",8),H_("Mean dew point","Điểm sương TB","°C","0.0",9),H_("Max dew point","Điểm sương max","°C","0.0",9)],
+    rows:[...M.map((o,i)=>[MN[i],o]),[t("Year","Cả năm"),T]].map(([m,o])=>o.n?[m,o.n,o.x,o.h,o.c,o.d,o.cd,o.free,o.sdb/o.n,o.db0,o.db1,o.sdp/o.n,o.dp1]:[m,0,0,0,0,0,0,0,NaN,NaN,NaN,NaN,NaN]),notes:[src]});
+  const lo=Math.floor(Math.min(...H.map(x=>Math.min(x.db,x.dp)))/2)*2, hi=Math.ceil(T.db1/2)*2, rows=[]; for(let v=hi;v>=lo;v-=2){ const a=H.filter(x=>x.db>v).length, b=H.filter(x=>x.dp>v).length; rows.push([v,a,pc(a),b,pc(b)]); }
+  if(n) out.push({id:"wxe",title:["Hours above a temperature","Số giờ cao hơn từng mức nhiệt độ"],cols:[H_("Temperature","Nhiệt độ","°C","0",11),H_("Dry bulb above","Nhiệt độ khô cao hơn","h","0",12),H_("Dry bulb, frequency","Khô, tần suất","%","0.0",12),H_("Dew point above","Điểm sương cao hơn","h","0",12),H_("Dew point, frequency","Điểm sương, tần suất","%","0.0",12)],rows,notes:[src]});
+  return out; }
+function H_(en,vi,u,fmt,w){ return H(en,vi,u,fmt,w); }
+function wxBars(cats,ser,yl){ const Wd=760,Ht=250,l=48,b=30,tp=16,mx0=Math.max(1,...ser.flatMap(s=>s.v)),e=Math.pow(10,Math.floor(Math.log10(mx0/4))),st=[1,2,2.5,5,10].map(x=>x*e).find(x=>x>=mx0/4),mx=Math.ceil(mx0/st)*st,sy=v=>tp+(Ht-tp-b)*(1-v/mx),cw=(Wd-l-8)/cats.length,bw=Math.min(20,cw*0.82/ser.length); let g="";
+  for(let v=0;v<=mx+1e-9;v+=st) g+=`<line x1="${l}" x2="${Wd-8}" y1="${sy(v)}" y2="${sy(v)}" stroke="#dde5ec"/><text x="${l-6}" y="${sy(v)+4}" font-size="10" text-anchor="end" fill="#5a6a77">${f1(v,0)}</text>`;
+  cats.forEach((c,i)=>{ const x0=l+i*cw+(cw-bw*ser.length)/2; ser.forEach((s,j)=>g+=`<rect x="${x0+j*bw+0.5}" y="${sy(s.v[i])}" width="${bw-1}" height="${sy(0)-sy(s.v[i])}" fill="${s.c}"><title>${esc(c)} · ${esc(s.k)} · ${f1(s.v[i],0)} h</title></rect>`); if(cats.length<26||i%2===0) g+=`<text x="${l+i*cw+cw/2}" y="${Ht-12}" font-size="10" text-anchor="middle" fill="#33475b">${esc(c)}</text>`; });
+  return `<svg viewBox="0 0 ${Wd} ${Ht}" class="chart" role="img"><text x="8" y="11" font-size="10" fill="#5a6a77">${esc(yl)}</text>${g}</svg><div class="legend">${ser.map(s=>`<span class="lg"><i style="background:${s.c}"></i>${esc(s.k)}</span>`).join("")}</div>`; }
+function vWxAn(){ const a=wxAn(), P=wxP();
+  if(!wxHours().length) return sec("Weather analysis",`<p>The analysis counts the 8 760 hours of the EPW file.${S.weather.epwName?` “${esc(S.weather.epwName)}” was loaded before the hours were kept with the project: load it again once.`:" No EPW file is loaded yet."}</p><div class="rowbar"><button class="btn" data-a="loadEPW">⇪ Load EPW</button><a class="btn" href="https://climate.onebuilding.org/" target="_blank" rel="noopener">climate.onebuilding.org ↗</a></div>`);
+  const {H,n,M,T}=wxStats(), pc=v=>f1(n?v/n*100:0,1)+" %", tile=(k,v,h)=>`<div class="tile"><div class="k">${k}</div><div class="v">${f1(v,0)} h</div><div class="hint">${h}</div></div>`;
+  const set=sec("Limits",`<div class="kv">${fi("Count hours with dry bulb above","weather.an.Tx",{n:1,unit:"°C"})}${fi("Heating needed below (dry bulb)","weather.an.Th",{n:1,unit:"°C"})}${fi("Cooling needed above (dry bulb)","weather.an.Tc",{n:1,unit:"°C"})}${fi("Dehumidification needed above (dew point)","weather.an.dp",{n:1,unit:"°C",ph:f1(P.auto,1)})}${fi("Hours of the day from","weather.an.h0",{n:1,unit:"h"})}${fi("Hours of the day to","weather.an.h1",{n:1,unit:"h"})}</div>
+    <p class="hint">Empty dew-point limit = dew point of the first template's room condition (${f1(P.rT,0)} °C / ${f1(P.rH,0)} % RH → ${f1(P.auto,1)} °C). ${n} hours counted, ${hrTxt(P)}. Weather: ${esc(S.weather.station||"")} · ${esc(S.weather.epwName||"")}.</p>`,
+    `<button class="btn sm" data-a="wxX" data-f="pdf">Export analysis · PDF</button><button class="btn sm" data-a="wxX" data-f="xlsx">Export analysis · Excel</button>`);
+  const tiles=`<div class="kv" style="margin-bottom:12px">${tile(`Dry bulb above ${P.Tx} °C`,T.x,pc(T.x)+` · max ${f1(T.db1,1)} °C`)}${tile("Heating",T.h,pc(T.h)+` · below ${P.Th} °C · min ${f1(T.db0,1)} °C`)}${tile("Cooling",T.c,pc(T.c)+` · above ${P.Tc} °C`)}${tile("Dehumidification",T.d,pc(T.d)+` · dew point above ${P.dp} °C`)}${tile("Dehumidification without cooling",T.dn,pc(T.dn)+" · reheat hours")}${tile("No treatment",T.free,pc(T.free)+" · fresh air can be used as it is")}</div>`;
+  const b0=Math.floor(T.db0/2)*2, nb=Math.floor((T.db1-b0)/2)+1, cat=Array.from({length:nb},(_,i)=>b0+i*2), hist=k=>cat.map(v=>H.filter(x=>x[k]>=v&&x[k]<v+2).length);
+  const ch=`<div class="wx2">${sec("Hours by month",wxBars(MN,[{k:"Heating",v:M.map(o=>o.h),c:"#c4562a"},{k:"Cooling",v:M.map(o=>o.c),c:"#1c5a85"},{k:"Dehumidification",v:M.map(o=>o.d),c:"#2a9d74"}],"h / month"))}${sec("Hours in each 2 K band",wxBars(cat.map(String),[{k:"Dry bulb",v:hist("db"),c:"#e08a2c"},{k:"Dew point",v:hist("dp"),c:"#4b8bbe"}],"h / year"))}</div>`;
+  const opS=(p,v)=>`<select data-b="${p}">${BOP.map(([k,l])=>`<option value="${k}"${k===v?" selected":""}>${l}</option>`).join("")}</select>`, inp=(p,v)=>`<input data-b="${p}" data-n="1" inputmode="decimal" value="${esc(v)}" style="width:52px">`;
+  const cell=(q,op,k)=>`<td class="wxc ${k}">${opS(q+k,op)}${op==="any"?"":inp(q+k+"1",getP(S,q+k+"1")??"")}${op==="in"?" – "+inp(q+k+"2",getP(S,q+k+"2")??""):""}${op==="any"?"":" °C"}</td>`;
+  const bins=sec("Hours by dry bulb and dew point",`<div class="rowbar"><b>${f1(n,0)} hours ${n===8760?"per year":"counted"}</b><span class="sp"></span><button class="btn sm" data-a="wxAddT">+ Table</button><button class="btn sm" data-a="wxDef">Restore the standard tables</button></div><div class="wxbins">${a.bins.map((g,i)=>`<div class="wxbin"><div class="rowbar" style="margin:0 0 4px"><input data-b="weather.an.bins.${i}.t" value="${esc(g.t)}" aria-label="Table name" class="wxt"><button class="ib" data-a="wxAddR" data-i="${i}" title="Add a row">＋</button><button class="ib" data-a="wxDelT" data-i="${i}" title="Delete this table">✕</button></div>
+    <table class="gr"><thead><tr><th>Dry bulb temp</th><th>Dew point temp</th><th>Hours</th><th>Frequency</th><th></th></tr></thead><tbody>${g.r.map((r,j)=>{ const q=`weather.an.bins.${i}.r.${j}.`, k=H.filter(x=>cond(x.db,r.a,r.a1,r.a2)&&cond(x.dp,r.b,r.b1,r.b2)).length; return `<tr>${cell(q,r.a,"a")}${cell(q,r.b,"b")}<td class="num"><b>${f1(k,0)}</b></td><td class="num"><b>${pc(k)}</b></td><td class="act"><button class="ib" data-a="wxDelR" data-i="${i}" data-j="${j}" title="Delete row">✕</button></td></tr>`; }).join("")}</tbody></table></div>`).join("")}</div><p class="hint">Both conditions must hold in the same hour. “from … to” counts values above the first and up to the second. Change any limit; the count follows.</p>`,`<button class="btn sm" data-a="xTbl" data-id="wxb" data-f="pdf">PDF</button><button class="btn sm" data-a="xTbl" data-id="wxb" data-f="xlsx">Excel</button>`);
+  return set+tiles+ch+bins+WXT().filter(x=>x.id!=="wxb").map(tableHTML).join(""); }
+ACT.wxAddT=()=>{ wxAn().bins.push({t:"New table",r:[{a:"le",a1:32,a2:"",b:">",b1:20,b2:""}]}); save(); renderTab(); };
+ACT.wxDelT=b=>{ wxAn().bins.splice(+b.dataset.i,1); save(); renderTab(); };
+ACT.wxAddR=b=>{ const r=wxAn().bins[+b.dataset.i].r; r.push(Object.assign({a:"any",a1:"",a2:"",b:">",b1:20,b2:""},r[r.length-1]||{})); save(); renderTab(); };
+ACT.wxDelR=b=>{ const B=wxAn().bins, g=B[+b.dataset.i]; g.r.splice(+b.dataset.j,1); if(!g.r.length) B.splice(+b.dataset.i,1); save(); renderTab(); };
+ACT.wxDef=()=>{ if(!confirm("Replace your tables with the standard ones?")) return; wxAn().bins=BINDEF(); save(); renderTab(); };
+ACT.wxX=b=>{ const all=WXT().map(toExport); if(b.dataset.f==="xlsx") EXPORT.xlsx({file:fname("weather-analysis")+".xlsx",sheets:all}); else EXPORT.pdf({file:fname("weather-analysis")+".xlsx",sections:all,footer:"Hourly EPW data; dew point as given in the file."}); };
 ACT.loadSTAT=()=>pickFile(".stat,.txt",(f,txt)=>{ const s=parseSTAT(txt); if(!s.taub||!s.taud){ alert("No taub / taud rows were found in this STAT file."); return; }
   S.weather.tau=s.taub.map((b,i)=>({b,d:s.taud[i]})); S.weather.statName=f.name; dirty(); save(); renderTab(); toast("Clear-sky τb / τd loaded for 12 months"); });
 
@@ -992,62 +1066,71 @@ ACT.addSched=()=>{ S.lib.sched.push({id:"s"+uid(),name:"New schedule",v:Array(24
 /* ============================================================
    Tab 3 · Rooms
    ============================================================ */
+const RTABS=[["roofs","Roofs"],["walls","Walls"],["int","Int loads"],["air","Airflows"],["pf","Partn/Floors"],["room","Room & results"]];
 function vRooms(){
-  let sub=S.ui.rsub||"all"; if(sub==="room"||sub==="layout") sub="all";
+  let sub=S.ui.rsub||"roofs"; if(sub!=="levels"&&!RTABS.some(x=>x[0]===sub)) sub="roofs";
   const sel=Math.max(0,Math.min(S.ui.sel||0,S.rooms.length-1)), r=S.rooms[sel];
   const bar=`<div class="rtool"><button class="btn" data-a="lvOpen" title="Layout window: DXF / PDF / image, draw and edit room outlines, pick wall lines">⇪ Import layout</button><button class="btn" data-a="addRoom">+ Room</button><button class="btn" data-a="pasteRooms">⇪ Paste list</button>
     <button class="btn" data-a="importXlsx">⇪ Room summary .xlsx</button><button class="btn" data-a="importApp8">⇪ Rooms from App 8</button><button class="btn${sub==="levels"?" on":""}" data-a="sub" data-k="rsub" data-v="levels">Levels</button>
-    <button class="btn${sub==="single"?" on":""}" data-a="sub" data-k="rsub" data-v="single">Single sheet</button></div>`;
-  const subs=[["all","Rooms"],["roofs","Roofs"],["walls","Walls"],["int","Int loads"],["air","Airflows"],["pf","Partn/Floors"]];
-  const nav=`<div class="subtabs">${subs.map(([k,l])=>`<button class="stab${k===sub?" on":""}" data-a="sub" data-k="rsub" data-v="${k}">${l}</button>`).join("")}</div>`;
+    <button class="btn${sub!=="levels"?" on":""}" data-a="sub" data-k="rsub" data-v="roofs">Single sheet</button></div>`;
   const win=S.ui.lvWin?vLayoutWin():"";
   if(sub==="levels"){ const lv=grid("levels",[{k:"name",h:"Level",iw:140},{k:"ffl",h:"Elevation FFL",u:"m",n:1},{k:"h",h:"Default room height",u:"m",n:1},{k:"north",h:"North (° clockwise from drawing up)",n:1},{k:"_n",h:"Rooms",calc:L=>S.rooms.filter(x=>x.level===L.id).length,d:0}]);
-    return bar+nav+sec("Levels",`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="levels" data-tpl='{"id":"L${Date.now()%1e5}","name":"New level","ffl":0,"h":3.5,"north":0}'>+ Level</button><span class="hint">Rooms take the level's default height when their own height is empty.</span></div>`+lv)+win; }
-  if(sub==="all") return bar+nav+sec("Rooms by level",roomsTable())+win;
-  if(!r) return bar+nav+`<div class="hint">No rooms yet — add one, paste a list or import a layout.</div>`+win;
-  const p=`rooms.${sel}`, T=tmplOf(r);
-  const picker=`<div class="rpick"><button class="btn sm" data-a="rStep" data-d="-1" title="Previous room">◀</button><label class="f"><span>Room</span><select data-b="ui.sel" data-n="1">${lvOrder().concat([{id:"",name:"(no level)"}]).map(L=>{ const rs=S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))); return rs.length?`<optgroup label="${esc(L.name)}">${rs.map(([x,k])=>`<option value="${k}"${k===sel?" selected":""}>${esc(x.no)} · ${esc(x.name)}</option>`).join("")}</optgroup>`:""; }).join("")}</select></label><button class="btn sm" data-a="rStep" data-d="1" title="Next room">▶</button>
-    <span class="hint">${esc((levelOf(r).name||"no level"))} · ${f1(roomGeom(r).A,1)} m² · peak ${f1(results()[sel].peak.tot/1000,2)} kW</span><span class="sp"></span><button class="btn sm" data-a="rowCp" data-p="rooms" data-i="${sel}">⧉ Copy room</button><button class="btn sm" data-a="rowDel" data-p="rooms" data-i="${sel}">✕ Delete room</button></div>`;
+    return bar+sec("Levels",`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="levels" data-tpl='{"id":"L${Date.now()%1e5}","name":"New level","ffl":0,"h":3.5,"north":0}'>+ Level</button><span class="hint">Rooms take the level's default height when their own height is empty.</span></div>`+lv)+win; }
+  const top=sec("1 · Summary — rooms by level",roomsTable());
+  if(!r) return bar+top+win;
+  const p=`rooms.${sel}`, T=tmplOf(r), R=results()[sel], pk=R.peak;
+  const opts=lvOrder().concat([{id:"",name:"(no level)"}]).map(L=>{ const rs=S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))); return rs.length?`<optgroup label="${esc(L.name)}">${rs.map(([x,k])=>`<option value="${k}"${k===sel?" selected":""}>Room ${esc(x.no)} · ${esc(x.name)}</option>`).join("")}</optgroup>`:""; }).join("");
+  const picker=`<div class="rpick" id="rDetail"><button class="btn sm" data-a="rStep" data-d="-1" title="Previous room">◀</button><select class="rsel" data-b="ui.sel" data-n="1" aria-label="Room">${opts}</select><button class="btn sm" data-a="rStep" data-d="1" title="Next room">▶</button>
+    <span class="hint">${esc((levelOf(r).name||"no level"))} · ${f1(R.g.A,1)} m² · cooling peak <b>${f1(pk.tot/1000,2)} kW</b> (sensible ${f1(pk.sens/1000,2)} · latent ${f1(pk.lat/1000,2)}) · ${MN[pk.m]} ${pk.h+1}:00 · heating ${f1(R.heat.tot/1000,2)} kW</span><span class="sp"></span><button class="btn sm" data-a="rowCp" data-p="rooms" data-i="${sel}">⧉ Copy room</button><button class="btn sm" data-a="rowDel" data-p="rooms" data-i="${sel}">✕ Delete room</button></div>
+    <div class="subtabs">${RTABS.map(([k,l])=>`<button class="stab${k===sub?" on":""}" data-a="sub" data-k="rsub" data-v="${k}">${l}${{roofs:(r.roofs||[]).length,walls:(r.walls||[]).length,pf:(r.parts||[]).length+(r.floors||[]).length}[k]?` <em class="cnt">${{roofs:(r.roofs||[]).length,walls:(r.walls||[]).length,pf:(r.parts||[]).length+(r.floors||[]).length}[k]}</em>`:""}</button>`).join("")}</div>`;
   const ph=k=>T[k]!=null&&T[k]!==""?String(T[k]):"";
   let body="";
-  if(sub==="single"){ const a1=app1Room(r.no);
+  if(sub==="room"){ const a1=app1Room(r.no);
     body+=`<h4>Room</h4><div class="kv">${fi("Room ID",p+".no")}${fi("Room name",p+".name")}${fi("Level",p+".level",{opts:[["","—"],...S.levels.map(l=>[l.id,l.name+" (FFL "+l.ffl+" m)"])]})}
       ${fi("Template",p+".tmpl",{opts:[["","—"],...S.tmpl.map(t=>[t.id,t.name])]})}${fi("Length",p+".L",{n:1,unit:"m"})}${fi("Width",p+".W",{n:1,unit:"m"})}
       ${fi("Floor area",p+".area",{n:1,unit:"m²"})}${fi("Height (floor–ceiling)",p+".H",{n:1,unit:"m",ph:levelOf(r).h})}
       ${fi("Cooling DB",p+".Tc",{n:1,unit:"°C",ph:ph("Tc")})}${fi("Cooling RH",p+".RH",{n:1,unit:"%",ph:ph("RH")})}${fi("Heating DB",p+".Th",{n:1,unit:"°C",ph:ph("Th")})}
       ${fi("Room mass (RTS)",p+".mass",{opts:[["","(template)"],["light","Light"],["medium","Medium"],["heavy","Heavy"]]})}${fi("Floor finish",p+".carpet",{opts:[["","(template)"],["c","With carpet"],["n","No carpet"]]})}</div>
       <div class="rowbar" style="margin-top:6px"><button class="btn sm" data-a="linkApp1">Link to App 1 – Dewpoint</button><span class="hint">${a1?`App 1 has ${esc(r.no)}: ${f1(a1.t)} °C, ${f1(a1.rh,0)} % RH (case ${esc(a1.case)}).`:"No App 1 case with this Room ID in this browser."}</span></div>`; }
-  if(sub==="walls"||sub==="single") body+=`<h4>Walls & windows</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.walls" data-tpl='{"dir":0,"tilt":90,"len":5,"hgt":${num(r.H,num(levelOf(r).h,3))},"gby":"pct","gpct":0,"aho":0.052}'>+ Wall</button><button class="btn sm" data-a="four">Create 4 walls N/E/S/W from L × W × H</button></div>`+
+  if(sub==="walls") body+=`<h4>Walls & windows</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.walls" data-tpl='{"dir":0,"tilt":90,"len":5,"hgt":${num(r.H,num(levelOf(r).h,3))},"gby":"pct","gpct":0,"aho":0.052}'>+ Wall</button><button class="btn sm" data-a="four">Create 4 walls N/E/S/W from L × W × H</button></div>`+
       grid(p+".walls",[{k:"dir",h:"Direction",n:1,opts:DIRS8.map(([d,a])=>[a,d+" ("+a+"°)"])},{k:"len",h:"Length",u:"m",n:1},{k:"hgt",h:"Height",u:"m",n:1},{k:"cons",h:"Construction",opts:consOpts("wall")},
         {k:"aho",h:"α/ho",u:"m²K/W",n:1,ph:"0.052"},{k:"gby",h:"Glass by",opts:[["pct","% of wall"],["dim","W × H × qty"]]},{k:"gpct",h:"Glass",u:"%",n:1},{k:"gw",h:"Glass W",u:"m",n:1},{k:"gh",h:"Glass H",u:"m",n:1},{k:"gq",h:"Qty",n:1},
         {k:"gU",h:"Glass U",u:"W/m²K",n:1,ph:ph("gU")},{k:"gS",h:"SHGC",n:1,ph:ph("gSHGC")},{k:"gIAC",h:"IAC (shade)",n:1,ph:"1"},{k:"_a",h:"Net wall",u:"m²",calc:w=>wallArea(w)-glassArea(w)},{k:"_g",h:"Glass",u:"m²",calc:w=>glassArea(w)}]);
-  if(sub==="roofs"||sub==="single") body+=`<h4>Roofs & skylights</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.roofs" data-tpl='{"area":${num(r.area,0)},"tilt":0,"dir":180,"aho":0.052}'>+ Roof</button></div>`+
+  if(sub==="roofs") body+=`<h4>Roofs & skylights</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.roofs" data-tpl='{"area":${num(r.area,0)},"tilt":0,"dir":180,"aho":0.052}'>+ Roof</button></div>`+
       grid(p+".roofs",[{k:"area",h:"Gross area",u:"m²",n:1},{k:"cons",h:"Construction",opts:consOpts("roof")},{k:"tilt",h:"Pitch",u:"°",n:1},{k:"dir",h:"Direction",u:"°",n:1},{k:"aho",h:"α/ho",n:1,ph:"0.052"},{k:"skA",h:"Skylight",u:"m²",n:1},{k:"skU",h:"Skylight U",n:1,ph:"5.8"},{k:"skSHGC",h:"Skylight SHGC",n:1,ph:"0.6"}]);
-  if(sub==="int"||sub==="single"){ const eqs=(equipByRoom()[r.no]||[]);
+  if(sub==="int"){ const eqs=(equipByRoom()[r.no]||[]);
     body+=`<h4>Internal loads</h4><div class="kv">${fi("People (number)",p+".pn",{n:1,ph:T.pDens?("≈ "+f1(roomGeom(r).A/T.pDens,1)+" from template"):""})}${fi("Activity",p+".pAct",{n:1,opts:[["","(template)"],...DATA.people.map((x,i)=>[i,x[0]])]})}${fi("People schedule",p+".pSch",{opts:schedOpts("(template)")})}
       ${fi("Lighting by",p+".lBy",{opts:[["","(template)"],["wm2","W/m²"],["kw","kW"]]})}${fi("Lighting",p+".lWm2",{n:1,unit:"W/m²",ph:ph("lWm2")})}${fi("Lighting",p+".lKW",{n:1,unit:"kW"})}${fi("Luminaire",p+".lType",{n:1,opts:[["","(template)"],...DATA.light.map((l,i)=>[i,l[0]])]})}${fi("Lighting schedule",p+".lSch",{opts:schedOpts("(template)")})}
-      ${fi("Misc by",p+".mBy",{opts:[["","(template)"],["wm2","W/m²"],["kw","kW"]]})}${fi("Misc sensible",p+".mWm2",{n:1,unit:"W/m²",ph:ph("mWm2")})}${fi("Misc sensible",p+".mKW",{n:1,unit:"kW"})}${fi("Misc latent",p+".mLatKW",{n:1,unit:"kW"})}${fi("Misc radiant fraction",p+".mRad",{n:1,ph:ph("mRad")})}${fi("Misc schedule",p+".mSch",{opts:schedOpts("(template)")})}</div>
-      <p class="hint">Equipment linked from tab 4: ${eqs.length?eqs.map(x=>esc(x.e.name)+" "+f1(x.c.into,2)+" kW").join(" · "):"none"}.</p>`; }
-  if(sub==="air"||sub==="single"){ const g=roomGeom(r), oa=oaOf(r,g), a8=app8Room(r.no);
+</div>`+miscTable(r,p,T,ph,eqs); }
+  if(sub==="air"){ const g=roomGeom(r), oa=oaOf(r,g), a8=app8Room(r.no);
     body+=`<h4>Airflows</h4><div class="kv">${fi("Outdoor air source",p+".oaSrc",{opts:[["tmpl","Template Rp / Ra"],["app8","App 8 – Fresh air"],["manual","Entered"]]})}${fi("Outdoor air (entered)",p+".oaLs",{n:1,unit:"L/s"})}
       ${fi("Infiltration by",p+".infBy",{opts:[["","(template)"],["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]})}${fi("Infiltration",p+".inf",{n:1,ph:ph("inf")})}${fi("Infiltration schedule",p+".iSch",{opts:schedOpts("(template)")})}${fi("Room exhaust",p+".exh",{n:1,unit:"L/s"})}</div>
       <p class="hint">Outdoor air used: <b>${f1(oa.ls)} L/s</b> (${esc(oa.src)}). ${a8?"App 8 has this room: "+f1(a8.ls)+" L/s.":"App 8 has no published value for this Room ID yet."} Outdoor air is a system load (App 10 / App 3); infiltration ${f1(infilLs(r,g))} L/s is a room load — its sensible part goes to the room sensible load, its latent part to the room latent load.</p>`; }
-  if(sub==="pf"||sub==="single") body+=`<h4>Partitions & ceilings to other spaces</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"area":10,"U":1.72,"mode":"oadbOff","off":3,"tw":20}'>+ Partition</button></div>`+
+  if(sub==="pf") body+=`<h4>Partitions & ceilings to other spaces</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"area":10,"U":1.72,"mode":"oadbOff","off":3,"tw":20}'>+ Partition</button></div>`+
       grid(p+".parts",[{k:"area",h:"Area",u:"m²",n:1},{k:"U",h:"U",u:"W/m²K",n:1},{k:"mode",h:"Adjacent temperature",opts:[["fixed","Fixed"],["oadb","Hourly OADB"],["oadbOff","OADB − offset"]]},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"off",h:"Offset",u:"K",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+
       `<h4>Floors</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.floors" data-tpl='{"kind":"slab","area":${num(r.area,0)},"perim":0,"Fp":0.86}'>+ Floor</button></div>`+
       grid(p+".floors",[{k:"kind",h:"Type",opts:[["slab","Slab on grade"],["adj","Over other space / exposed"]]},{k:"area",h:"Area",u:"m²",n:1},{k:"perim",h:"Exposed perimeter",u:"m",n:1},{k:"Fp",h:"Fp",u:"W/m·K",n:1},{k:"U",h:"U",u:"W/m²K",n:1},{k:"mode",h:"Below",opts:[["fixed","Fixed"],["oadb","Hourly OADB"],["oadbOff","OADB − offset"]]},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+
       `<p class="hint">Slab on grade: no cooling load; heating q = Fp × perimeter × Δt (Ch.18 Table 24).</p>`;
-  if(sub!=="single") return bar+nav+sec(`Room ${esc(r.no||"")} · ${esc(r.name||"")}`,picker+body)+win;
-  const R=results()[sel];
-  const pk=R.peak, side=`<div class="sec"><h3>${esc(r.no)} · ${esc(r.name)}</h3><div class="bd"><dl class="props">
+  if(sub!=="room") return bar+top+sec("2 · Room detail",picker+body)+win;
+  const side=`<div class="sec"><h3>${esc(r.no)} · ${esc(r.name)}</h3><div class="bd"><dl class="props">
     <dt>Cooling peak (total)</dt><dd><b>${f1(pk.tot/1000,2)} kW</b> · ${MN[pk.m]} ${pk.h+1}:00</dd>
     <dt>Sensible / latent</dt><dd>${f1(pk.sens/1000,2)} / ${f1(pk.lat/1000,2)} kW</dd>
     <dt>Sensible peak</dt><dd>${f1(R.speak.sens/1000,2)} kW · ${MN[R.speak.m]} ${R.speak.h+1}:00</dd>
     <dt>W/m²</dt><dd>${f1(pk.tot/Math.max(1e-6,R.g.A),0)}</dd><dt>Heating</dt><dd>${f1(R.heat.tot/1000,2)} kW</dd>
     <dt>RTS used</dt><dd>${esc(R.key.n)} / solar ${esc(R.key.s)}</dd><dt>Outdoor air</dt><dd>${f1(R.oa.ls)} L/s (${esc(R.oa.src)})</dd></dl>
     <table class="gr sum" style="margin-top:8px"><thead><tr><th>Component at peak</th><th>Sens.<small>W</small></th></tr></thead><tbody>${COMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.comps[k][pk.m][pk.h],0)}</td></tr>`).join("")}${LCOMP.map(([k,en])=>`<tr><td>${en} (latent)</td><td class="num">${f1(R.lcomps[k][pk.m][pk.h],0)}</td></tr>`).join("")}</tbody></table></div></div>`;
-  return bar+nav+`<div class="sgrid"><div>${sec(`Single sheet · ${esc(r.no||"")} ${esc(r.name||"")}`,picker+body)}</div><div class="sside">${side}</div></div>`+win;
+  return bar+top+sec("2 · Room detail",picker+`<div class="sgrid"><div>${body}</div><div class="sside">${side}</div></div>`)+win;
 }
+/* misc loads of one room: its own value, the tab-4 equipment of this Room ID (filled in by itself) and extra rows */
+function miscTable(r,p,T,ph,eqs){ const g=roomGeom(r), sm=(path,v,w)=>`<input data-b="${path}" data-n="1" inputmode="decimal" value="${esc(v==null?"":v)}" style="width:${w||64}px"`, sel=(path,v,o)=>`<select data-b="${path}">${o.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v==null?"":v)?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const kw=rv(r,"mBy","wm2")==="kw", base=kw?num(rv(r,"mKW",0),0):num(rv(r,"mWm2",0),0)*g.A/1000, bl=num(rv(r,"mLatKW",0),0), X=(r.miscs||[]).map(x=>x||{}), ex=X.map(x=>({s:miscKW(x,g.A),l:num(x.lat,0)}));
+  const row0=`<tr><td class="act"></td><td><span class="tag">Room value</span></td><td>General misc load${T.name?` <span class="hint">template ${esc(T.name)}</span>`:""}</td><td>${sel(p+".mBy",r.mBy,[["","(template)"],["wm2","W/m²"],["kw","kW"]])}</td><td class="num">${kw?sm(p+".mKW",r.mKW)+` placeholder="${esc(ph("mKW"))}">`:sm(p+".mWm2",r.mWm2)+` placeholder="${esc(ph("mWm2"))}">`}</td><td class="calc">${f1(base,2)}</td><td class="num">${sm(p+".mLatKW",r.mLatKW)}></td><td class="num">${sm(p+".mRad",r.mRad)} placeholder="${esc(ph("mRad"))}"></td><td>${sel(p+".mSch",r.mSch,schedOpts("(template)"))}</td></tr>`;
+  const link=eqs.map(x=>`<tr class="lnk"><td class="act"><button class="ib" data-a="goEquip" title="Edit in tab 4">↗</button></td><td><span class="tag">Tab 4</span></td><td>${esc(x.e.name)}${x.e.model?` <span class="hint">${esc(x.e.model)}</span>`:""}</td><td>kW</td><td class="calc">${f1(x.c.inst,2)} <small>installed</small></td><td class="calc">${f1(x.c.sens,2)}</td><td class="calc">${f1(x.c.lat,2)}</td><td class="calc">${f1(num(x.e.rad,0.3),2)}</td><td class="calc" style="text-align:left">${esc((schedById(x.e.sched)||{}).name||"100 %")}</td></tr>`).join("");
+  const extra=[...X,{}].map((x,i)=>{ const q=`${p}.miscs.${i}`, nw=i===X.length; return `<tr${nw?' class="neww"':""}><td class="act">${nw?"＋":`<button class="ib" data-a="rowDel" data-p="${p}.miscs" data-i="${i}" title="Delete">✕</button>`}</td><td><span class="tag">Extra</span></td><td><input data-b="${q}.n" value="${esc(x.n||"")}" placeholder="${nw?"type here to add another misc load":"name"}" style="width:230px"></td><td>${sel(q+".by",x.by||"kw",[["kw","kW"],["wm2","W/m²"]])}</td><td class="num">${sm(q+".q",x.q)}></td><td class="calc">${nw?"":f1(ex[i].s,2)}</td><td class="num">${sm(q+".lat",x.lat)}></td><td class="num">${sm(q+".rad",x.rad)} placeholder="0.3"></td><td>${sel(q+".sch",x.sch,schedOpts())}</td></tr>`; }).join("");
+  const S1=base+eqs.reduce((a,x)=>a+x.c.sens,0)+ex.reduce((a,x)=>a+x.s,0), L1=bl+eqs.reduce((a,x)=>a+x.c.lat,0)+ex.reduce((a,x)=>a+x.l,0);
+  return `<h4>Misc loads · Room ${esc(r.no)} · ${esc(r.name)}</h4><div class="tb" style="max-height:none"><table class="gr ed"><thead><tr><th class="act"></th><th>Source</th><th>Load</th><th>By</th><th>Value</th><th>Sensible into room<small>kW</small></th><th>Latent<small>kW</small></th><th>Radiant fraction</th><th>Schedule</th></tr></thead><tbody>${row0}${link}${extra}<tr class="tot"><td class="act"></td><td></td><td>Total misc</td><td></td><td></td><td class="num">${f1(S1,2)}</td><td class="num">${f1(L1,2)}</td><td></td><td></td></tr></tbody></table></div>
+    <p class="hint">“Tab 4” rows are the equipment assigned to this room (Room ID / Room name) in tab Equipment & misc loads; edit them there. The last row is always free for one more load.</p>`; }
+ACT.goEquip=()=>{ S.ui.tab="equip"; save(); renderTab(); window.scrollTo(0,0); };
 /* all rooms, grouped by level, editable in one table */
 function roomsTable(){
   const R=results(), tmpls=[["","—"],...S.tmpl.map(t=>[t.id,t.name])], lvs=[["","—"],...S.levels.map(l=>[l.id,l.name])];
@@ -1060,12 +1143,13 @@ function roomsTable(){
   const grp=lvOrder().concat([{id:"",name:"(no level)"}]).map(L=>{ const rs=S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))); if(!rs.length) return "";
     const tot=rs.reduce((a,[x,k])=>{ a.A+=R[k].g.A; a.c+=R[k].peak.tot; a.h+=R[k].heat.tot; return a; },{A:0,c:0,h:0});
     return `<tr class="lvrow"><td class="act"></td><td colspan="${cols.length}">${esc(L.name)}${L.id?` · FFL ${f1(num(L.ffl,0),2)} m`:""} · ${rs.length} rooms · ${f1(tot.A,1)} m²</td><td class="num">${f1(tot.c/1000,2)}</td><td></td><td></td><td class="num">${f1(tot.h/1000,2)}</td></tr>`+
-      rs.map(([x,k])=>{ const y=R[k]; return `<tr class="${k===S.ui.sel?"sel":""}"><td class="act"><button class="ib" data-a="rowUp" data-p="rooms" data-i="${k}" title="Move up">▲</button><button class="ib" data-a="rowDn" data-p="rooms" data-i="${k}" title="Move down">▼</button><button class="ib" data-a="rowCp" data-p="rooms" data-i="${k}" title="Copy">⧉</button><button class="ib" data-a="rowDel" data-p="rooms" data-i="${k}" title="Delete">✕</button><button class="ib" data-a="openRoom" data-i="${k}" title="Open in Single sheet">↗</button></td>${cols.map(c=>cell(c,x,k)).join("")}
+      rs.map(([x,k])=>{ const y=R[k]; return `<tr class="${k===S.ui.sel?"sel":""}"><td class="act"><button class="ib" data-a="rowUp" data-p="rooms" data-i="${k}" title="Move up">▲</button><button class="ib" data-a="rowDn" data-p="rooms" data-i="${k}" title="Move down">▼</button><button class="ib" data-a="rowCp" data-p="rooms" data-i="${k}" title="Copy">⧉</button><button class="ib" data-a="rowDel" data-p="rooms" data-i="${k}" title="Delete">✕</button><button class="ib" data-a="openRoom" data-i="${k}" title="Show in part 2 below">↗</button></td>${cols.map(c=>cell(c,x,k)).join("")}
         <td class="calc">${f1(y.peak.tot/1000,2)}</td><td class="calc">${MN[y.peak.m]} ${y.peak.h+1}:00</td><td class="calc">${f1(y.peak.tot/Math.max(1e-6,y.g.A),0)}</td><td class="calc">${f1(y.heat.tot/1000,2)}</td></tr>`; }).join(""); }).join("");
-  return `<div class="tb" style="max-height:68vh"><table class="gr ed rtab"><thead>${head}</thead><tbody>${grp||`<tr><td colspan="${cols.length+5}" class="hint">No rooms yet — add one, paste a list or import a layout.</td></tr>`}</tbody></table></div>
-    <p class="hint">Empty cells take the value of the template (grey placeholder) or of the level (height). Walls, roofs, internal loads, airflows, partitions and floors of one room: tabs above, or ↗ for the Single sheet with its results.</p>`;
+  return `<div class="tb" style="max-height:46vh" id="rTab"><table class="gr ed rtab"><thead>${head}</thead><tbody>${grp||`<tr><td colspan="${cols.length+5}" class="hint">No rooms yet — add one, paste a list or import a layout.</td></tr>`}</tbody></table></div>
+    <p class="hint">Empty cells take the value of the template (grey placeholder) or of the level (height). ↗ (or a click on a result cell) opens the room in part 2 below.</p>`;
 }
-ACT.openRoom=b=>{ S.ui.sel=+b.dataset.i; S.ui.rsub="single"; save(); renderTab(); };
+ACT.openRoom=b=>{ S.ui.sel=+b.dataset.i; save(); renderTab(); const d=$("rDetail"); if(d) d.scrollIntoView({behavior:"smooth",block:"center"}); };
+document.addEventListener("click",e=>{ const td=e.target.closest&&e.target.closest("#rTab tbody td.calc"); if(!td) return; const b=td.parentNode.querySelector('[data-a="openRoom"]'); if(b) ACT.openRoom(b); });
 ACT.rStep=b=>{ const ord=lvOrder().concat([{id:""}]).flatMap(L=>S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))).map(([x,k])=>k));
   const j=ord.indexOf(S.ui.sel), n=ord[(j+ +b.dataset.d+ord.length)%ord.length]; if(n!=null){ S.ui.sel=n; save(); renderTab(); } };
 ACT.pickRoom=b=>{ S.ui.sel=+b.dataset.i; save(); renderTab(); };
@@ -1100,18 +1184,20 @@ function loadXLSX(){ return window.XLSX?Promise.resolve():new Promise((ok,no)=>{
 /* ============================================================
    Tab 4 · Equipment & misc loads
    ============================================================ */
+const miss0=e=>!!e.room&&!S.rooms.some(r=>r.no===e.room);
 function vEquip(){
-  const rooms=[["","—"],...S.rooms.map(r=>[r.no,r.no+" · "+r.name])];
+  const dup=[...new Set(S.rooms.map(r=>r.no).filter((x,i,a)=>x&&a.indexOf(x)!==i))], noR=(S.equip||[]).filter(e=>!e.room||miss0(e)).length;
   const grp=[["","—"],...S.lib.groups.map(g=>[g.n,g.n])];
-  const cols=[{k:"name",h:"Equipment",iw:220},{k:"model",h:"Make / model",iw:130},{k:"P",h:"Unit power",u:"kW",n:1},{k:"qty",h:"Qty",n:1,iw:46},{k:"_i",h:"Installed",u:"kW",calc:e=>equipCalc(e).inst,d:2},
+  const miss=e=>e.room&&!S.rooms.some(r=>r.no===e.room)?[[e.room,e.room+" (not in tab Rooms)"]]:[];
+  const cols=[{k:"room",h:"Room ID",opts:e=>[["","—"],...S.rooms.map(r=>[r.no,r.no]),...miss(e)]},{k:"room",h:"Room name",opts:e=>[["","—"],...S.rooms.map(r=>[r.no,r.name||"(no name)"]),...miss(e)]},{k:"name",h:"Equipment",iw:220},{k:"model",h:"Make / model",iw:130},{k:"P",h:"Unit power",u:"kW",n:1},{k:"qty",h:"Qty",n:1,iw:46},{k:"_i",h:"Installed",u:"kW",calc:e=>equipCalc(e).inst,d:2},
     {k:"method",h:"Method",opts:[["inst","Installed × Ku × Ks (workbook)"],["motor","Motor (Ch.18 Eq.2–4)"]]},{k:"group",h:"Coefficient group",opts:grp},{k:"Ku",h:"Ku / FLM",n:1,iw:50},{k:"Ks",h:"Ks / FUM",n:1,iw:50},
     {k:"exh",h:"Exhaust share",n:1,iw:50},{k:"direct",h:"Exhausted outdoors?",opts:[["N","No"],["Y","Yes"]]},{k:"Em",h:"Motor eff.",n:1,iw:50},{k:"mloc",h:"Motor location",opts:[["both","Motor + load in room"],["motorOut","Motor outside"],["loadOut","Load outside"]]},
     {k:"latF",h:"Latent share",n:1,iw:50},{k:"rad",h:"Radiant fr.",n:1,iw:50},{k:"_s",h:"Into room",u:"kW",calc:e=>equipCalc(e).into,d:2},{k:"_u",h:"To upper zone / roof fans",u:"kW",calc:e=>equipCalc(e).up,d:2},
-    {k:"room",h:"Room",opts:rooms},{k:"sched",h:"Schedule",opts:schedOpts()}];
+    {k:"sched",h:"Schedule",opts:schedOpts()}];
   const T=(S.equip||[]).reduce((a,e)=>{ const c=equipCalc(e); a.i+=c.inst; a.s+=c.into; a.u+=c.up; return a; },{i:0,s:0,u:0});
   const groups=grid("lib.groups",[{k:"n",h:"Group",iw:240},{k:"Ku",h:"Ku",n:1},{k:"Ks",h:"Ks",n:1},{k:"exh",h:"Exhaust share",n:1},{k:"direct",h:"Exhausted outdoors?",opts:[["N","No"],["Y","Yes"]]},{k:"latF",h:"Latent share",n:1},{k:"rad",h:"Radiant fr.",n:1}]);
   return sec("Equipment heat gain (ASHRAE Fundamentals 2021 Ch.18 §3)",`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="equip" data-tpl='{"name":"New equipment","P":1,"qty":1,"method":"inst","Ku":0.7,"Ks":0.8,"exh":0,"direct":"N","latF":0,"rad":0.3,"Em":0.9,"mloc":"both"}'>+ Equipment</button>
-    <button class="btn sm" data-a="applyGroups">Apply group coefficients to all rows</button><span class="sp"></span><b>Installed ${f1(T.i,2)} kW · into conditioned zone ${f1(T.s,2)} kW · to upper zone ${f1(T.u,2)} kW</b></div>`+grid("equip",cols)+
+    <button class="btn sm" data-a="applyGroups">Apply group coefficients to all rows</button><span class="sp"></span><b>Installed ${f1(T.i,2)} kW · into conditioned zone ${f1(T.s,2)} kW · to upper zone ${f1(T.u,2)} kW</b></div>`+(noR?`<p class="warn">${noR} row${noR>1?"s have":" has"} no valid room, so the heat is not in any room load.</p>`:"")+(dup.length?`<p class="warn">Room ID ${dup.map(esc).join(", ")} is used by more than one room: the equipment heat would go to each of them. Give every room its own ID.</p>`:"")+grid("equip",cols)+`<p class="hint">Pick the room by ID or by name; the other column follows. The load then appears by itself under Rooms → Int loads → Misc loads of that room.</p>`+
     `<p class="hint">Heat into room = installed × Ku × Ks × (1 − exhaust share); heat to the upper zone = installed × Ku × Ks × exhaust share, 0 when the exhaust goes straight outdoors. Ku = actual load of the machine · Ks = simultaneity · exhaust share = heat carried away by the hot-air exhaust. Motors: Ch.18 Eq.2 (motor and load in room) q = P/E<sub>M</sub>·F<sub>UM</sub>·F<sub>LM</sub>; Eq.3 (motor outside) q = P·F<sub>UM</sub>·F<sub>LM</sub>; Eq.4 (load outside) q = P(1 − E<sub>M</sub>)/E<sub>M</sub>·F<sub>UM</sub>·F<sub>LM</sub>. Cooking (Table 5), medical (Table 6), laboratory (Table 7, 50–220 W/m²), office (Tables 8–12) start from the group values — edit to the appliance data. Each row feeds the Misc load of its room with its own schedule.</p>`)+
     sec("Coefficient groups (library)",`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="lib.groups" data-tpl='{"n":"New group","Ku":0.7,"Ks":0.8,"exh":0,"direct":"N","latF":0,"rad":0.3}'>+ Group</button></div>`+groups);
 }
@@ -1676,13 +1762,13 @@ function TABLES(){
   T.push({id:"env",title:["Envelope constructions used","Kết cấu bao che sử dụng"],cols:[H("Code","Mã","","t",10),H("Construction","Kết cấu","","t",50),H("Kind","Loại","","t",8),H("U-factor","Hệ số U","W/m²K","0.000",9),H("CTS","CTS","","t",12),H("Source","Nguồn","","t",28)],
     rows:[...used].filter(Boolean).map(id=>{ const c=consById(id); if(!c) return [id,"(missing)","","","",""]; const ct=consCTS(c); return [c.code||c.id,c.name,c.kind,consU(c),ct?ct.ref:"",c.src||""]; })});
   T.push({id:"sch",title:["Schedules (% of design value)","Lịch vận hành (% giá trị thiết kế)"],cols:[H("Schedule","Lịch","","t",22),...Array.from({length:24},(_,h)=>H(String(h+1),String(h+1),"%","0",4))],rows:S.lib.sched.map(s=>[s.name,...s.v.map(v=>num(v,100))])});
-  T.push({id:"eq",title:["Equipment & misc loads","Nhiệt tỏa thiết bị"],tot:1,frz:1,cols:[H("Equipment","Thiết bị","","t",28),H("Make / model","Hãng / model","","t",16),H("Unit power","CS đơn vị","kW","0.00",8),H("Qty","SL","","0",5),H("Installed","CS lắp đặt","kW","0.00",9),H("Group","Nhóm hệ số","","t",18),H("Ku","Ku","","0.00",5),H("Ks","Ks","","0.00",5),H("Exhaust share","Tỷ lệ hút thải","","0.00",7),H("Exhausted outdoors?","Thải thẳng ra ngoài?","","t",8),H("Into conditioned zone","Nhiệt vào vùng điều hòa","kW","0.00",9),H("To upper zone – roof fans","Nhiệt lên vùng trên – quạt mái","kW","0.00",9),H("Room","Phòng","","t",8)],
-    rows:(S.equip||[]).map(e=>{ const c=equipCalc(e); return [e.name,e.model||"",num(e.P,0),num(e.qty,1),c.inst,e.method==="motor"?"Motor (Ch.18 Eq.2–4)":e.group||"",num(e.Ku,1),num(e.Ks,1),num(e.exh,0),String(e.direct)==="Y"?t("Yes","Có"):t("No","Không"),c.into,c.up,e.room||""]; }),
+  T.push({id:"eq",title:["Equipment & misc loads","Nhiệt tỏa thiết bị"],tot:1,frz:3,cols:[H("Room ID","Mã phòng","","t",9),H("Room name","Tên phòng","","t",20),H("Equipment","Thiết bị","","t",28),H("Make / model","Hãng / model","","t",16),H("Unit power","CS đơn vị","kW","0.00",8),H("Qty","SL","","0",5),H("Installed","CS lắp đặt","kW","0.00",9),H("Group","Nhóm hệ số","","t",18),H("Ku","Ku","","0.00",5),H("Ks","Ks","","0.00",5),H("Exhaust share","Tỷ lệ hút thải","","0.00",7),H("Exhausted outdoors?","Thải thẳng ra ngoài?","","t",8),H("Into conditioned zone","Nhiệt vào vùng điều hòa","kW","0.00",9),H("To upper zone – roof fans","Nhiệt lên vùng trên – quạt mái","kW","0.00",9)],
+    rows:(S.equip||[]).map(e=>{ const c=equipCalc(e); return [e.room||"",(S.rooms.find(r=>r.no===e.room)||{}).name||"",e.name,e.model||"",num(e.P,0),num(e.qty,1),c.inst,e.method==="motor"?"Motor (Ch.18 Eq.2–4)":e.group||"",num(e.Ku,1),num(e.Ks,1),num(e.exh,0),String(e.direct)==="Y"?t("Yes","Có"):t("No","Không"),c.into,c.up]; }).concat(results().flatMap(x=>miscRows(x.r,x.g).map(({e,c})=>[x.r.no,x.r.name||"",e.name,t("Misc row in tab Rooms","Dòng Misc ở tab Rooms"),c.into,1,c.into,"",1,1,0,"",c.into,0]))),
     notes:[t("Heat into room = installed × Ku × Ks × (1 − exhaust share). Ku = actual machine load · Ks = simultaneity · exhaust share = heat leaving the conditioned zone with the hot-air exhaust.","Nhiệt vào phòng = CS lắp đặt × Ku × Ks × (1 − tỷ lệ hút thải). Ku = mức tải thực · Ks = hệ số đồng thời · tỷ lệ hút thải = phần nhiệt theo dòng khí nóng thoát khỏi vùng điều hòa.")]});
   return T;
 }
 const fname=s=>(S.meta.project||"Space-load").replace(/[\\/:*?"<>|]+/g,"_").slice(0,60)+"_"+s;
-ACT.xTbl=b=>{ const T=[...TABLES(),...QTABLES()].find(x=>x.id===b.dataset.id); const o=toExport(T);
+ACT.xTbl=b=>{ const T=[...TABLES(),...QTABLES(),...WXT()].find(x=>x.id===b.dataset.id); const o=toExport(T);
   if(b.dataset.f==="xlsx") EXPORT.xlsx({file:fname(T.id)+".xlsx",sheets:[o]}); else EXPORT.pdf({file:fname(T.id)+".xlsx",sections:[o],footer:"ASHRAE Handbook – Fundamentals 2021 (SI), Ch.18 RTS method."}); };
 ACT.xAll=b=>{ const all=TABLES().map(toExport);
   if(b.dataset.f==="xlsx") EXPORT.xlsx({file:fname("all")+".xlsx",sheets:all}); else EXPORT.pdf({file:fname("all")+".xlsx",sections:all,paper:"A3",footer:"ASHRAE Handbook – Fundamentals 2021 (SI), Ch.18 RTS method."}); };
@@ -1830,6 +1916,7 @@ function vMethod(){
   <li><b>Radiant time series</b> — convective part is load at once; radiant part converted with Table 19 (nonsolar) / Table 20 (solar) for the room's mass class, floor finish and glass share (Eq.33).</li>
   <li><b>Infiltration</b> — q<sub>s</sub> = 1.23·Q·Δt, q<sub>l</sub> = 3010·Q·ΔW (Q in L/s, Ch.18 Eq.9–10) — both are room loads. Outdoor air for systems is not a room load.</li>
   <li><b>Heating</b> — steady state at the winter design DB (Ch.18 §8): U·A·Δt for the envelope and partitions, F<sub>p</sub>·P·Δt for slabs on grade, infiltration; no solar or internal credit.</li>
+  <li><b>Weather analysis</b> — counts the hours of the EPW file: heating when the outdoor dry bulb is below, cooling when it is above the limit, dehumidification when the outdoor dew point is above the room dew point; combined tables need both conditions in the same hour.</li>
   <li><b>Peaks</b> — each room is checked over 12 months × 24 h; the block load of a group is the largest hourly sum of its rooms (non-coincident peaks).</li></ol>
   <p class="hint">Limits: representative CTS / RTS tables, clear-sky design days, constant thermostat. Results are design estimates; verify critical spaces with a heat-balance program.</p>`)+
   sec("Data for other tools",`<p class="hint">Every change is published in this browser under <code>hvac-spaceload-v1</code> (rooms, 12 × 24 sensible / latent profiles by component, heating, outdoor air, envelope, levels with FFL). App 10 (AC System), App 3 (AHU) and App 7 (report) read it from the same address. Outdoor air per room is read from App 8 (<code>hvac-fresh-air-rooms-v1</code>) and set points from App 1 (<code>hvac-dewpoint-summary-v1</code>).</p>`);
@@ -1863,7 +1950,9 @@ function renderTab(){
   const k=S.ui.tab||"weather"; const v=TABS.find(x=>x[0]===k)||TABS[0];
   $("tabs").innerHTML=TABS.map(([id,l])=>`<button class="tab" role="tab" aria-selected="${id===v[0]}" data-a="tab" data-v="${id}">${l}</button>`).join("");
   const y=window.scrollY; let html=""; try{ html=v[2](); }catch(e){ console.error(e); html=`<div class="warnbox">This view could not be drawn: ${esc(e.message)}</div>`; }
-  $("view").innerHTML=html; applyFreeze(); document.body.classList.toggle("lvopen",!!$("lvWin")); document.body.classList.toggle("wide",S.ui.tab==="rooms"); window.scrollTo(0,y);
+  const same=renderTab.k===v[0], old=same?[...document.querySelectorAll("#view .tb")].map(x=>[x.scrollLeft,x.scrollTop]):[]; renderTab.k=v[0];
+  $("view").innerHTML=html; if(same){ const nw=document.querySelectorAll("#view .tb"); if(nw.length===old.length||$("rTab")) nw.forEach((x,i)=>{ if(old[i]&&(nw.length===old.length||i===0)){ x.scrollLeft=old[i][0]; x.scrollTop=old[i][1]; } }); }
+  applyFreeze(); document.body.classList.toggle("lvopen",!!$("lvWin")); document.body.classList.toggle("wide",S.ui.tab==="rooms"); window.scrollTo(0,y);
   if($("lvSvg")){ LV.heat=(S.ui.tab==="results"&&S.ui.rv==="heat")?heatCfg():null; lvBind(); if(!LV.fitted){ LV.fitted=1; ACT.lvFit(); } }
   const R=results(); const B=blockProfile(R);
   $("sideTiles").innerHTML=`<dl class="props"><dt>Rooms</dt><dd>${R.length}</dd><dt>Floor area</dt><dd>${f1(R.reduce((a,x)=>a+x.g.A,0),0)} m²</dd><dt>Block cooling peak</dt><dd><b>${f1(B.pk.v/1000,1)} kW</b> · ${MN[B.pk.m]} ${B.pk.h+1}:00</dd><dt>Σ room peaks</dt><dd>${f1(R.reduce((a,x)=>a+x.peak.tot,0)/1000,1)} kW</dd><dt>Heating</dt><dd>${f1(R.reduce((a,x)=>a+x.heat.tot,0)/1000,1)} kW</dd><dt>Weather</dt><dd>${esc(S.weather.station||"")}</dd><dt>Monthly basis</dt><dd>${S.weather.override&&S.weather.override.on?"User override":esc(S.weather.basis+" %")}</dd></dl>`;
@@ -1950,14 +2039,14 @@ ACT.tfClr=b=>{ TF(b.dataset.id).f={}; save(); renderTab(); };
 document.addEventListener("change",e=>{ const el=e.target; if(el.dataset&&el.dataset.a2==="tfFrz"){ TF(el.dataset.id).frz=+el.value; save(); renderTab(); } });
 /* filter pop-up */
 function tfClose(){ const p=$("tfPop"); if(p) p.remove(); }
-ACT.tfOpen=b=>{ tfClose(); const id=b.dataset.id, j=+b.dataset.c, T=[...TABLES(),...QTABLES()].find(x=>x.id===id); if(!T) return; const c=T.cols[j];
+ACT.tfOpen=b=>{ tfClose(); const id=b.dataset.id, j=+b.dataset.c, T=[...TABLES(),...QTABLES(),...WXT()].find(x=>x.id===id); if(!T) return; const c=T.cols[j];
   const vals=[...new Set(T.rows.map(r=>cellTxt(r[j],c)))].sort((a,b)=>{ const x=num(a),y=num(b); return isFinite(x)&&isFinite(y)?x-y:a.localeCompare(b,undefined,{numeric:true}); });
   const off=(TF(id).f||{})[j]||[];
   const p=document.createElement("div"); p.id="tfPop"; p.className="tfpop";
   p.innerHTML=`<div class="tfh"><b>${esc(c.en)}</b><input id="tfQ" placeholder="Search…"></div><label class="tfall"><input type="checkbox" id="tfAll"${off.length?"":" checked"}> (Select all)</label>
     <div class="tfl">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}"${off.includes(v)?"":" checked"}> ${esc(v===""?"(blank)":v)}</label>`).join("")}</div>
     <div class="tff"><button class="btn sm" id="tfOk">OK</button><button class="btn sm" id="tfNo">Cancel</button></div>`;
-  document.body.appendChild(p); const r=b.getBoundingClientRect(); p.style.left=Math.min(window.innerWidth-p.offsetWidth-8,r.left)+"px"; p.style.top=(r.bottom+4)+"px";
+  document.body.appendChild(p); const r=b.getBoundingClientRect(); p.style.left=Math.min(window.innerWidth-p.offsetWidth-8,r.left)+"px"; p.style.top=Math.max(8,Math.min(window.innerHeight-p.offsetHeight-8,r.bottom+4))+"px";
   const boxes=()=>[...p.querySelectorAll(".tfl input")];
   $("tfAll").onchange=e=>boxes().filter(x=>x.parentNode.style.display!=="none").forEach(x=>x.checked=e.target.checked);
   $("tfQ").oninput=e=>{ const q=e.target.value.toLowerCase(); boxes().forEach(x=>{ x.parentNode.style.display=x.value.toLowerCase().includes(q)?"":"none"; }); };
@@ -2186,7 +2275,7 @@ function renderAside(){
   <h2 style="margin-top:14px">Results</h2><div id="sideTiles"></div>
   <p class="hint">Room loads only. Systems, outdoor air at the coil and plants are App 10 (AC System) and App 3 (AHU).</p>`;
 }
-load(); S.ui.lvWin=0; renderAside(); renderTab();
+load(); S.ui.lvWin=0; renderAside(); renderTab(); try{ if(localStorage.getItem(SKEY)) publish(); }catch(e){ console.error(e); }
 document.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.b&&e.target.dataset.b.startsWith("meta.")) renderTab(); });
 
 const tt=$("toTop"); const ttUpd=()=>{ const sc=window.scrollY>300||[...document.querySelectorAll(".panel,.tb")].some(e=>e.scrollTop>300); tt.classList.toggle("on",sc); };
