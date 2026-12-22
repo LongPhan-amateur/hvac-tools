@@ -374,6 +374,7 @@ table.sum tr.tot td{background:#dfe8f1!important;font-weight:700}
 .tplsel{font:inherit;font-size:.82rem;padding:3px 6px;border:1px solid var(--line);border-radius:6px;max-width:420px}
 table.ctab td.act .ib:disabled{opacity:.3;cursor:default}
 /* tab Rooms */
+.sgrid{grid-template-columns:minmax(0,1fr) 410px!important}@media(max-width:1200px){.sgrid{grid-template-columns:1fr!important}}table.gr.ed select.csel{min-width:215px;max-width:270px}label.f.wide{display:block;margin-top:8px}label.f.wide select{width:100%}.kv.n2{grid-template-columns:1fr 1fr}.lvw-side table.gr.ed select.csel{min-width:0;max-width:150px}
 .rtool{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#f6f9fc}
 .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .rpick{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}.rpick .sp{flex:1}.rpick select{min-width:260px}
@@ -397,7 +398,7 @@ label.f.in{min-width:110px}label.f.in input{width:90px}
 .tbt{appearance:none;border:1px solid #2e4a66;background:#183553;color:#dfe9f3;border-radius:6px;padding:4px 9px;font:inherit;font-size:.8rem;cursor:pointer;white-space:nowrap}
 .tbt:hover{background:#23496f}.tbt.on{background:#f2a93b;border-color:#f2a93b;color:#12283f;font-weight:700}.tbt:disabled{opacity:.4;cursor:default}.tbt.del:not(:disabled){border-color:#d1495b}
 .tsep{width:1px;height:22px;background:#3c5a78;margin:0 4px}
-.lvw-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.lvw-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 470px}
 .lvw-main .lvhost{height:100%;border:0;border-radius:0;border-right:1px solid var(--line)}
 .lvw-side{overflow:auto;padding:10px;background:#f6f9fc}.lvw-side .sec{margin-bottom:10px}.lvw-side .dxfgrid{grid-template-columns:1fr}
 .lvhint{position:absolute;left:10px;bottom:8px;right:10px;font-size:.78rem;color:#33475b;background:rgba(255,255,255,.88);border-radius:6px;padding:4px 8px;pointer-events:none}
@@ -516,7 +517,7 @@ function dirName(d){ d=((Math.round(d)%360)+360)%360; return DIRS8[Math.round(d/
 function monthRow(W,m){
   const ov=W.override||{};
   if(ov.on && (ov.scope==="all" || +ov.month===m+1))
-    return {db:num(ov.db,35),mcwb:num(ov.wb,27),dr:num(ov.dr,8),wbr:num(ov.wbr,3),src:"User override"};
+    return {db:num(ov.db,35),mcwb:num(ov.wb,27),dr:num(ov.dr,8),wbr:num(ov.wbr,3),src:ov.src||"User override"};
   const lv=String(W.basis||"5");
   const r=((W.monthly||{})[lv]||[])[m]||{};
   const a=W.cool||{};
@@ -530,6 +531,12 @@ function hourlyOut(W,m){ // 24 values for hours 1…24
     DB.push(db); WB.push(wb); Wo.push(W_wb(db,wb,p)); }
   return {DB,WB,Wo,row:r,p};
 }
+/* peak design condition typed by hand: a second, separate calculation for equipment selection; the weather-data result stays as it is */
+const pkOn=()=>String((S.weather.peak||{}).on||"")==="1";
+function pkW(){ const W=S.weather, p=W.peak||{}, c=W.cool||{}, o=Object.assign({},W,{override:{on:1,scope:"all",db:num(p.db,num(c.db,35)),wb:num(p.wb,num(c.mcwb,27)),dr:num(p.dr,num(c.dr,8)),wbr:num(p.wbr,num(c.wbr,3)),src:"Peak design condition"}});
+  const m=num(p.month); if(m>=1&&m<=12) o.solM=m-1; if(String(p.full)==="1") o.full=1; return o; }
+const basisOf=()=>S.ui.tab==="results"&&S.ui.basis==="pk"&&pkOn()?"pk":"wx";
+const wxB=()=>basisOf()==="pk"?pkW():S.weather;
 function tauOf(W,m){ const t=(W.tau||[])[m]||{}; return {tb:num(t.b,num(W.taubD,0.45)),td:num(t.d,num(W.taudD,2.2))}; }
 
 /* EPW: header (LOCATION, DESIGN CONDITIONS) + 8760 hours → annual design + monthly levels */
@@ -633,8 +640,23 @@ function rtsKey(r){ const cls=r.mass||"medium", cp=r.carpet==="n"?"n":"c";
 }
 const wallsOf=r=>(r.walls||[]);
 const wallArea=w=>Math.max(0,num(w.len,0))*Math.max(0,num(w.hgt,0));
-function glassArea(w){ const wa=wallArea(w); if(String(w.gby||"pct")==="pct") return wa*Math.max(0,Math.min(100,num(w.gpct,0)))/100;
+function glassTyped(w){ const wa=wallArea(w); if(String(w.gby||"pct")==="pct") return wa*Math.max(0,Math.min(100,num(w.gpct,0)))/100;
   return Math.max(0,num(w.gw,0))*Math.max(0,num(w.gh,0))*Math.max(0,num(w.gq,1)); }
+/* doors and windows placed on a wall or partition */
+const opsOf=w=>(w.ops||[]).filter(Boolean), opA=o=>Math.max(0,num(o.w,0))*Math.max(0,num(o.h,0))*Math.max(0,num(o.q,1));
+const opSum=(w,k)=>opsOf(w).filter(o=>!k||o.k===k).reduce((a,o)=>a+opA(o),0);
+const glassArea=w=>glassTyped(w)+opSum(w,"win"), netWall=w=>Math.max(0,wallArea(w)-glassArea(w)-opSum(w,"door"));
+function opU(o,r){ const c=consById(o.cons); return num(o.U,c?consU(c):o.k==="win"?num(rv(r,"gU",5.8),5.8):2.5); }
+function opS(o,r){ const c=consById(o.cons); return num(o.S,num(c&&c.shgc,num(rv(r,"gSHGC",0.6),0.6))); }
+/* exterior surfaces of a room: opaque wall, typed glass, and each door / window (conduction + solar) */
+function wallSurfs(r){ return wallsOf(r).flatMap(w=>{ const c=consById(w.cons||rv(r,"wallCons","")), t=consCTS(c), b={w,dir:num(w.dir,0),tilt:num(w.tilt,90),aho:num(w.aho,0.052)}, pc=x=>x?x.cts.map(v=>v/100):null;
+  return [Object.assign({},b,{A:netWall(w),G:glassTyped(w),U:consU(c),cts:pc(t),gU:num(w.gU,rv(r,"gU",5.8)),gS:num(w.gS,rv(r,"gSHGC",0.6)),gI:num(w.gIAC,1),gFR:num(w.gFR,num(w.gIAC,1)<1?0.5:1)}),
+    ...opsOf(w).filter(o=>opA(o)>0).map(o=>{ const I=num(o.iac,1), dc=consById(o.cons); return o.k==="win"?Object.assign({},b,{A:0,G:opA(o),U:0,cts:null,gU:opU(o,r),gS:opS(o,r),gI:I,gFR:I<1?0.5:1}):Object.assign({},b,{A:opA(o),G:0,U:opU(o,r),cts:pc(consCTS(dc||{kind:"door",U:opU(o,r)})),gU:0,gS:0,gI:1,gFR:1,door:1}); })]; }); }
+/* internal surfaces: conduction to the other side only, no solar */
+const partConsOf=(r,x)=>consById(x.cons||rv(r,x.kind==="ceil"?"floorCons":"partCons",""));
+const partU=(r,x)=>{ const c=partConsOf(r,x); return num(x.U,c?consU(c):1.72); };
+const floorU=(r,x)=>{ const c=consById(x.cons||rv(r,"floorCons","")); return num(x.U,c?consU(c):0); };
+const adjRoom=x=>x.mode==="room"?S.rooms.find(o=>String(o.no)===String(x.adj))||null:null;
 /* extra misc loads typed in Rooms → Int loads, in the same form as a tab-4 equipment row (kW into the room) */
 const miscKW=(x,A)=>x.by==="wm2"?num(x.q,0)*A/1000:num(x.q,0);
 function miscRows(r,g){ return (r.miscs||[]).filter(x=>x&&(num(x.q,0)||num(x.lat,0))).map(x=>{ const q=miscKW(x,g.A), l=num(x.lat,0); return {e:{name:x.n||"Misc load",sched:x.sch||"",rad:num(x.rad,0.3),room:r.no,extra:1},c:{inst:q+l,into:q+l,up:0,sens:q,lat:l}}; }); }
@@ -653,8 +675,8 @@ function oaOf(r,g){ // outdoor air required by the room (for systems) — App 8 
 function peopleN(r,g){ const n=num(r.pn); if(isFinite(n)) return n; const dens=num(rv(r,"pDens",0),0); return dens>0?g.A/dens:0; }
 function infilLs(r,g){ const by=rv(r,"infBy","ach"), v=num(rv(r,"inf",0),0); return by==="ls"?v:by==="lsm2"?v*g.A:v*g.V/3.6; }
 
-function calcRoom(r,eqMap){
-  const W=S.weather, g=roomGeom(r), p=pAtm(num(W.elev,0));
+function calcRoom(r,eqMap,W0){
+  const W=W0||S.weather, g=roomGeom(r), p=pAtm(num(W.elev,0));
   const Tc=num(rv(r,"Tc",24),24), RH=num(rv(r,"RH",55),55), Wi=W_rh(Tc,RH,p), Th=num(rv(r,"Th",20),20);
   const key=rtsKey(r), RN=DATA.rtsN[key.n].map(x=>x/100), RS=DATA.rtsS[key.s].map(x=>x/100);
   const lat=num(W.lat,10), lon=num(W.lon,106), tz=num(W.tz,7), rho=num(W.rho,0.2);
@@ -667,20 +689,20 @@ function calcRoom(r,eqMap){
   const mRad=num(rv(r,"mRad",0.3),0.3);
   const eqs=[...((eqMap&&eqMap[r.no])||[]),...miscRows(r,g)];
   const Qinf=infilLs(r,g);
-  const walls=wallsOf(r).map(w=>{ const c=consById(w.cons||rv(r,"wallCons","")); const t=consCTS(c);
-      return {w,A:wallArea(w)-glassArea(w),G:glassArea(w),U:consU(c),cts:t?t.cts.map(x=>x/100):null,dir:num(w.dir,0),tilt:num(w.tilt,90),aho:num(w.aho,0.052),
-        gU:num(w.gU,rv(r,"gU",5.8)),gS:num(w.gS,rv(r,"gSHGC",0.6)),gI:num(w.gIAC,1),gFR:num(w.gFR,num(w.gIAC,1)<1?0.5:1)}; });
+  const walls=wallSurfs(r);
   const roofs=(r.roofs||[]).map(f=>{ const c=consById(f.cons||rv(r,"roofCons","")); const t=consCTS(c);
       const sk=Math.max(0,num(f.skA,0)); return {f,A:Math.max(0,num(f.area,0)-sk),S:sk,U:consU(c),cts:t?t.cts.map(x=>x/100):null,tilt:num(f.tilt,0),dir:num(f.dir,180),aho:num(f.aho,0.052),
         sU:num(f.skU,5.8),sS:num(f.skSHGC,0.6)}; });
-  const parts=(r.parts||[]).map(x=>({x,A:num(x.area,0),U:num(x.U,consU(consById(x.cons))),floor:x.kind==="floor"||x.kind==="ceiling"&&false}));
-  const floors=(r.floors||[]);
+  const near=x=>{ const o=adjRoom(x); return {ac:o?num(rv(o,"Tc",24),24):NaN,ah:o?num(rv(o,"Th",20),20):NaN}; };
+  const parts=(r.parts||[]).flatMap(x=>{ const n=near(x), A=num(x.area,0); return [Object.assign({x,A:Math.max(0,A-opSum(x)),U:partU(r,x)},n),...opsOf(x).filter(o=>opA(o)>0).map(o=>Object.assign({x,A:opA(o),U:opU(o,r)},n))]; });
+  const floors=(r.floors||[]).map(x=>Object.assign({x,A:num(x.area,0),U:floorU(r,x)},near(x)));
+  const gains={}; COMP.forEach(c=>gains[c[0]]=[]); const sv=(id,h)=>W.full?1:schedVal(id,h);
   const comps={}; COMP.forEach(c=>comps[c[0]]=[]); const lcomps={}; LCOMP.forEach(c=>lcomps[c[0]]=[]);
   const sens=[],latA=[],tot=[];
   let peak={tot:-1e9},speak={sens:-1e9};
   const solCache={};
   for(let m=0;m<12;m++){
-    const o=hourlyOut(W,m), tau=tauOf(W,m), n=MDAY[m]+21;
+    const o=hourlyOut(W,m), sm=W.solM!=null?W.solM:m, tau=tauOf(W,sm), n=MDAY[sm]+21;
     const sun=[]; for(let h=0;h<24;h++) sun.push(solarPos(lat,lon,tz,n,h+1));
     const E=(tilt,dir)=>{ const k=m+"|"+tilt+"|"+dir; if(solCache[k]) return solCache[k]; const a=sun.map(sp=>irradiance(sp,tilt,dir,tau.tb,tau.td,rho)); solCache[k]=a; return a; };
     const conv={}, radN={}, radS={}; COMP.forEach(c=>{conv[c[0]]=new Array(24).fill(0);radN[c[0]]=new Array(24).fill(0);radS[c[0]]=new Array(24).fill(0);});
@@ -701,44 +723,46 @@ function calcRoom(r,eqMap){
       if(f.S>0){ o.DB.forEach((t,h)=>{ const v=f.sU*f.S*(t-Tc); radN.gcond[h]+=0.46*v; conv.gcond[h]+=0.54*v; });
         e.forEach((x,h)=>{ radS.gsolar[h]+=f.S*(x.Eb*f.sS*shgcAng(x.cosT)+(x.Ed+x.Er)*f.sS*SHGC_DIFF); }); }
     });
-    const adjT=(x,h)=>{ const md=x.mode||"fixed"; if(md==="oadb") return o.DB[h]; if(md==="oadbOff") return o.DB[h]-num(x.off,3); return num(x.t,Tc); };
-    parts.forEach(pp=>{ for(let h=0;h<24;h++){ const v=pp.U*pp.A*(adjT(pp.x,h)-Tc); radN.part[h]+=0.46*v; conv.part[h]+=0.54*v; } });
-    floors.forEach(fl=>{ if(fl.kind==="slab") return; const U=num(fl.U,consU(consById(fl.cons))), A=num(fl.area,0);
-      for(let h=0;h<24;h++){ const v=U*A*(adjT(fl,h)-Tc); radN.floor[h]+=0.46*v; conv.floor[h]+=0.54*v; } });
+    const adjT=(p,h)=>{ const x=p.x, md=x.mode||"fixed"; if(md==="room") return isFinite(p.ac)?p.ac:o.DB[h]-3; if(md==="oadb") return o.DB[h]; if(md==="oadbOff") return o.DB[h]-num(x.off,3); return num(x.t,Tc); };
+    parts.forEach(pp=>{ for(let h=0;h<24;h++){ const v=pp.U*pp.A*(adjT(pp,h)-Tc); radN.part[h]+=0.46*v; conv.part[h]+=0.54*v; } });
+    floors.forEach(fl=>{ if(fl.x.kind==="slab") return;
+      for(let h=0;h<24;h++){ const v=fl.U*fl.A*(adjT(fl,h)-Tc); radN.floor[h]+=0.46*v; conv.floor[h]+=0.54*v; } });
     for(let h=0;h<24;h++){
-      const fp=schedVal(sP,h), fl=schedVal(sL,h), fm=schedVal(sM,h), fi=schedVal(sI,h);
+      const fp=sv(sP,h), fl=sv(sL,h), fm=sv(sM,h), fi=schedVal(sI,h);
       const ps=nP*pd[3]*fp; radN.people[h]+=pd[5]*ps; conv.people[h]+=(1-pd[5])*ps; L.people[h]+=nP*pd[4]*fp;
       const lq=lightW*lFsa*fl; radN.light[h]+=lRad*lq; conv.light[h]+=(1-lRad)*lq;
       const mq=miscSens*fm; radN.misc[h]+=mRad*mq; conv.misc[h]+=(1-mRad)*mq; L.misc[h]+=miscLat*fm;
-      eqs.forEach(({e,c})=>{ const f=schedVal(e.sched,h), rf=num(e.rad,0.3); radN.misc[h]+=rf*c.sens*1000*f; conv.misc[h]+=(1-rf)*c.sens*1000*f; L.misc[h]+=c.lat*1000*f; });
+      eqs.forEach(({e,c})=>{ const f=sv(e.sched,h), rf=num(e.rad,0.3); radN.misc[h]+=rf*c.sens*1000*f; conv.misc[h]+=(1-rf)*c.sens*1000*f; L.misc[h]+=c.lat*1000*f; });
       conv.infil[h]+=1.23*Qinf*fi*(o.DB[h]-Tc); L.infil[h]+=3010*Qinf*fi*(o.Wo[h]-Wi);
     }
     const S1=new Array(24).fill(0), L1=new Array(24).fill(0);
     COMP.forEach(([k])=>{ const arr=new Array(24).fill(0);
       for(let h=0;h<24;h++){ let s=conv[k][h]; for(let j=0;j<24;j++) s+=RN[j]*radN[k][(h-j+24)%24]+RS[j]*radS[k][(h-j+24)%24]; arr[h]=s; S1[h]+=s; }
-      comps[k].push(arr); });
+      comps[k].push(arr); gains[k].push(conv[k].map((v,h)=>v+radN[k][h]+radS[k][h])); });
     LCOMP.forEach(([k])=>{ lcomps[k].push(L[k].slice()); for(let h=0;h<24;h++) L1[h]+=L[k][h]; });
     sens.push(S1); latA.push(L1); tot.push(S1.map((v,h)=>v+L1[h]));
     for(let h=0;h<24;h++){ const tt=S1[h]+L1[h];
       if(tt>peak.tot) peak={tot:tt,sens:S1[h],lat:L1[h],m,h,db:o.DB[h],wb:o.WB[h]};
       if(S1[h]>speak.sens) speak={sens:S1[h],lat:L1[h],tot:tt,m,h,db:o.DB[h],wb:o.WB[h]}; }
   }
+  if(W.solM!=null){ peak.m=speak.m=W.solM; }   // one solar month chosen: the 12 rows are the same day
   // heating (steady state, winter design)
   const To=num(W.heatDB,num(W.heat&&W.heat.db996,15)), dT=Th-To, wdr=num(W.heatDR,0);
   const hc={wall:0,glass:0,roof:0,part:0,floor:0,infil:0};
   walls.forEach(w=>{ hc.wall+=w.U*w.A*dT; hc.glass+=w.gU*w.G*dT; });
   roofs.forEach(f=>{ hc.roof+=f.U*f.A*dT+f.sU*f.S*dT; });
-  parts.forEach(pp=>{ const md=pp.x.mode||"fixed"; const ta=md==="fixed"?num(pp.x.tw,num(pp.x.t,Th)):md==="oadb"?To:To-num(pp.x.off,3); hc.part+=pp.U*pp.A*(Th-ta); });
-  floors.forEach(fl=>{ if(fl.kind==="slab") hc.floor+=num(fl.Fp,1.0)*num(fl.perim,0)*dT; else { const md=fl.mode||"fixed"; const ta=md==="fixed"?num(fl.tw,num(fl.t,Th)):md==="oadb"?To:To-num(fl.off,3); hc.floor+=num(fl.U,consU(consById(fl.cons)))*num(fl.area,0)*(Th-ta); } });
+  const hAdj=p=>{ const x=p.x, md=x.mode||"fixed"; return md==="room"?(isFinite(p.ah)?p.ah:To):md==="fixed"?num(x.tw,num(x.t,Th)):md==="oadb"?To:To-num(x.off,3); };
+  parts.forEach(pp=>{ hc.part+=pp.U*pp.A*(Th-hAdj(pp)); });
+  floors.forEach(fl=>{ hc.floor+=fl.x.kind==="slab"?num(fl.x.Fp,1.0)*num(fl.x.perim,0)*dT:fl.U*fl.A*(Th-hAdj(fl)); });
   hc.infil=1.23*Qinf*dT;
   const hTot=Object.values(hc).reduce((a,b)=>a+b,0);
   const hProf=[]; for(let h=0;h<24;h++){ const toh=To+wdr*(1-TFRAC[h]); const k=(Th-toh)/(dT||1); hProf.push(hTot*(dT? k:0)); }
   const byDir={}; DIRS8.forEach(([d])=>byDir[d]={wall:0,glass:0});
   walls.forEach(w=>{ const d=dirName(w.dir); byDir[d].wall+=w.A; byDir[d].glass+=w.G; });
   const roofA=roofs.reduce((a,f)=>a+f.A,0), skyA=roofs.reduce((a,f)=>a+f.S,0);
-  const partA=parts.reduce((a,x)=>a+x.A,0), floorA=floors.reduce((a,f)=>a+num(f.area,0),0);
+  const partA=parts.reduce((a,x)=>a+x.A,0), floorA=floors.reduce((a,f)=>a+f.A,0);
   const oa=oaOf(r,g);
-  return {r,g,Tc,RH,Th,Wi,key,nP,lightW,miscSens,miscLat,Qinf,comps,lcomps,sens,lat:latA,tot,peak,speak,heat:{tot:hTot,c:hc,prof:hProf,To},
+  return {r,g,Tc,RH,Th,Wi,key,nP,lightW,miscSens,miscLat,Qinf,comps,lcomps,gains,solM:W.solM,sens,lat:latA,tot,peak,speak,heat:{tot:hTot,c:hc,prof:hProf,To},
     byDir,roofA,skyA,partA,floorA,oa,eqs};
 }
 function compAt(R,m,h){ const o={}; COMP.forEach(([k])=>o[k]=R.comps[k][m][h]); const l={}; LCOMP.forEach(([k])=>l[k]=R.lcomps[k][m][h]); return {s:o,l}; }
@@ -828,9 +852,9 @@ function defaultGroups(){ // equipment heat gain groups (sample workbook + ASHRA
 /* ---------- sample project: rooms of the TRACE garment checksum report (inputs approximated) ---------- */
 function sampleState(){
   const lv=[{id:"L1",name:"Level 1",ffl:0,h:4.5},{id:"L2",name:"Level 2",ffl:5.0,h:4.5}];
-  const T=[{id:"T-off",name:"Office",pDens:4.3,pAct:2,pSch:"sOff",lBy:"wm2",lWm2:12,lType:5,lSch:"sOff",mBy:"wm2",mWm2:8,mRad:0.1,mSch:"sOff",Rp:2.5,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:24,RH:55,Th:20,wallCons:"V-W024",roofCons:"V-Roof",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"},
-    {id:"T-prod",name:"Production",pDens:15,pAct:6,pSch:"s2sh",lBy:"wm2",lWm2:6,lType:4,lSch:"s2sh",mBy:"wm2",mWm2:0,mRad:0.3,mSch:"s2sh",Rp:2.5,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:25,RH:60,Th:20,wallCons:"V-W024",roofCons:"V-Roof",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"},
-    {id:"T-store",name:"Store",pDens:50,pAct:3,pSch:"s2sh",lBy:"wm2",lWm2:12,lType:4,lSch:"s2sh",mBy:"wm2",mWm2:0,mRad:0.3,mSch:"s2sh",Rp:0,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:25,RH:60,Th:20,wallCons:"V-W024",roofCons:"V-Roof",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"}];
+  const T=[{id:"T-off",name:"Office",pDens:4.3,pAct:2,pSch:"sOff",lBy:"wm2",lWm2:12,lType:5,lSch:"sOff",mBy:"wm2",mWm2:8,mRad:0.1,mSch:"sOff",Rp:2.5,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:24,RH:55,Th:20,wallCons:"V-W024",roofCons:"V-Roof",partCons:"V-W024",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"},
+    {id:"T-prod",name:"Production",pDens:15,pAct:6,pSch:"s2sh",lBy:"wm2",lWm2:6,lType:4,lSch:"s2sh",mBy:"wm2",mWm2:0,mRad:0.3,mSch:"s2sh",Rp:2.5,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:25,RH:60,Th:20,wallCons:"V-W024",roofCons:"V-Roof",partCons:"V-W024",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"},
+    {id:"T-store",name:"Store",pDens:50,pAct:3,pSch:"s2sh",lBy:"wm2",lWm2:12,lType:4,lSch:"s2sh",mBy:"wm2",mWm2:0,mRad:0.3,mSch:"s2sh",Rp:0,Ra:0.3,infBy:"ach",inf:0,iSch:"",Tc:25,RH:60,Th:20,wallCons:"V-W024",roofCons:"V-Roof",partCons:"V-W024",gU:5.8,gSHGC:0.6,mass:"medium",carpet:"n"}];
   const R=(no,name,level,tmpl,A,H,pn,lKW,mKW,walls,extra)=>Object.assign({id:uid(),no,name,level,tmpl,area:A,H,pn,lBy:"kw",lKW,mBy:"kw",mKW,oaSrc:"tmpl",walls:walls||[],roofs:[],parts:[],floors:[]},extra||{});
   const W=(dir,len,h,g)=>({dir,tilt:90,len,hgt:h,cons:"",gby:"pct",gpct:g||0,aho:0.052});
   const rooms=[
@@ -862,13 +886,17 @@ function load(){ try{ const raw=localStorage.getItem(SKEY); if(raw){ S=JSON.pars
   if(!S||!S.rooms){ S=sampleState(); }
   S.lib=S.lib||{}; if(!S.lib.cons) S.lib.cons=defaultCons(); if(!S.lib.mats) S.lib.mats=defaultMaterials(); if(!S.lib.sched) S.lib.sched=defaultSched(); if(!S.lib.groups) S.lib.groups=defaultGroups();
   S.ui=S.ui||{}; S.equip=S.equip||[]; S.levels=S.levels||[]; S.tmpl=S.tmpl||[]; LANG=S.ui.lang||"en"; }
+/* bring older projects up to date: door and window constructions, manual peak condition as its own calculation */
+function upkeep(){ if(!S.lib.v5){ S.lib.v5=1; [["T-D50","D1"],["T-G6","G1",0.82],["T-G6126","G2",0.70]].forEach(([k,code,g])=>{ const c=TYPCONS.find(x=>x.code===k); if(!S.lib.cons.some(x=>x.id==="P-"+code)) S.lib.cons.push(Object.assign({id:"P-"+code,code,name:c.name,kind:c.kind,layers:JSON.parse(JSON.stringify(c.layers)),src:"Typical value"},g?{shgc:g}:{})); }); }
+  const W=S.weather||(S.weather={}), ov=W.override; if(!W.peak){ W.peak={on:""}; if(ov&&ov.on){ Object.assign(W.peak,{on:"1",db:ov.db,wb:ov.wb,dr:ov.dr,wbr:ov.wbr,month:ov.scope==="one"?ov.month:""}); setTimeout(()=>toast("The former “User override” is now the separate Peak design condition (tab 1)"),400); } if(ov) ov.on=""; } }
 let saveT=null;
 function save(){ clearTimeout(saveT); saveT=setTimeout(saveNow,250); }
 function saveNow(){ try{ localStorage.setItem(SKEY,JSON.stringify(S)); }catch(e){ toast("Browser storage is full: use Save project."); } try{ publish(); }catch(e){ console.error(e); } }
 
 /* ---------- results cache ---------- */
 let RES=null;
-function results(){ if(RES) return RES; const em=equipByRoom(); RES=S.rooms.map(r=>calcRoom(r,em)); return RES; }
+function resOf(b){ RES=RES||{}; if(RES[b]) return RES[b]; const em=equipByRoom(), W=b==="pk"?pkW():S.weather; return RES[b]=S.rooms.map(r=>calcRoom(r,em,W)); }
+function results(){ return resOf(basisOf()); }
 function dirty(){ RES=null; }
 
 /* ---------- links to other tools ---------- */
@@ -889,7 +917,7 @@ function fi(label,path,o={}){
 }
 const opt=(arr)=>arr.map((x,i)=>Array.isArray(x)?x:[i,x]);
 function schedOpts(blank){ return [["",blank||"100 % (default)"],...S.lib.sched.map(s=>[s.id,s.name])]; }
-function consOpts(kind,blank){ return [["",blank||"(template)"],...S.lib.cons.filter(c=>!kind||c.kind===kind||(kind==="wall"&&c.kind==="glass"&&0)).map(c=>[c.id,(c.code?c.code+" · ":"")+c.name.slice(0,70)+" — U "+consU(c).toFixed(3)])]; }
+function consOpts(kind,blank){ const ks=kind?[].concat(kind):null; return [["",blank||"(template)"],...S.lib.cons.filter(c=>!ks||ks.includes(c.kind)).sort((a,b)=>(a.ashrae?1:0)-(b.ashrae?1:0)).map(c=>[c.id,(c.code?c.code+" · ":"")+c.name.slice(0,70)+" — U "+consU(c).toFixed(3)])]; }
 function sec(title,body,extra){ return `<div class="sec"><h3>${title}<span class="sp"></span>${extra||""}</h3><div class="bd">${body}</div></div>`; }
 
 /* editable grid: cols [{k,h,n,opts,w,calc,ro}] over an array at path */
@@ -899,17 +927,27 @@ function grid(path,cols,o={}){
   const body=arr.map((row,i)=>`<tr${o.sel===i?' class="sel"':""}>${o.noAct?"":`<td class="act"><button class="ib" data-a="rowUp" data-p="${path}" data-i="${i}" title="Move up">▲</button><button class="ib" data-a="rowDn" data-p="${path}" data-i="${i}" title="Move down">▼</button><button class="ib" data-a="rowCp" data-p="${path}" data-i="${i}" title="Copy">⧉</button><button class="ib" data-a="rowDel" data-p="${path}" data-i="${i}" title="Delete">✕</button>${o.pick?`<button class="ib" data-a="${o.pick}" data-i="${i}" title="Open">↗</button>`:""}</td>`}${cols.map(c=>{
       if(c.calc){ const v=c.calc(row,i); return `<td class="calc">${typeof v==="number"?f1(v,c.d??1):esc(v)}</td>`; }
       const p=`${path}.${i}.${c.k}`, v=row[c.k]==null?"":row[c.k];
-      if(c.opts){ const op=typeof c.opts==="function"?c.opts(row):c.opts; return `<td><select data-b="${p}"${c.n?' data-n="1"':""}>${op.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`; }
+      if(c.opts){ const op=typeof c.opts==="function"?c.opts(row):c.opts; return `<td><select data-b="${p}"${c.k==="cons"?' class="csel"':""}${c.n?' data-n="1"':""}>${op.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`; }
       return `<td class="${c.n?"num":""}">${c.pick?`<span class="pkw">`:""}<input data-b="${p}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${c.ph?` placeholder="${esc(typeof c.ph==="function"?c.ph(row):c.ph)}"`:""} style="width:${c.iw||(c.n?70:140)}px">${c.pick?`<button class="ib mpk" data-a="${c.pick}" data-p="${path}" data-i="${i}" title="Choose from the materials library">▾</button></span>`:""}</td>`; }).join("")}</tr>`).join("");
   return `<div class="tb"><table class="gr ed"><thead>${head}</thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="hint">No rows yet.</td></tr>`}</tbody></table></div>`;
 }
 const ACT={};
+/* envelope rows after an edit: a chosen type brings its own U, areas follow length × height, both sides of a partition stay equal */
+function envEdited(b,wasNo){ let m;
+  if(wasNo&&!S.rooms.some(r=>r.no===wasNo)){ const no=getP(S,b); S.rooms.forEach(r=>[...(r.parts||[]),...(r.floors||[])].forEach(x=>{ if(x.adj===wasNo) x.adj=no; })); (S.voids||[]).forEach(v=>{ if(v.room===wasNo) v.room=no; }); }
+  if((m=b.match(/^rooms\.(\d+)\.(wallCons|roofCons|partCons|floorCons)$/))){ const r=S.rooms[+m[1]], L={wallCons:r.walls,roofCons:r.roofs,partCons:(r.parts||[]).filter(x=>x.kind!=="ceil"),floorCons:[...(r.floors||[]),...(r.parts||[]).filter(x=>x.kind==="ceil")]}[m[2]]||[];
+    L.forEach(x=>{ x.cons=""; if(/part|floor/.test(m[2])) x.U=""; }); if(L.length) toast(`Applied to ${L.length} surface${L.length>1?"s":""} of room ${r.no}`); }
+  if((m=b.match(/^rooms\.(\d+)\.(parts|floors)\.(\d+)\.(cons|len|hgt)$/))){ const x=S.rooms[+m[1]][m[2]][+m[3]]; if(m[4]==="cons"){ if(x.cons) x.U=""; } else if(num(x.len,0)>0&&num(x.hgt,0)>0) x.area=+(num(x.len)*num(x.hgt)).toFixed(2); }
+  if((m=b.match(/^rooms\.(\d+)\.(walls|parts)\.(\d+)\.ops\.(\d+)\.cons$/))){ const o=S.rooms[+m[1]][m[2]][+m[3]].ops[+m[4]]; o.U=""; o.S=""; }
+  if((m=b.match(/^rooms\.(\d+)\.parts\.(\d+)\./))) syncSeg(S.rooms[+m[1]],S.rooms[+m[1]].parts[+m[2]]);
+  if(/^levels\.\d+\.(north|ffl|h|gap|dx|dy)$|^rooms\.\d+\.(spansTo|H|level)$/.test(b)) autoGen(); }
 function rerender(){ renderTab(); }
 document.addEventListener("change",e=>{
   const el=e.target; if(!el.dataset||!el.dataset.b) return;
   let v=el.value; if(el.dataset.n){ v=v.trim()===""?"":num(v,""); }
   if(/^rooms\.\d+\.no$/.test(el.dataset.b)){ const old=getP(S,el.dataset.b); if(old&&S.rooms.filter(r=>r.no===old).length===1) (S.equip||[]).forEach(e=>{ if(e.room===old) e.room=v; }); }
-  setP(S,el.dataset.b,v);
+  const wasNo=/^rooms\.\d+\.no$/.test(el.dataset.b)?getP(S,el.dataset.b):null;
+  setP(S,el.dataset.b,v); envEdited(el.dataset.b,wasNo);
   if(el.dataset.b.startsWith("rooms.")&&/\.(L|W)$/.test(el.dataset.b)){ const i=+el.dataset.b.split(".")[1]; const r=S.rooms[i]; if(isFinite(num(r.L))&&isFinite(num(r.W))) r.area=+(num(r.L)*num(r.W)).toFixed(2); }
   dirty(); save(); setTimeout(rerenderKeep,0);
 });
@@ -920,7 +958,7 @@ document.addEventListener("click",e=>{
 });
 ACT.rowUp=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(i>0){ [a[i-1],a[i]]=[a[i],a[i-1]]; dirty(); save(); rerender(); } };
 ACT.rowDn=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(i<a.length-1){ [a[i+1],a[i]]=[a[i],a[i+1]]; dirty(); save(); rerender(); } };
-ACT.rowCp=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; const c=JSON.parse(JSON.stringify(a[i])); if(c.id) c.id=b.dataset.p==="rooms"||b.dataset.p==="equip"?uid():c.id+"-copy"; if(c.no) c.no=c.no+"-c"; a.splice(i+1,0,c); dirty(); save(); rerender(); };
+ACT.rowCp=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; const c=JSON.parse(JSON.stringify(a[i])); if(c.id) c.id=b.dataset.p==="rooms"||b.dataset.p==="equip"?uid():c.id+"-copy"; if(c.no) c.no=c.no+"-c"; [c,...(c.walls||[]),...(c.parts||[])].forEach(x=>(x.ops||[]).forEach(o=>o.id=uid())); if(c.auto){ delete c.auto; delete c.line; } a.splice(i+1,0,c); dirty(); save(); rerender(); };
 ACT.rowDel=b=>{ const a=getP(S,b.dataset.p), i=+b.dataset.i; if(!confirm("Delete this row?")) return; a.splice(i,1); if(b.dataset.p==="rooms") S.ui.sel=Math.max(0,Math.min(S.ui.sel,S.rooms.length-1)); dirty(); save(); rerender(); };
 ACT.addRow=b=>{ const a=getP(S,b.dataset.p)||(setP(S,b.dataset.p,[]),getP(S,b.dataset.p)); const tpl=b.dataset.tpl?JSON.parse(b.dataset.tpl):{}; if(b.dataset.p==="equip") tpl.id=uid(); a.push(tpl); dirty(); save(); rerender(); };
 ACT.tab=b=>{ S.ui.tab=b.dataset.v; save(); renderTab(); };
@@ -933,7 +971,7 @@ ACT.lang=b=>{ LANG=S.ui.lang=b.dataset.v; save(); renderTab(); };
 function vWeather(){ const sub=S.ui.wsub||"design";
   return `<div class="subtabs">${[["design","Design data"],["an","Analysis"]].map(([k,l])=>`<button class="stab${k===sub?" on":""}" data-a="sub" data-k="wsub" data-v="${k}">${l}</button>`).join("")}</div>`+(sub==="an"?vWxAn():vWxDesign()); }
 function vWxDesign(){
-  const W=S.weather, ov=W.override||(W.override={});
+  const W=S.weather;
   const lv=String(W.basis||"5"), mt=((W.monthly||{})[lv])||[];
   const ann=sec("Design parameters",`<div class="kv">
     ${fi("Station","weather.station")}${fi("Latitude","weather.lat",{n:1,unit:"°N"})}${fi("Longitude","weather.lon",{n:1,unit:"°E"})}
@@ -950,13 +988,16 @@ function vWxDesign(){
     <td class="num"><input data-b="weather.tau.${i}.b" data-n="1" value="${esc((W.tau[i]||{}).b??"")}" placeholder="${W.taubD}" style="width:55px"></td><td class="num"><input data-b="weather.tau.${i}.d" data-n="1" value="${esc((W.tau[i]||{}).d??"")}" placeholder="${W.taudD}" style="width:55px"></td>
     <td class="calc">${esc(monthRow(W,i).src)}</td></tr>`).join("");
   const mon=sec(`Design temperatures · monthly ${lv} % (editable)`,`<div class="tb"><table class="gr"><thead><tr><th>Month</th><th>DB<small>°C</small></th><th>MCWB<small>°C</small></th><th>DB range<small>K</small></th><th>WB range<small>K</small></th><th>τb</th><th>τd</th><th>Used</th></tr></thead><tbody>${mrows}</tbody></table></div>`);
-  const ovs=sec("User override — peak load conditions",`<div class="kv">
-    ${fi("Override","weather.override.on",{opts:[["","Off — use EPW / monthly table"],["1","On — use the values below"]]})}
-    ${fi("Apply to","weather.override.scope",{opts:[["all","All months"],["one","One month"]]})}
-    ${fi("Month","weather.override.month",{n:1,opts:MN.map((m,i)=>[i+1,m])})}
-    ${fi("Peak DB","weather.override.db",{n:1,unit:"°C"})}${fi("Coincident WB","weather.override.wb",{n:1,unit:"°C"})}
-    ${fi("Daily range DB","weather.override.dr",{n:1,unit:"K"})}${fi("Daily range WB","weather.override.wbr",{n:1,unit:"K"})}</div>
-    <p class="hint">Use for project-specified design conditions (client brief, QCVN, measurements). Reports state “User override” as the source.</p>`);
+  const P=W.peak, c0=W.cool||{}, on=pkOn(), blk=b=>blockProfile(resOf(b)).pk;
+  let cmp=""; if(on){ const a=blk("wx"), b=blk("pk"), t1=(k,x,h)=>`<div class="tile"><div class="k">${k}</div><div class="v">${f1(x.v/1000,1)} kW</div><div class="hint">${h}</div></div>`; if(S.rooms.length) cmp=`<div class="kv" style="margin-top:10px">${t1("Block peak — weather data",a,`${MN[a.m]} ${a.h+1}:00 · unchanged, for analysis`)}${t1("Block peak — peak design condition",b,`solar ${MN[b.m]} · ${b.h+1}:00 · for equipment selection`)}<div class="tile"><div class="k">Difference</div><div class="v">${f1((b.v/Math.max(1e-6,a.v)-1)*100,1)} %</div><div class="hint">room by room: tab 5</div></div></div>`; }
+  const ovs=sec("Peak design condition for equipment selection (typed by hand)",`<div class="kv">
+    ${fi("Separate calculation","weather.peak.on",{opts:[["","Off — weather data only"],["1","On — calculate this condition as well"]]})}
+    ${fi("Peak DB","weather.peak.db",{n:1,unit:"°C",ph:c0.db})}${fi("Coincident WB","weather.peak.wb",{n:1,unit:"°C",ph:c0.mcwb})}
+    ${fi("Daily range DB","weather.peak.dr",{n:1,unit:"K",ph:c0.dr})}${fi("Daily range WB","weather.peak.wbr",{n:1,unit:"K",ph:c0.wbr})}
+    ${fi("Sun of","weather.peak.month",{n:1,opts:[["","Worst month, found for each room"],...MN.map((m,i)=>[i+1,m+" 21"])]})}
+    ${fi("People, lights, equipment","weather.peak.full",{opts:[["","By their schedules"],["1","100 % at all hours"]]})}
+    ${fi("Loads sent to Apps 3, 7 and 10","weather.peak.send",{opts:[["","Peak design condition"],["wx","Weather data"]]})}</div>${cmp}
+    <p class="hint">No month has to be chosen: the typed DB / WB is combined with the sun of all 12 months and the highest result is kept. The load from the weather data is calculated separately and never changed by these fields. In tab 5 choose which of the two results the tables, charts and exports show. With the separate calculation off, the other apps get the weather-data load.</p>`);
   // hourly table
   const hrs=Array.from({length:24},(_,h)=>h);
   const hh=MN.map((m,i)=>{ const o=hourlyOut(W,i); return `<tr><td>${m}</td>${hrs.map(h=>`<td class="num" title="WB ${o.WB[h].toFixed(1)} °C">${o.DB[h].toFixed(1)}</td>`).join("")}</tr>`; }).join("");
@@ -1050,7 +1091,7 @@ function vTemplates(){
       {k:"mWm2",h:"Misc sensible",u:"W/m²",n:1},{k:"mRad",h:"Misc radiant fr.",n:1},{k:"mSch",h:"Misc schedule",opts:schedOpts()}]);
   if(sub==="air") body=grid("tmpl",[nm,{k:"Rp",h:"OA per person Rp",u:"L/s·p",n:1},{k:"Ra",h:"OA per area Ra",u:"L/s·m²",n:1},{k:"infBy",h:"Infiltration by",opts:[["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]},{k:"inf",h:"Infiltration",n:1},{k:"iSch",h:"Infiltration schedule",opts:schedOpts()}])+`<p class="hint">Outdoor air for systems comes from App 8 (Fresh air) when a room is linked to it; Rp / Ra here are the fallback.</p>`;
   if(sub==="therm") body=grid("tmpl",[nm,{k:"Tc",h:"Cooling DB",u:"°C",n:1},{k:"RH",h:"Cooling RH",u:"%",n:1},{k:"Th",h:"Heating DB",u:"°C",n:1}])+`<p class="hint">Room-level set points can be linked to App 1 (Dew point) in tab Rooms → Rooms.</p>`;
-  if(sub==="cons") body=grid("tmpl",[nm,{k:"wallCons",h:"Exterior wall",opts:consOpts("wall","—")},{k:"roofCons",h:"Roof",opts:consOpts("roof","—")},{k:"gU",h:"Glass U",u:"W/m²K",n:1},{k:"gSHGC",h:"Glass SHGC",n:1},
+  if(sub==="cons") body=grid("tmpl",[nm,{k:"wallCons",h:"Exterior wall",opts:consOpts("wall","—")},{k:"roofCons",h:"Roof",opts:consOpts("roof","—")},{k:"partCons",h:"Partition",opts:consOpts(["part","wall"],"—")},{k:"floorCons",h:"Floor / ceiling slab",opts:consOpts("floor","—")},{k:"gU",h:"Glass U",u:"W/m²K",n:1},{k:"gSHGC",h:"Glass SHGC",n:1},
       {k:"mass",h:"Room mass (RTS)",opts:[["light","Light"],["medium","Medium"],["heavy","Heavy"]]},{k:"carpet",h:"Floor",opts:[["c","With carpet"],["n","No carpet"]]}]);
   if(sub==="sched") body=schedEditor();
   const add=sub==="sched"?"":`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="tmpl" data-tpl='${JSON.stringify({id:"T-"+uid(),name:"New template",pDens:10,pAct:2,lWm2:10,lType:5,mWm2:0,mRad:0.3,Rp:2.5,Ra:0.3,infBy:"ach",inf:0,Tc:24,RH:55,Th:20,mass:"medium",carpet:"n",gU:5.8,gSHGC:0.6})}'>+ Template</button><span class="hint">Rooms take every empty field from their template.</span></div>`;
@@ -1076,7 +1117,7 @@ function vRooms(){
   const win=S.ui.lvWin?vLayoutWin():"";
   if(sub==="levels"){ const lv=grid("levels",[{k:"name",h:"Level",iw:140},{k:"ffl",h:"Elevation FFL",u:"m",n:1},{k:"h",h:"Default room height",u:"m",n:1},{k:"north",h:"North (° clockwise from drawing up)",n:1},{k:"_n",h:"Rooms",calc:L=>S.rooms.filter(x=>x.level===L.id).length,d:0}]);
     return bar+sec("Levels",`<div class="rowbar"><button class="btn sm" data-a="addRow" data-p="levels" data-tpl='{"id":"L${Date.now()%1e5}","name":"New level","ffl":0,"h":3.5,"north":0}'>+ Level</button><span class="hint">Rooms take the level's default height when their own height is empty.</span></div>`+lv)+win; }
-  const top=sec("1 · Summary — rooms by level",roomsTable());
+  const top=sec("1 · Summary — rooms by level",roomsTable(),S.rooms.length?`<button class="btn sm" data-a="delAllRooms" title="Remove every room of this project">✕ Delete all rooms</button>`:"");
   if(!r) return bar+top+win;
   const p=`rooms.${sel}`, T=tmplOf(r), R=results()[sel], pk=R.peak;
   const opts=lvOrder().concat([{id:"",name:"(no level)"}]).map(L=>{ const rs=S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))); return rs.length?`<optgroup label="${esc(L.name)}">${rs.map(([x,k])=>`<option value="${k}"${k===sel?" selected":""}>Room ${esc(x.no)} · ${esc(x.name)}</option>`).join("")}</optgroup>`:""; }).join("");
@@ -1092,12 +1133,12 @@ function vRooms(){
       ${fi("Cooling DB",p+".Tc",{n:1,unit:"°C",ph:ph("Tc")})}${fi("Cooling RH",p+".RH",{n:1,unit:"%",ph:ph("RH")})}${fi("Heating DB",p+".Th",{n:1,unit:"°C",ph:ph("Th")})}
       ${fi("Room mass (RTS)",p+".mass",{opts:[["","(template)"],["light","Light"],["medium","Medium"],["heavy","Heavy"]]})}${fi("Floor finish",p+".carpet",{opts:[["","(template)"],["c","With carpet"],["n","No carpet"]]})}</div>
       <div class="rowbar" style="margin-top:6px"><button class="btn sm" data-a="linkApp1">Link to App 1 – Dewpoint</button><span class="hint">${a1?`App 1 has ${esc(r.no)}: ${f1(a1.t)} °C, ${f1(a1.rh,0)} % RH (case ${esc(a1.case)}).`:"No App 1 case with this Room ID in this browser."}</span></div>`; }
-  if(sub==="walls") body+=`<h4>Walls & windows</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.walls" data-tpl='{"dir":0,"tilt":90,"len":5,"hgt":${num(r.H,num(levelOf(r).h,3))},"gby":"pct","gpct":0,"aho":0.052}'>+ Wall</button><button class="btn sm" data-a="four">Create 4 walls N/E/S/W from L × W × H</button></div>`+
-      grid(p+".walls",[{k:"dir",h:"Direction",n:1,opts:DIRS8.map(([d,a])=>[a,d+" ("+a+"°)"])},{k:"len",h:"Length",u:"m",n:1},{k:"hgt",h:"Height",u:"m",n:1},{k:"cons",h:"Construction",opts:consOpts("wall")},
+  if(sub==="walls") body+=`<h4>External walls (sun + conduction)</h4><p class="hint" style="margin-top:0">Every row here faces outdoors. Walls to other rooms belong to Partn/Floors.</p><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.walls" data-tpl='{"dir":0,"tilt":90,"len":5,"hgt":${num(r.H,num(levelOf(r).h,3))},"gby":"pct","gpct":0,"aho":0.052}'>+ Wall</button><button class="btn sm" data-a="four">Create 4 walls N/E/S/W from L × W × H</button></div>`+
+      grid(p+".walls",[{k:"_src",h:"From",calc:x=>x.auto?"layout":x.pick?"DXF line":"typed"},{k:"dir",h:"Direction",n:1,opts:w=>{ const v=num(w.dir,0), o=DIRS8.map(([d,a])=>[a,d+" ("+a+"°)"]); return o.some(x=>x[0]===v)?o:[[v,`${dirName(v)} (${v}°)`],...o]; }},{k:"len",h:"Length",u:"m",n:1},{k:"hgt",h:"Height",u:"m",n:1},{k:"cons",h:"Construction",opts:consOpts("wall")},
         {k:"aho",h:"α/ho",u:"m²K/W",n:1,ph:"0.052"},{k:"gby",h:"Glass by",opts:[["pct","% of wall"],["dim","W × H × qty"]]},{k:"gpct",h:"Glass",u:"%",n:1},{k:"gw",h:"Glass W",u:"m",n:1},{k:"gh",h:"Glass H",u:"m",n:1},{k:"gq",h:"Qty",n:1},
-        {k:"gU",h:"Glass U",u:"W/m²K",n:1,ph:ph("gU")},{k:"gS",h:"SHGC",n:1,ph:ph("gSHGC")},{k:"gIAC",h:"IAC (shade)",n:1,ph:"1"},{k:"_a",h:"Net wall",u:"m²",calc:w=>wallArea(w)-glassArea(w)},{k:"_g",h:"Glass",u:"m²",calc:w=>glassArea(w)}]);
-  if(sub==="roofs") body+=`<h4>Roofs & skylights</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.roofs" data-tpl='{"area":${num(r.area,0)},"tilt":0,"dir":180,"aho":0.052}'>+ Roof</button></div>`+
-      grid(p+".roofs",[{k:"area",h:"Gross area",u:"m²",n:1},{k:"cons",h:"Construction",opts:consOpts("roof")},{k:"tilt",h:"Pitch",u:"°",n:1},{k:"dir",h:"Direction",u:"°",n:1},{k:"aho",h:"α/ho",n:1,ph:"0.052"},{k:"skA",h:"Skylight",u:"m²",n:1},{k:"skU",h:"Skylight U",n:1,ph:"5.8"},{k:"skSHGC",h:"Skylight SHGC",n:1,ph:"0.6"}]);
+        {k:"gU",h:"Glass U",u:"W/m²K",n:1,ph:ph("gU")},{k:"gS",h:"SHGC",n:1,ph:ph("gSHGC")},{k:"gIAC",h:"IAC (shade)",n:1,ph:"1"},{k:"_d",h:"Doors",u:"m²",calc:w=>opSum(w,"door")},{k:"_g",h:"Glass + windows",u:"m²",calc:w=>glassArea(w)},{k:"_a",h:"Net wall",u:"m²",calc:w=>netWall(w)},{k:"_u",h:"U",u:"W/m²K",calc:w=>consU(consById(w.cons||rv(r,"wallCons",""))),d:3}])+opsBlock(p,"walls",r);
+  if(sub==="roofs") body+=`<h4>Roofs & skylights (sun + conduction)</h4><p class="hint" style="margin-top:0">Every row here faces the sky. A ceiling below another room belongs to Partn/Floors.</p><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.roofs" data-tpl='{"area":${num(r.area,0)},"tilt":0,"dir":180,"aho":0.052}'>+ Roof</button></div>`+
+      grid(p+".roofs",[{k:"_src",h:"From",calc:x=>x.auto?"layout":x.pick?"DXF line":"typed"},{k:"area",h:"Gross area",u:"m²",n:1},{k:"cons",h:"Construction",opts:consOpts("roof")},{k:"tilt",h:"Pitch",u:"°",n:1},{k:"dir",h:"Direction",u:"°",n:1},{k:"aho",h:"α/ho",n:1,ph:"0.052"},{k:"skA",h:"Skylight",u:"m²",n:1},{k:"skU",h:"Skylight U",n:1,ph:"5.8"},{k:"skSHGC",h:"Skylight SHGC",n:1,ph:"0.6"},{k:"_u",h:"U",u:"W/m²K",calc:x=>consU(consById(x.cons||rv(r,"roofCons",""))),d:3}]);
   if(sub==="int"){ const eqs=(equipByRoom()[r.no]||[]);
     body+=`<h4>Internal loads</h4><div class="kv">${fi("People (number)",p+".pn",{n:1,ph:T.pDens?("≈ "+f1(roomGeom(r).A/T.pDens,1)+" from template"):""})}${fi("Activity",p+".pAct",{n:1,opts:[["","(template)"],...DATA.people.map((x,i)=>[i,x[0]])]})}${fi("People schedule",p+".pSch",{opts:schedOpts("(template)")})}
       ${fi("Lighting by",p+".lBy",{opts:[["","(template)"],["wm2","W/m²"],["kw","kW"]]})}${fi("Lighting",p+".lWm2",{n:1,unit:"W/m²",ph:ph("lWm2")})}${fi("Lighting",p+".lKW",{n:1,unit:"kW"})}${fi("Luminaire",p+".lType",{n:1,opts:[["","(template)"],...DATA.light.map((l,i)=>[i,l[0]])]})}${fi("Lighting schedule",p+".lSch",{opts:schedOpts("(template)")})}
@@ -1106,19 +1147,24 @@ function vRooms(){
     body+=`<h4>Airflows</h4><div class="kv">${fi("Outdoor air source",p+".oaSrc",{opts:[["tmpl","Template Rp / Ra"],["app8","App 8 – Fresh air"],["manual","Entered"]]})}${fi("Outdoor air (entered)",p+".oaLs",{n:1,unit:"L/s"})}
       ${fi("Infiltration by",p+".infBy",{opts:[["","(template)"],["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]})}${fi("Infiltration",p+".inf",{n:1,ph:ph("inf")})}${fi("Infiltration schedule",p+".iSch",{opts:schedOpts("(template)")})}${fi("Room exhaust",p+".exh",{n:1,unit:"L/s"})}</div>
       <p class="hint">Outdoor air used: <b>${f1(oa.ls)} L/s</b> (${esc(oa.src)}). ${a8?"App 8 has this room: "+f1(a8.ls)+" L/s.":"App 8 has no published value for this Room ID yet."} Outdoor air is a system load (App 10 / App 3); infiltration ${f1(infilLs(r,g))} L/s is a room load — its sensible part goes to the room sensible load, its latent part to the room latent load.</p>`; }
-  if(sub==="pf") body+=`<h4>Partitions & ceilings to other spaces</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"area":10,"U":1.72,"mode":"oadbOff","off":3,"tw":20}'>+ Partition</button></div>`+
-      grid(p+".parts",[{k:"area",h:"Area",u:"m²",n:1},{k:"U",h:"U",u:"W/m²K",n:1},{k:"mode",h:"Adjacent temperature",opts:[["fixed","Fixed"],["oadb","Hourly OADB"],["oadbOff","OADB − offset"]]},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"off",h:"Offset",u:"K",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+
+  if(sub==="pf"){ const adjO=[["","—"],...S.rooms.filter(x=>x!==r).map(x=>[x.no,x.no+" · "+(x.name||"")])], modeO=[["room","Room chosen at left"],["fixed","Fixed"],["oadb","Hourly outdoor DB"],["oadbOff","Outdoor DB − offset"]], tNow=x=>{ const o=adjRoom(x); return x.mode==="room"?(o?f1(num(rv(o,"Tc",24),24),1):"room missing"):x.mode==="oadb"?"hourly":x.mode==="oadbOff"?"hourly − "+num(x.off,3)+" K":f1(num(x.t,R.Tc),1); };
+    body+=`<h4>Partitions & ceilings to other spaces (conduction only, no sun)</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"kind":"wall","area":10,"U":"","mode":"oadbOff","off":3,"tw":20}'>+ Partition</button><button class="btn sm" data-a="four4" title="One partition for each side of the room from its length, width and height; lengths already entered as external wall are left out">Create 4 partitions N/E/S/W from L × W × H</button><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"kind":"ceil","area":${num(r.area,0)},"U":"","mode":"oadbOff","off":3,"tw":20}'>+ Ceiling</button></div>`+
+      grid(p+".parts",[{k:"_src",h:"From",calc:x=>x.auto?"layout":x.pick?"DXF line":"typed"},{k:"kind",h:"Kind",opts:[["wall","Partition wall"],["ceil","Ceiling"]]},{k:"side",h:"Side",iw:40},{k:"len",h:"Length",u:"m",n:1,iw:56},{k:"hgt",h:"Height",u:"m",n:1,iw:50},{k:"area",h:"Area",u:"m²",n:1,iw:62},
+        {k:"cons",h:"Type (construction)",opts:x=>{ const c=consById(rv(r,x.kind==="ceil"?"floorCons":"partCons","")); return consOpts(x.kind==="ceil"?["floor","roof","part"]:["part","wall","glass","door"],c?`(room / template) ${c.code||""} — U ${consU(c).toFixed(3)}`:"(not set) — U 1.720"); }},{k:"U",h:"U typed",u:"W/m²K",n:1,iw:58,ph:x=>partU(r,Object.assign({},x,{U:""})).toFixed(3)},{k:"_u",h:"U used",u:"W/m²K",calc:x=>partU(r,x),d:3},
+        {k:"adj",h:"Other side",opts:adjO},{k:"mode",h:"Temperature on the other side",opts:modeO},{k:"_t",h:"Now",u:"°C",calc:tNow},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"off",h:"Offset",u:"K",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+opsBlock(p,"parts",r)+
       `<h4>Floors</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.floors" data-tpl='{"kind":"slab","area":${num(r.area,0)},"perim":0,"Fp":0.86}'>+ Floor</button></div>`+
-      grid(p+".floors",[{k:"kind",h:"Type",opts:[["slab","Slab on grade"],["adj","Over other space / exposed"]]},{k:"area",h:"Area",u:"m²",n:1},{k:"perim",h:"Exposed perimeter",u:"m",n:1},{k:"Fp",h:"Fp",u:"W/m·K",n:1},{k:"U",h:"U",u:"W/m²K",n:1},{k:"mode",h:"Below",opts:[["fixed","Fixed"],["oadb","Hourly OADB"],["oadbOff","OADB − offset"]]},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+
-      `<p class="hint">Slab on grade: no cooling load; heating q = Fp × perimeter × Δt (Ch.18 Table 24).</p>`;
+      grid(p+".floors",[{k:"_src",h:"From",calc:x=>x.auto?"layout":x.pick?"DXF line":"typed"},{k:"kind",h:"Position",opts:[["slab","Slab on grade"],["adj","Over other space / exposed"]]},{k:"area",h:"Area",u:"m²",n:1},{k:"cons",h:"Floor type (construction)",opts:x=>{ const c=consById(rv(r,"floorCons","")); return consOpts("floor",c?`(room / template) ${c.code||""} — U ${consU(c).toFixed(3)}`:"(not set)"); }},{k:"U",h:"U typed",u:"W/m²K",n:1,ph:x=>floorU(r,Object.assign({},x,{U:""})).toFixed(3)},{k:"_u",h:"U used",u:"W/m²K",calc:x=>floorU(r,x),d:3},{k:"perim",h:"Exposed perimeter",u:"m",n:1},{k:"Fp",h:"Fp",u:"W/m·K",n:1},{k:"adj",h:"Room below",opts:adjO},{k:"mode",h:"Temperature below",opts:modeO},{k:"t",h:"Fixed (cooling)",u:"°C",n:1},{k:"off",h:"Offset",u:"K",n:1},{k:"tw",h:"Fixed (heating)",u:"°C",n:1}])+
+      `<p class="hint">Choosing a type fills its U-value; “U typed” replaces it. Slab on grade: no cooling load; heating q = Fp × perimeter × Δt (Ch.18 Table 24), so its floor type does not change the result.</p>`; }
   if(sub!=="room") return bar+top+sec("2 · Room detail",picker+body)+win;
   const side=`<div class="sec"><h3>${esc(r.no)} · ${esc(r.name)}</h3><div class="bd"><dl class="props">
     <dt>Cooling peak (total)</dt><dd><b>${f1(pk.tot/1000,2)} kW</b> · ${MN[pk.m]} ${pk.h+1}:00</dd>
     <dt>Sensible / latent</dt><dd>${f1(pk.sens/1000,2)} / ${f1(pk.lat/1000,2)} kW</dd>
     <dt>Sensible peak</dt><dd>${f1(R.speak.sens/1000,2)} kW · ${MN[R.speak.m]} ${R.speak.h+1}:00</dd>
-    <dt>W/m²</dt><dd>${f1(pk.tot/Math.max(1e-6,R.g.A),0)}</dd><dt>Heating</dt><dd>${f1(R.heat.tot/1000,2)} kW</dd>
+    <dt>W/m²</dt><dd>${f1(pk.tot/Math.max(1e-6,R.g.A),0)}</dd>${pkOn()?(q=>`<dt>Peak design condition</dt><dd><b>${f1(q.tot/1000,2)} kW</b> · ${MN[q.m]} ${q.h+1}:00</dd>`)(resOf("pk")[sel].peak):""}<dt>Heating</dt><dd>${f1(R.heat.tot/1000,2)} kW</dd>
     <dt>RTS used</dt><dd>${esc(R.key.n)} / solar ${esc(R.key.s)}</dd><dt>Outdoor air</dt><dd>${f1(R.oa.ls)} L/s (${esc(R.oa.src)})</dd></dl>
-    <table class="gr sum" style="margin-top:8px"><thead><tr><th>Component at peak</th><th>Sens.<small>W</small></th></tr></thead><tbody>${COMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.comps[k][pk.m][pk.h],0)}</td></tr>`).join("")}${LCOMP.map(([k,en])=>`<tr><td>${en} (latent)</td><td class="num">${f1(R.lcomps[k][pk.m][pk.h],0)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    <table class="gr sum" style="margin-top:8px"><thead><tr><th>At ${MN[pk.m]} ${pk.h+1}:00</th><th>Heat gain<small>sensible, W</small></th><th>Cooling load<small>sensible, W</small></th></tr></thead><tbody>${COMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.gains[k][pk.m][pk.h],0)}</td><td class="num">${f1(R.comps[k][pk.m][pk.h],0)}</td></tr>`).join("")}<tr class="tot"><td>Sensible</td><td class="num">${f1(COMP.reduce((a,[k])=>a+R.gains[k][pk.m][pk.h],0),0)}</td><td class="num">${f1(pk.sens,0)}</td></tr></tbody></table>
+    <table class="gr sum" style="margin-top:8px"><thead><tr><th>At ${MN[pk.m]} ${pk.h+1}:00</th><th>Cooling load<small>latent, W</small></th></tr></thead><tbody>${LCOMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.lcomps[k][pk.m][pk.h],0)}</td></tr>`).join("")}<tr class="tot"><td>Latent</td><td class="num">${f1(pk.lat,0)}</td></tr></tbody></table>
+    <p class="hint">Heat gain = heat released in that hour. Cooling load = what the coil has to remove: the radiant part of the gain is stored in the room mass first and comes back over the next 24 h (RTS), so the two differ.</p></div></div>`;
   return bar+top+sec("2 · Room detail",picker+`<div class="sgrid"><div>${body}</div><div class="sside">${side}</div></div>`)+win;
 }
 /* misc loads of one room: its own value, the tab-4 equipment of this Room ID (filled in by itself) and extra rows */
@@ -1129,34 +1175,50 @@ function miscTable(r,p,T,ph,eqs){ const g=roomGeom(r), sm=(path,v,w)=>`<input da
   const extra=[...X,{}].map((x,i)=>{ const q=`${p}.miscs.${i}`, nw=i===X.length; return `<tr${nw?' class="neww"':""}><td class="act">${nw?"＋":`<button class="ib" data-a="rowDel" data-p="${p}.miscs" data-i="${i}" title="Delete">✕</button>`}</td><td><span class="tag">Extra</span></td><td><input data-b="${q}.n" value="${esc(x.n||"")}" placeholder="${nw?"type here to add another misc load":"name"}" style="width:230px"></td><td>${sel(q+".by",x.by||"kw",[["kw","kW"],["wm2","W/m²"]])}</td><td class="num">${sm(q+".q",x.q)}></td><td class="calc">${nw?"":f1(ex[i].s,2)}</td><td class="num">${sm(q+".lat",x.lat)}></td><td class="num">${sm(q+".rad",x.rad)} placeholder="0.3"></td><td>${sel(q+".sch",x.sch,schedOpts())}</td></tr>`; }).join("");
   const S1=base+eqs.reduce((a,x)=>a+x.c.sens,0)+ex.reduce((a,x)=>a+x.s,0), L1=bl+eqs.reduce((a,x)=>a+x.c.lat,0)+ex.reduce((a,x)=>a+x.l,0);
   return `<h4>Misc loads · Room ${esc(r.no)} · ${esc(r.name)}</h4><div class="tb" style="max-height:none"><table class="gr ed"><thead><tr><th class="act"></th><th>Source</th><th>Load</th><th>By</th><th>Value</th><th>Sensible into room<small>kW</small></th><th>Latent<small>kW</small></th><th>Radiant fraction</th><th>Schedule</th></tr></thead><tbody>${row0}${link}${extra}<tr class="tot"><td class="act"></td><td></td><td>Total misc</td><td></td><td></td><td class="num">${f1(S1,2)}</td><td class="num">${f1(L1,2)}</td><td></td><td></td></tr></tbody></table></div>
-    <p class="hint">“Tab 4” rows are the equipment assigned to this room (Room ID / Room name) in tab Equipment & misc loads; edit them there. The last row is always free for one more load.</p>`; }
+    <p class="hint">“Tab 4” rows are the equipment assigned to this room (Room ID / Room name) in tab Equipment & misc loads; edit them there. The last row is always free for one more load.</p>${S1>0?(R=>{ const p=R.peak, q=R.comps.misc[p.m][p.h]/1000, g=R.gains.misc[p.m][p.h]/1000; return `<div class="warnbox" style="background:#eef5fb;color:#12406b"><b>From heat gain to cooling load.</b> ${f1(S1,2)} kW is the heat released into the room at 100 %. At the room peak (${MN[p.m]} ${p.h+1}:00) the schedules give ${f1(g,2)} kW and the cooling load is <b>${f1(q,2)} kW</b> (${f1(q/Math.max(1e-9,S1)*100,1)} %). The convective part counts at once. The radiant part (“Radiant fraction”) is taken up by floor and walls and released over the next 24 h (ASHRAE RTS), so at the peak hour it still contains hours when the schedule was low. With a radiant fraction of 0, or a 100 % schedule at all hours, the cooling load is the full ${f1(S1,2)} kW.</div>`; })(resOf("wx")[S.rooms.indexOf(r)]):""}`; }
 ACT.goEquip=()=>{ S.ui.tab="equip"; save(); renderTab(); window.scrollTo(0,0); };
 /* all rooms, grouped by level, editable in one table */
 function roomsTable(){
   const R=results(), tmpls=[["","—"],...S.tmpl.map(t=>[t.id,t.name])], lvs=[["","—"],...S.levels.map(l=>[l.id,l.name])];
   const cols=[{k:"no",h:"Room ID",iw:70},{k:"name",h:"Room name",iw:170},{k:"level",h:"Level",opts:lvs},{k:"tmpl",h:"Template",opts:tmpls},{k:"L",h:"Length",u:"m",n:1,iw:58},{k:"W",h:"Width",u:"m",n:1,iw:58},{k:"area",h:"Floor area",u:"m²",n:1,iw:66},
-    {k:"H",h:"Height",u:"m",n:1,iw:52,ph:r=>levelOf(r).h},{k:"Tc",h:"Cooling DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Tc},{k:"RH",h:"RH",u:"%",n:1,iw:44,ph:r=>tmplOf(r).RH},{k:"Th",h:"Heating DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Th},{k:"pn",h:"People",n:1,iw:50}];
-  const cell=(c,r,i)=>{ const pth=`rooms.${i}.${c.k}`, v=r[c.k]==null?"":r[c.k];
-    if(c.opts) return `<td><select data-b="${pth}">${c.opts.map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`;
+    {k:"H",h:"Height",u:"m",n:1,iw:52,ph:r=>levelOf(r).h},{k:"Tc",h:"Cooling DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Tc},{k:"RH",h:"RH",u:"%",n:1,iw:44,ph:r=>tmplOf(r).RH},{k:"Th",h:"Heating DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Th},{k:"pn",h:"People",n:1,iw:50},...[["wallCons","External wall type","wall"],["roofCons","Roof type","roof"],["partCons","Partition type",["part","wall"]],["floorCons","Floor type","floor"]].map(([k,h,kd])=>{ const o=consOpts(kd,"?").slice(1); return {k,h,u:"U, W/m²K",cs:1,opts:r=>{ const c=consById(tmplOf(r)[k]); return [["",c?`(template) ${c.code||c.name.slice(0,18)} — U ${consU(c).toFixed(3)}`:"(not set)"],...o]; }}; })];
+  const pkR=pkOn()?resOf("pk"):null, cell=(c,r,i)=>{ const pth=`rooms.${i}.${c.k}`, v=r[c.k]==null?"":r[c.k];
+    if(c.opts) return `<td><select data-b="${pth}"${c.cs?' class="csel"':""}>${(typeof c.opts==="function"?c.opts(r):c.opts).map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`;
     const ph=c.ph?c.ph(r):""; return `<td class="${c.n?"num":""}"><input data-b="${pth}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${ph!==""&&ph!=null?` placeholder="${esc(ph)}"`:""} style="width:${c.iw||140}px"></td>`; };
-  const head=`<tr><th class="act"></th>${cols.map(c=>`<th>${c.h}${c.u?`<small>${esc(c.u)}</small>`:""}</th>`).join("")}<th>Cooling peak<small>kW</small></th><th>Peak<small>month / hour</small></th><th>W/m²</th><th>Heating<small>kW</small></th></tr>`;
+  const head=`<tr><th class="act"></th>${cols.map(c=>`<th>${c.h}${c.u?`<small>${esc(c.u)}</small>`:""}</th>`).join("")}<th>Cooling peak<small>kW</small></th><th>Peak<small>month / hour</small></th><th>W/m²</th>${pkR?"<th>Design peak<small>kW</small></th>":""}<th>Heating<small>kW</small></th></tr>`;
   const grp=lvOrder().concat([{id:"",name:"(no level)"}]).map(L=>{ const rs=S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))); if(!rs.length) return "";
     const tot=rs.reduce((a,[x,k])=>{ a.A+=R[k].g.A; a.c+=R[k].peak.tot; a.h+=R[k].heat.tot; return a; },{A:0,c:0,h:0});
-    return `<tr class="lvrow"><td class="act"></td><td colspan="${cols.length}">${esc(L.name)}${L.id?` · FFL ${f1(num(L.ffl,0),2)} m`:""} · ${rs.length} rooms · ${f1(tot.A,1)} m²</td><td class="num">${f1(tot.c/1000,2)}</td><td></td><td></td><td class="num">${f1(tot.h/1000,2)}</td></tr>`+
+    return `<tr class="lvrow"><td class="act"></td><td colspan="${cols.length}">${esc(L.name)}${L.id?` · FFL ${f1(num(L.ffl,0),2)} m`:""} · ${rs.length} rooms · ${f1(tot.A,1)} m²</td><td class="num">${f1(tot.c/1000,2)}</td><td></td><td></td>${pkR?`<td class="num">${f1(rs.reduce((a,[x,k])=>a+pkR[k].peak.tot,0)/1000,2)}</td>`:""}<td class="num">${f1(tot.h/1000,2)}</td></tr>`+
       rs.map(([x,k])=>{ const y=R[k]; return `<tr class="${k===S.ui.sel?"sel":""}"><td class="act"><button class="ib" data-a="rowUp" data-p="rooms" data-i="${k}" title="Move up">▲</button><button class="ib" data-a="rowDn" data-p="rooms" data-i="${k}" title="Move down">▼</button><button class="ib" data-a="rowCp" data-p="rooms" data-i="${k}" title="Copy">⧉</button><button class="ib" data-a="rowDel" data-p="rooms" data-i="${k}" title="Delete">✕</button><button class="ib" data-a="openRoom" data-i="${k}" title="Show in part 2 below">↗</button></td>${cols.map(c=>cell(c,x,k)).join("")}
-        <td class="calc">${f1(y.peak.tot/1000,2)}</td><td class="calc">${MN[y.peak.m]} ${y.peak.h+1}:00</td><td class="calc">${f1(y.peak.tot/Math.max(1e-6,y.g.A),0)}</td><td class="calc">${f1(y.heat.tot/1000,2)}</td></tr>`; }).join(""); }).join("");
-  return `<div class="tb" style="max-height:46vh" id="rTab"><table class="gr ed rtab"><thead>${head}</thead><tbody>${grp||`<tr><td colspan="${cols.length+5}" class="hint">No rooms yet — add one, paste a list or import a layout.</td></tr>`}</tbody></table></div>
-    <p class="hint">Empty cells take the value of the template (grey placeholder) or of the level (height). ↗ (or a click on a result cell) opens the room in part 2 below.</p>`;
+        <td class="calc">${f1(y.peak.tot/1000,2)}</td><td class="calc">${MN[y.peak.m]} ${y.peak.h+1}:00</td><td class="calc">${f1(y.peak.tot/Math.max(1e-6,y.g.A),0)}</td>${pkR?`<td class="calc">${f1(pkR[k].peak.tot/1000,2)}</td>`:""}<td class="calc">${f1(y.heat.tot/1000,2)}</td></tr>`; }).join(""); }).join("");
+  return `<div class="tb" style="max-height:46vh" id="rTab"><table class="gr ed rtab"><thead>${head}</thead><tbody>${grp||`<tr><td colspan="${cols.length+6}" class="hint">No rooms yet — add one, paste a list or import a layout.</td></tr>`}</tbody></table></div>
+    <p class="hint">Empty cells take the value of the template (grey placeholder) or of the level (height). ↗ (or a click on a result cell) opens the room in part 2 below. A wall, roof, partition or floor type chosen here applies to all such surfaces of the room and brings its U-value; single surfaces can differ in part 2.</p>`;
 }
 ACT.openRoom=b=>{ S.ui.sel=+b.dataset.i; save(); renderTab(); const d=$("rDetail"); if(d) d.scrollIntoView({behavior:"smooth",block:"center"}); };
 document.addEventListener("click",e=>{ const td=e.target.closest&&e.target.closest("#rTab tbody td.calc"); if(!td) return; const b=td.parentNode.querySelector('[data-a="openRoom"]'); if(b) ACT.openRoom(b); });
 ACT.rStep=b=>{ const ord=lvOrder().concat([{id:""}]).flatMap(L=>S.rooms.map((x,k)=>[x,k]).filter(([x])=>(x.level||"")===L.id||(!L.id&&!S.levels.some(l=>l.id===x.level))).map(([x,k])=>k));
   const j=ord.indexOf(S.ui.sel), n=ord[(j+ +b.dataset.d+ord.length)%ord.length]; if(n!=null){ S.ui.sel=n; save(); renderTab(); } };
+ACT.delAllRooms=()=>{ const n=S.rooms.length, q=(S.equip||[]).filter(e=>e.room).length; if(!n||!confirm(`Delete all ${n} rooms with their outlines, walls and loads?${q?`\n\n${q} equipment rows stay in tab 4 without a room.`:""}\n\nThis cannot be undone. Use “Save project” first to keep a copy.`)) return;
+  S.rooms=[]; S.voids=[]; (S.equip||[]).forEach(e=>e.room=""); S.ui.sel=0; S.ui.room="all"; LV.sel=-1; LV.selWall=LV.selVoid=null; dirty(); save(); renderTab(); toast(n+" rooms deleted"); };
 ACT.pickRoom=b=>{ S.ui.sel=+b.dataset.i; save(); renderTab(); };
 ACT.addRoom=()=>{ const L=S.levels.find(l=>l.id===(S.rooms[S.ui.sel]||{}).level)||S.levels[0]; S.rooms.push({id:uid(),no:"R"+(S.rooms.length+1),name:"New room",level:L?L.id:"",tmpl:S.tmpl[0]?S.tmpl[0].id:"",area:20,walls:[],roofs:[],parts:[],floors:[]}); S.ui.sel=S.rooms.length-1; dirty(); save(); renderTab(); toast("Room added — edit it in the table"); };
 ACT.four=()=>{ const r=S.rooms[S.ui.sel]; const L=num(r.L), Wd=num(r.W), H=num(r.H,num(levelOf(r).h,3));
   if(!isFinite(L)||!isFinite(Wd)){ alert("Enter Length and Width in Rooms first."); return; }
   r.walls=[[0,L],[90,Wd],[180,L],[270,Wd]].map(([d,l])=>({dir:d,tilt:90,len:l,hgt:H,gby:"pct",gpct:0,aho:0.052})); dirty(); save(); renderTab(); };
+ACT.four4=()=>{ const r=S.rooms[S.ui.sel], L=num(r.L), Wd=num(r.W), H=num(r.H,num(levelOf(r).h,3)); if(!isFinite(L)||!isFinite(Wd)){ alert("Enter Length and Width of the room first (tab Room & results or the summary table)."); return; }
+  if((r.parts||[]).some(x=>x.kind!=="ceil")&&!confirm("Replace the partition walls of this room? Ceilings are kept.")) return; const add=[], less=[];
+  [["N",0,L],["E",90,Wd],["S",180,L],["W",270,Wd]].forEach(([sd,d,l])=>{ const ext=wallsOf(r).filter(w=>Math.abs(((num(w.dir,0)-d+540)%360)-180)<45).reduce((a,w)=>a+num(w.len,0),0), n=+(l-ext).toFixed(2); if(ext>0) less.push(sd); if(n>0.05) add.push({kind:"wall",side:sd,len:n,hgt:H,area:+(n*H).toFixed(2),U:"",mode:"oadbOff",off:3,tw:20}); });
+  r.parts=[...add,...(r.parts||[]).filter(x=>x.kind==="ceil")]; dirty(); save(); renderTab(); toast(add.length+" partitions created"+(less.length?` — external wall length on ${less.join(", ")} left out`:"")); };
+/* doors and windows of the walls / partitions of a room */
+const defOp=k=>{ const c=S.lib.cons.find(x=>x.kind===(k==="win"?"glass":"door")&&(k!=="win"||x.shgc))||S.lib.cons.find(x=>x.kind===(k==="win"?"glass":"door")); return Object.assign({id:uid(),k,cons:c?c.id:"",q:1},k==="win"?{w:1.5,h:1.2}:{w:1,h:2.1}); };
+const segName=(x,j,t)=>`${j+1} · ${t==="walls"?dirName(num(x.dir,0))+" wall":(x.kind==="ceil"?"ceiling":(x.side||"partition")+(x.adj?" to "+x.adj:""))}${num(x.len,0)?" "+f1(num(x.len),2)+" m":""}`;
+function opsRows(q,x,r,lab){ return opsOf(x).map((o,k)=>{ const b=`${q}.ops.${k}`, i=(f,w,ph)=>`<td class="num"><input data-b="${b}.${f}" data-n="1" inputmode="decimal" value="${esc(o[f]??"")}"${ph!=null?` placeholder="${esc(ph)}"`:""} style="width:${w}px"></td>`;
+  return `<tr class="${o.id===LV.selOp?"sel":""}"><td class="act"><button class="ib" data-a="opDel" data-p="${q}" data-i="${k}" title="Delete">✕</button></td>${lab!=null?`<td>${esc(lab)}</td>`:""}<td>${o.k==="win"?"Window":"Door"}</td><td><select data-b="${b}.cons" class="csel">${consOpts(o.k==="win"?"glass":"door","(choose)").map(([v,l])=>`<option value="${esc(v)}"${v===(o.cons||"")?" selected":""}>${esc(l)}</option>`).join("")}</select></td>${i("w",46)}${i("h",46)}${i("q",34)}<td class="calc">${f1(opA(o),2)}</td>${i("U",48,opU(Object.assign({},o,{U:""}),r).toFixed(2))}${o.k==="win"&&!/\.parts\./.test(q)?i("S",44,opS(Object.assign({},o,{S:""}),r).toFixed(2)):"<td></td>"}</tr>`; }).join(""); }
+const OPH=lab=>`<tr><th class="act"></th>${lab?"<th>On</th>":""}<th>Opening</th><th>Material</th><th>W<small>m</small></th><th>H<small>m</small></th><th>Qty</th><th>Area<small>m²</small></th><th>U<small>W/m²K</small></th><th>SHGC</th></tr>`;
+function opsBlock(p,t,r){ const L=(r[t]||[]); if(!L.length) return ""; const rows=L.map((x,j)=>opsRows(`${p}.${t}.${j}`,x,r,segName(x,j,t))).join("");
+  return `<h4>Doors & windows ${t==="walls"?"in external walls":"in partitions"}</h4><div class="rowbar"><label class="f in"><span>In</span><select id="opOn">${L.map((x,j)=>x.kind==="ceil"?"":`<option value="${j}">${esc(segName(x,j,t))}</option>`).join("")}</select></label><button class="btn sm" data-a="opAdd" data-p="${p}.${t}" data-k="door">+ Door</button><button class="btn sm" data-a="opAdd" data-p="${p}.${t}" data-k="win">+ Window</button><span class="hint">Materials come from tab 6 (kind Door, Window / glazing). The area is taken off the wall.</span></div>${rows?`<div class="tb"><table class="gr ed"><thead>${OPH(1)}</thead><tbody>${rows}</tbody></table></div>`:""}`; }
+ACT.opAdd=b=>{ const s=$("opOn"), q=b.dataset.j!=null?b.dataset.j:s&&s.value; if(q===""||q==null) return; const x=getP(S,b.dataset.p)[+q], o=defOp(b.dataset.k); if(num(x.len,0)>0) o.t=+(num(x.len)/2).toFixed(2); (x.ops||(x.ops=[])).push(o); LV.selOp=o.id; const m=b.dataset.p.match(/^rooms\.(\d+)\.parts/); if(m) syncSeg(S.rooms[+m[1]],x); dirty(); save(); renderTab(); };
+ACT.opDel=b=>{ const x=getP(S,b.dataset.p); x.ops.splice(+b.dataset.i,1); const m=b.dataset.p.match(/^rooms\.(\d+)\.parts/); if(m) syncSeg(S.rooms[+m[1]],x); dirty(); save(); renderTab(); };
 ACT.linkApp1=()=>{ const r=S.rooms[S.ui.sel], a=app1Room(r.no); if(!a){ alert("App 1 (Dewpoint) has no case with Room ID “"+r.no+"” in this browser."); return; }
   r.Tc=a.t; r.RH=a.rh; dirty(); save(); renderTab(); toast(`Linked to App 1: ${f1(a.t)} °C, ${f1(a.rh,0)} %`); };
 ACT.pasteRooms=()=>{ const s=prompt("Paste rows from Excel: Room ID ⇥ Room name ⇥ Level name ⇥ Area m² ⇥ Height m ⇥ People (optional)"); if(!s) return;
@@ -1223,33 +1285,35 @@ const inWin=()=>!!$("lvWin");
 const lvSelRoom=()=>{ const r=S.rooms[LV.sel]; return r&&r.level===(curLevel()||{}).id?r:null; };
 
 /* ---------- layout window (opened from tab Rooms → Import) ---------- */
-const LVTOOLS=[["select","⬚ Select","Select / edit (Esc clears the selection, Delete removes it)"],["rect","▭ Rectangle","Drag a rectangle"],["poly","⬠ Polygon","Click the corners"],["void","▨ Void","Opening to the level below"],["pick","⟋ Pick line → wall","Click a DXF line: it becomes an exterior wall of the room"],["calib","⇔ Scale","Two points of a known distance on the background"],["pan","✥ Pan","Drag the view (or hold the middle button)"]];
+const LVTOOLS=[["select","⬚ Select","Select / edit (Esc clears the selection, Delete removes it)"],["rect","▭ Rectangle","Drag a rectangle"],["poly","⬠ Polygon","Click the corners"],["void","▨ Void","Opening to the level below"],["pick","⟋ Pick line → wall","Click a DXF line: it becomes an exterior wall of the room"],["door","🚪 Door","Click a wall or partition to place a door"],["win","🪟 Window","Click a wall or partition to place a window"],["calib","⇔ Scale","Two points of a known distance on the background"],["pan","✥ Pan","Drag the view (or hold the middle button)"]];
 function lvHintText(){ const t=LV.tool;
   return t==="poly"||t==="void"?"Click the corners · Shift = 90° · Backspace removes the last point · click ◻ (first point) or ◇ (closing corner) to close · Esc cancels"
     :t==="rect"?"Drag a rectangle · it goes to the selected room if that room has no outline, otherwise a new room is made"
     :t==="pick"?"Click a line of the DXF: the joined straight run becomes an exterior wall of the selected room (or the nearest room). Click a picked wall again to remove it."
+    :t==="door"||t==="win"?`Click a wall (red-brown) or partition (blue) to place a ${t==="win"?"window":"door"} · its size and material are at right · Esc ends`
     :t==="calib"?"Click two points of a known distance on the background":t==="pan"?"Drag to move the view · wheel zooms"
-    :"Click a room · drag ◻ corners or ● edge midpoints (they snap to the DXF wall lines) · click an edge length to type it · Esc clears the selection · Delete removes the selected room, void or picked wall"; }
+    :"Click a wall line to choose its type, material, doors and windows · click a room · drag ◻ corners or ● edge midpoints (they snap to the DXF wall lines) · click an edge length to type it · Esc clears · Delete removes the selected opening, picked wall, void or room"; }
 function vLayoutWin(){
   const L=curLevel(); if(!L) return `<div class="lvwin" id="lvWin"><div class="lvw-box"><div class="lvw-top"><b>Layout / import</b><span class="sp"></span><button class="btn sm" data-a="lvClose">✕ Close</button></div><div class="warnbox" style="margin:16px">Add a level first (button “Levels”).</div></div></div>`;
   const li=S.levels.indexOf(L), rs=levelRooms(L), sr=lvSelRoom();
   const top=`<div class="lvw-top"><b>Layout / import</b><label class="f in"><span>Level</span><select data-b="ui.lvl">${S.levels.map(l=>`<option value="${l.id}"${l.id===L.id?" selected":""}>${esc(l.name)} · FFL ${f1(num(l.ffl,0),2)} m</option>`).join("")}</select></label>
     ${fi("North °",`levels.${li}.north`,{n:1,cls:"in"})}${fi("FFL",`levels.${li}.ffl`,{n:1,unit:"m",cls:"in"})}${fi("Default height",`levels.${li}.h`,{n:1,unit:"m",cls:"in"})}
+    ${fi("Wall gap up to",`levels.${li}.gap`,{n:1,unit:"m",ph:"0.5",cls:"in"})}${S.levels.length>1?fi("Shift X",`levels.${li}.dx`,{n:1,unit:"m",ph:"0",cls:"in"})+fi("Shift Y",`levels.${li}.dy`,{n:1,unit:"m",ph:"0",cls:"in"}):""}
     <span class="sp"></span><span class="hint">${rs.length} rooms with an outline on this level</span><button class="btn sm" data-a="lvClose">✕ Close</button></div>`;
   const tools=`<div class="lvw-tools">${LVTOOLS.map(([k,l,h])=>`<button class="tbt${LV.tool===k?" on":""}" data-a="lvTool" data-v="${k}" title="${esc(h)}">${l}</button>`).join("")}<i class="tsep"></i>
     <button class="tbt" data-a="lvFit" title="Zoom to the drawing">⤢ Fit</button><i class="tsep"></i>
     <button class="tbt" data-a="lvDxf">⇪ Import DXF</button><button class="tbt" data-a="lvBg">⇪ Background (image / PDF)</button>${bgOf(L)?`<button class="tbt" data-a="lvBgClr">Remove background</button>`:""}<i class="tsep"></i>
-    <button class="tbt" data-a="lvGen" title="Exterior walls and partitions of the outlined rooms on this level">⚙ Generate walls (level)</button><button class="tbt" data-a="lvGenAll">… all levels</button><i class="tsep"></i>
-    <button class="tbt del" data-a="lvDel"${sr||LV.selVoid||LV.selWall?"":" disabled"} title="Delete the selected room, void or picked wall (Delete)">🗑 Delete</button><button class="tbt" data-a="lvClrOutline"${sr?"":" disabled"} title="Keep the room and its data, remove only its outline">Remove outline</button></div>`;
+    <button class="tbt${S.ui.lvAuto===0?"":" on"}" data-a="lvAuto" title="External walls, roofs, partitions, ceilings and floors follow the outlines by themselves">⚙ Auto envelope: ${S.ui.lvAuto===0?"off":"on"}</button><button class="tbt" data-a="lvGenAll" title="Work out walls, roofs, partitions, ceilings and floors of all outlined rooms now">Fill in now</button><i class="tsep"></i>
+    <button class="tbt del" data-a="lvDel"${sr||LV.selVoid||LV.selWall?"":" disabled"} title="Delete the selected opening, picked wall, void or room (Delete)">🗑 Delete</button><button class="tbt" data-a="lvClrOutline"${sr?"":" disabled"} title="Keep the room and its data, remove only its outline">Remove outline</button></div>`;
   const noOut=S.rooms.map((r,i)=>[r,i]).filter(([r])=>r.level===L.id&&!(r.poly&&r.poly.length>2));
-  const tbl=`<div class="tb" style="max-height:none"><table class="gr sum" id="lvTbl"><thead><tr><th>Room</th><th>Area<small>m²</small></th><th>L × W<small>m</small></th><th>Spans to</th><th class="act"></th></tr></thead><tbody>${rs.map(([r,i])=>{ const m=minRect(r.poly); return `<tr data-i="${i}" class="${i===LV.sel?"sel":""}${i===LV.hov?" hov":""}"><td><b>${esc(r.no)}</b> ${esc(r.name)}</td><td class="num">${f1(polyArea(r.poly),2)}</td><td class="num">${f1(m.L,2)} × ${f1(m.W,2)}</td><td><select data-b="rooms.${i}.spansTo"><option value="">—</option>${S.levels.filter(l=>num(l.ffl,0)>num(L.ffl,0)).map(l=>`<option value="${l.id}"${r.spansTo===l.id?" selected":""}>${esc(l.name)}</option>`).join("")}</select></td><td class="act"><button class="ib" data-a="lvDelRoom" data-i="${i}" title="Delete room">✕</button></td></tr>`; }).join("")||`<tr><td colspan="5" class="hint">No outlined rooms yet — import a DXF or draw.</td></tr>`}</tbody></table></div>
+  const tbl=`<div class="tb" style="max-height:none"><table class="gr sum" id="lvTbl"><thead><tr><th>Room</th><th>Area<small>m²</small></th><th>Ext. wall<small>m</small></th><th>Partn.<small>m</small></th><th>Roof<small>m²</small></th><th>Ceiling<small>m²</small></th><th>Spans to</th><th class="act"></th></tr></thead><tbody>${rs.map(([r,i])=>{ const ln=a=>a.reduce((q,x)=>q+num(x.len,0),0), ar=a=>a.reduce((q,x)=>q+num(x.area,0),0), hd=handRows(r); return `<tr data-i="${i}" class="${i===LV.sel?"sel":""}${i===LV.hov?" hov":""}"><td><b>${esc(r.no)}</b> ${esc(r.name)}${hd.w||hd.r||hd.f?` <span class="tag" title="Rows typed by hand are kept; use “Fill in now” to replace them">typed</span>`:""}</td><td class="num">${f1(polyArea(r.poly),1)}</td><td class="num">${f1(ln(r.walls||[]),1)}</td><td class="num">${f1(ln((r.parts||[]).filter(x=>x.kind!=="ceil")),1)}</td><td class="num">${f1(ar(r.roofs||[]),1)}</td><td class="num">${f1(ar((r.parts||[]).filter(x=>x.kind==="ceil")),1)}</td><td><select data-b="rooms.${i}.spansTo"><option value="">—</option>${S.levels.filter(l=>num(l.ffl,0)>num(L.ffl,0)).map(l=>`<option value="${l.id}"${r.spansTo===l.id?" selected":""}>${esc(l.name)}</option>`).join("")}</select></td><td class="act"><button class="ib" data-a="lvDelRoom" data-i="${i}" title="Delete room">✕</button></td></tr>`; }).join("")||`<tr><td colspan="8" class="hint">No outlined rooms yet — import a DXF or draw.</td></tr>`}</tbody></table></div>
     ${noOut.length?`<p class="hint">Without an outline (click one, then draw with ▭ / ⬠): ${noOut.map(([r,i])=>`<button class="chip${i===LV.sel?" on":""}" data-a="lvPick" data-i="${i}">${esc(r.no)}</button>`).join(" ")}</p>`:""}`;
   const picked=rs.flatMap(([r,i])=>(r.walls||[]).map((w,j)=>[r,i,w,j]).filter(x=>x[2].pick));
-  const pk=picked.length?`<h4>Picked walls</h4><div class="tb" style="max-height:200px"><table class="gr sum"><thead><tr><th>Room</th><th>Direction</th><th>Length<small>m</small></th><th class="act"></th></tr></thead><tbody>${picked.map(([r,i,w,j])=>`<tr class="${LV.selWall&&LV.selWall.i===i&&LV.selWall.j===j?"sel":""}"><td>${esc(r.no)}</td><td>${dirName(w.dir)} (${Math.round(w.dir)}°)</td><td class="num">${f1(w.len,2)}</td><td class="act"><button class="ib" data-a="lvDelWall" data-i="${i}" data-j="${j}" title="Remove">✕</button></td></tr>`).join("")}</tbody></table></div>`:"";
+  const pk=picked.length?`<h4>Picked walls</h4><div class="tb" style="max-height:200px"><table class="gr sum"><thead><tr><th>Room</th><th>Direction</th><th>Length<small>m</small></th><th class="act"></th></tr></thead><tbody>${picked.map(([r,i,w,j])=>`<tr class="${(q=>q&&q.x===w)(selSeg())?"sel":""}"><td>${esc(r.no)}</td><td>${dirName(w.dir)} (${Math.round(w.dir)}°)</td><td class="num">${f1(w.len,2)}</td><td class="act"><button class="ib" data-a="lvDelWall" data-i="${i}" data-j="${j}" title="Remove">✕</button></td></tr>`).join("")}</tbody></table></div>`:"";
   return `<div class="lvwin" id="lvWin"><div class="lvw-box">${top}${tools}<div class="lvw-main"><div class="lvhost" id="lvHost"><svg id="lvSvg" tabindex="0"></svg><div class="lvhint" id="lvInfo">${esc(lvHintText())}</div></div>
-    <div class="lvw-side">${sec("Rooms · "+esc(L.name),tbl+pk)}${vDxfPanel(L)}</div></div></div></div>`;
+    <div class="lvw-side">${segPanel()}${dupFFL(L)}${sec("Rooms · "+esc(L.name),tbl+pk)}${vDxfPanel(L)}</div></div></div></div>`;
 }
-ACT.lvOpen=()=>{ S.ui.lvWin=1; LV.fitted=0; LV.sel=-1; LV.selVoid=LV.selWall=null; LV.tool="select"; save(); renderTab(); };
+ACT.lvOpen=()=>{ S.ui.lvWin=1; LV.fitted=0; LV.sel=-1; LV.selVoid=LV.selWall=LV.selOp=null; LV.tool="select"; save(); renderTab(); };
 ACT.lvClose=()=>{ S.ui.lvWin=0; LV.tmp=[]; LV.dim=null; save(); renderTab(); };
 ACT.lvPick=b=>{ LV.sel=+b.dataset.i; S.ui.sel=LV.sel; LV.selVoid=LV.selWall=null; save(); renderTab(); };
 
@@ -1265,16 +1329,18 @@ function lvDraw(){
   for(let x=Math.floor(g0[0]/step)*step;x<g1[0];x+=step){ const X=toS(x,0)[0]; g+=`<line x1="${X}" x2="${X}" y1="0" y2="${Ht}" stroke="#eef2f6"/>`; }
   for(let y=Math.floor(g0[1]/step)*step;y<g1[1];y+=step){ const Y=toS(0,y)[1]; g+=`<line y1="${Y}" y2="${Y}" x1="0" x2="${Wd}" stroke="#eef2f6"/>`; }
   const heat=LV.heat||null, win=inWin();
+  if(win){ const srt=lvOrder(), q=srt.indexOf(L), B=q>0?srt[q-1]:null; if(B) levelRooms(B).forEach(([r])=>{ g+=`<polygon points="${r.poly.map(p=>toS(p[0]+num(B.dx,0)-num(L.dx,0),p[1]+num(B.dy,0)-num(L.dy,0)).join(",")).join(" ")}" fill="none" stroke="#c9b458" stroke-dasharray="3 4" pointer-events="none"/>`; }); }
   voidsOf(L).forEach(v=>{ const on=win&&LV.selVoid===v.id; g+=`<polygon points="${v.poly.map(q=>toS(q[0],q[1]).join(",")).join(" ")}" fill="url(#hatch)" stroke="${on?"#d6336c":"#8a99a6"}" stroke-width="${on?2.4:1}" stroke-dasharray="5 3"/><text x="${toS(...centroid(v.poly))[0]}" y="${toS(...centroid(v.poly))[1]}" font-size="11" text-anchor="middle" fill="#5a6a77">Void · ${esc(v.room)}</text>`; });
   levelRooms(L).forEach(([r,i])=>{ const pts=(LV.drag&&LV.drag.i===i&&LV.drag.pts)||r.poly; const P=pts.map(q=>toS(q[0],q[1]).join(",")).join(" ");
     const isH=i===LV.hov, isS=win&&i===LV.sel, dim=LV.hov>=0&&!isH;
     const fill=heat?heat.col(i):isH?"#ffb347":isS?"#cfe2f3":"#e8eff6";
     g+=`<polygon data-i="${i}" points="${P}" fill="${fill}" fill-opacity="${heat?0.85:dim?0.3:0.6}" stroke="${isH?"#c25e00":isS?"#1c5a85":"#5a7184"}" stroke-width="${isH||isS?2.4:1.2}"/>`;
     const c=toS(...centroid(pts)); g+=`<text x="${c[0]}" y="${c[1]-2}" font-size="11" font-weight="700" text-anchor="middle" fill="#13212c" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(r.no)}</text><text x="${c[0]}" y="${c[1]+11}" font-size="10" text-anchor="middle" fill="#13212c" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${heat?esc(heat.lab(i)):f1(polyArea(pts),1)+" m²"}</text>`; });
-  // picked walls (DXF lines turned into walls)
-  if(!heat) levelRooms(L).forEach(([r,i])=>(r.walls||[]).forEach((w,j)=>{ if(!w.pick||!w.line) return; const A=toS(...w.line[0]), B=toS(...w.line[1]), on=LV.selWall&&LV.selWall.i===i&&LV.selWall.j===j;
-    g+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${on?"#d6336c":"#e07a00"}" stroke-width="${on?6:4}" stroke-linecap="round" opacity=".85"><title>${esc(r.no)} · ${dirName(w.dir)} wall ${f1(w.len,2)} m</title></line>`;
-    g+=`<text x="${(A[0]+B[0])/2}" y="${(A[1]+B[1])/2-6}" font-size="10" text-anchor="middle" fill="#a35400" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${esc(r.no)} · ${dirName(w.dir)}</text>`; }));
+  // walls (external), partitions, picked DXF lines, doors and windows
+  if(!heat&&win){ const ss=selSeg(); segsOf(L).forEach(s=>{ const x=s.x, A=toS(...x.line[0]), B=toS(...x.line[1]), on=ss&&ss.x===x, ext=s.t==="walls";
+    g+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${on?"#d6336c":x.pick?"#e07a00":ext?"#b5432a":"#2b7fb8"}" stroke-width="${on?7:ext?4.5:3}" stroke-linecap="${on?"round":"butt"}" opacity="${on?0.9:0.8}" style="cursor:pointer"><title>${esc(s.r.no)} · ${ext?dirName(num(x.dir,0))+" external wall":"partition"+(x.adj?" to "+esc(x.adj):"")} ${f1(num(x.len),2)} m</title></line>`; });
+    const arc=new Set(); segsOf(L).forEach(s=>opsOf(s.x).forEach(o=>{ const q=opPos(s.x,o), h=Math.max(num(o.w,1)*Math.max(1,num(o.q,1)),0.2)/2, A=toS(q.p[0]-q.u[0]*h,q.p[1]-q.u[1]*h), B=toS(q.p[0]+q.u[0]*h,q.p[1]+q.u[1]*h), on=o.id===LV.selOp, c=on?"#d6336c":o.k==="win"?"#17a2c6":"#7a4a12";
+      g+=`<g pointer-events="none"><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#fff" stroke-width="9"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${c}" stroke-width="${o.k==="win"?6:4}"/>${o.k==="win"?`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#fff" stroke-width="2"/>`:arc.has(o.id)?"":(()=>{ arc.add(o.id); const w=Math.hypot(B[0]-A[0],B[1]-A[1]), n=q.n; return `<path d="M${A[0]} ${A[1]}L${A[0]+n[0]*w} ${A[1]+n[1]*w}A${w} ${w} 0 0 ${n[0]*q.u[1]-n[1]*q.u[0]>0?1:0} ${B[0]} ${B[1]}" fill="none" stroke="${c}" stroke-width="1.4"/>`; })()}</g>`; })); }
   if(LV.hovSeg&&LV.tool==="pick"){ const A=toS(...LV.hovSeg[0]), B=toS(...LV.hovSeg[1]); g+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#d6336c" stroke-width="5" stroke-linecap="round" opacity=".7" pointer-events="none"/>`; }
   // selected room: edge lengths (click to type) and handles
   const sr=win?lvSelRoom():null;
@@ -1330,11 +1396,37 @@ function snapEdge(a,b,nx,ny,s){ const L=curLevel(), d=dxfOf(L); if(!d) return {s
 function svgXY(e){ const r=$("lvSvg").getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; }
 function hitRoom(u){ const L=curLevel(); let best=-1,ba=1e18; levelRooms(L).forEach(([r,i])=>{ if(inPoly(u[0],u[1],r.poly)){ const a=polyArea(r.poly); if(a<ba){ba=a;best=i;} } }); return best; }
 function hitVoid(u){ const v=voidsOf(curLevel()).find(v=>inPoly(u[0],u[1],v.poly)); return v?v.id:null; }
-function hitWall(u){ const L=curLevel(), R=7/LV.s; let best=null, bd=R;
-  levelRooms(L).forEach(([r,i])=>(r.walls||[]).forEach((w,j)=>{ if(!w.pick||!w.line) return; const [a,b]=w.line, ex=b[0]-a[0], ey=b[1]-a[1], l2=ex*ex+ey*ey||1; let t=((u[0]-a[0])*ex+(u[1]-a[1])*ey)/l2; t=Math.max(0,Math.min(1,t));
-    const d=Math.hypot(u[0]-a[0]-ex*t,u[1]-a[1]-ey*t); if(d<bd){ bd=d; best={i,j}; } })); return best; }
+/* lines on the drawing: external walls, picked walls and partitions of the outlined rooms */
+function segsOf(L){ return levelRooms(L).flatMap(([r,i])=>["walls","parts"].flatMap(t=>(r[t]||[]).map((x,j)=>({r,i,t,j,x})).filter(s=>s.x.line))); }
+const segMid=x=>[(x.line[0][0]+x.line[1][0])/2,(x.line[0][1]+x.line[1][1])/2];
+function segAt(x,u){ const [a,b]=x.line, ex=b[0]-a[0], ey=b[1]-a[1], l=Math.hypot(ex,ey)||1; let t=((u[0]-a[0])*ex+(u[1]-a[1])*ey)/l; t=Math.max(0,Math.min(l,t)); return {t,d:Math.hypot(u[0]-a[0]-ex/l*t,u[1]-a[1]-ey/l*t),l}; }
+function hitSeg(u,px){ let best=null, bd=(px||7)/LV.s; const inr=hitRoom(u); segsOf(curLevel()).forEach(s=>{ const d=segAt(s.x,u).d+(s.i===inr?0:1e-4); if(d<bd){ bd=d; best=s; } }); return best; }
+function selSeg(){ const w=LV.selWall, L=curLevel(); if(!w||!L) return null; let best=null, bd=1e9; segsOf(L).forEach(s=>{ if(s.r.id!==w.id) return; const d=segAt(s.x,w.m).d+Math.hypot(segMid(s.x)[0]-w.m[0],segMid(s.x)[1]-w.m[1])*0.01; if(d<bd){ bd=d; best=s; } }); return best; }
+function segPick(s,op){ LV.selWall={id:s.r.id,m:segMid(s.x)}; LV.sel=s.i; S.ui.sel=s.i; LV.selVoid=null; LV.selOp=op||null; }
+function hitWall(u){ const s=hitSeg(u); return s&&s.x.pick?s:null; }
+function opPos(x,o){ const [a,b]=x.line, l=Math.hypot(b[0]-a[0],b[1]-a[1])||1, u=[(b[0]-a[0])/l,(b[1]-a[1])/l], t=Math.max(0,Math.min(l,num(o.t,l/2))); return {p:[a[0]+u[0]*t,a[1]+u[1]*t],u,n:[-u[1],u[0]]}; }
+function opFit(x,o,t){ const l=segAt(x,x.line[0]).l, h=Math.min(l/2,num(o.w,1)*Math.max(1,num(o.q,1))/2); return +Math.max(h,Math.min(l-h,t)).toFixed(3); }
+function hitOp(u){ let r=null; segsOf(curLevel()).forEach(s=>opsOf(s.x).forEach(o=>{ const q=opPos(s.x,o), dx=u[0]-q.p[0], dy=u[1]-q.p[1]; if(Math.abs(dx*q.u[0]+dy*q.u[1])<=Math.max(num(o.w,1)*Math.max(1,num(o.q,1))/2,5/LV.s)&&Math.abs(dx*q.n[0]+dy*q.n[1])<8/LV.s) r={s,o}; })); return r; }
+/* a partition is one wall seen from two rooms: keep type and openings of the other side equal */
+function syncSeg(r,x){ if(!x||!x.line||!x.adj) return; const o=S.rooms.find(q=>q.no===x.adj); if(!o) return; const m=segMid(x); let tw=null, bd=1.2; (o.parts||[]).forEach(y=>{ if(!y.line||y.adj!==r.no) return; const d=segAt(y,m).d; if(d<bd){ bd=d; tw=y; } }); if(!tw) return;
+  tw.cons=x.cons||""; tw.U=x.U==null?"":x.U; tw.ops=opsOf(x).map(p=>Object.assign({},p,{t:+segAt(tw,opPos(x,p).p).t.toFixed(3)})); }
+function segPanel(){ const s=selSeg(); if(!s) return ""; const {r,x,t}=s, q=`rooms.${s.i}.${t}.${s.j}`, ext=t==="walls", c=ext?consById(x.cons||rv(r,"wallCons","")):partConsOf(r,x), df=consById(rv(r,ext?"wallCons":"partCons",""));
+  const adjO=[["","—"],...S.rooms.filter(o=>o!==r).map(o=>[o.no,o.no+" · "+(o.name||"")])], fb=(l,h)=>`<label class="f"><span>${l}</span>${h}</label>`;
+  return sec(`${ext?"External wall":"Partition"} · room ${esc(r.no)}`,`<div class="kv n2">
+    ${x.pick?fb("Type","<b>External (picked DXF line)</b>"):fb("Type",`<select data-a2="segType"><option value="ext"${ext?" selected":""}>External wall — sun + conduction</option><option value="int"${ext?"":" selected"}>Partition — conduction only</option></select>`)}
+    ${fb(ext?"Direction":"Other side",ext?`<b>${dirName(num(x.dir,0))} (${Math.round(num(x.dir,0))}°)</b>`:`<b>${x.adj?"Room "+esc(x.adj):"unlisted space"}</b>`)}
+    ${fb("Length × height",`<b>${f1(num(x.len),2)} × ${f1(num(x.hgt),2)} m = ${f1(num(x.len)*num(x.hgt),1)} m²</b>`)}${fb("U-value",`<b>${(ext?consU(c):partU(r,x)).toFixed(3)} W/m²K</b>`)}</div>
+    ${fi("Wall material (construction)",q+".cons",{cls:"wide",opts:consOpts(ext?"wall":["part","wall","glass"],df?`(room / template) ${df.code||""} — U ${consU(df).toFixed(3)}`:"(not set)")})}
+    ${ext?"":`<div class="kv n2">${fi("Temperature on the other side",q+".mode",{opts:[["room","Room on the other side"],["fixed","Fixed"],["oadb","Hourly outdoor DB"],["oadbOff","Outdoor DB − offset"]]})}${x.mode==="room"?fi("Room",q+".adj",{opts:adjO}):x.mode==="fixed"?fi("Fixed",q+".t",{n:1,unit:"°C"}):x.mode==="oadbOff"?fi("Offset",q+".off",{n:1,unit:"K",ph:3}):""}</div>`}
+    <div class="rowbar" style="margin:8px 0 4px"><span class="hint">Same material for:</span><button class="btn sm" data-a="segAll" data-w="room">this room</button>${ext?`<button class="btn sm" data-a="segAll" data-w="dir">${dirName(num(x.dir,0))} walls of the level</button>`:""}<button class="btn sm" data-a="segAll" data-w="level">whole level</button></div>
+    <div class="rowbar" style="margin:8px 0 4px"><b>Doors & windows</b><span class="sp"></span><button class="btn sm" data-a="opAdd" data-p="rooms.${s.i}.${t}" data-j="${s.j}" data-k="door">+ Door</button><button class="btn sm" data-a="opAdd" data-p="rooms.${s.i}.${t}" data-j="${s.j}" data-k="win">+ Window</button></div>
+    ${opsOf(x).length?`<div class="tb" style="max-height:none"><table class="gr ed"><thead>${OPH()}</thead><tbody>${opsRows(q,x,r)}</tbody></table></div>`:""}`); }
+const dupFFL=L=>S.levels.some(l=>l!==L&&num(l.ffl,0)===num(L.ffl,0))?`<p class="warn">Another level has the same FFL (${f1(num(L.ffl,0),2)} m): roofs and ceilings cannot be told apart. Enter the FFL of each level.</p>`:"";
+document.addEventListener("change",e=>{ if(!e.target.dataset||e.target.dataset.a2!=="segType") return; const s=selSeg(); if(!s) return; s.x.force=e.target.value; genLevel(curLevel()); dirty(); save(); renderTab(); });
+ACT.segAll=b=>{ const s=selSeg(); if(!s) return; const w=b.dataset.w, ext=s.t==="walls"; let n=0; segsOf(curLevel()).forEach(q=>{ if(q.t!==s.t||(w==="room"&&q.i!==s.i)||(w==="dir"&&dirName(num(q.x.dir,0))!==dirName(num(s.x.dir,0)))) return; q.x.cons=s.x.cons||""; if(!ext){ q.x.U=s.x.U==null?"":s.x.U; syncSeg(q.r,q.x); } n++; }); dirty(); save(); renderTab(); toast(n+(ext?" external walls":" partitions")+" set"); };
+ACT.lvAuto=()=>{ S.ui.lvAuto=S.ui.lvAuto===0?1:0; if(S.ui.lvAuto) autoGen(); dirty(); save(); renderTab(); };
 function setRoomPoly(i,pts){ const r=S.rooms[i]; r.poly=pts.map(q=>[rd(q[0]),rd(q[1])]); const m=minRect(r.poly); r.area=+polyArea(r.poly).toFixed(2); r.L=+m.L.toFixed(2); r.W=+m.W.toFixed(2); dirty(); save(); }
-function lvSelect(i){ LV.sel=i; LV.selVoid=null; LV.selWall=null; if(i>=0) S.ui.sel=i; save(); renderTab(); }
+function lvSelect(i){ LV.sel=i; LV.selVoid=LV.selWall=LV.selOp=null; if(i>=0) S.ui.sel=i; save(); renderTab(); }
 function lvBind(){
   const svg=$("lvSvg"); if(!svg||svg.__b) return; svg.__b=1; lvDraw(); lvBind2(svg);
   svg.addEventListener("wheel",e=>{ e.preventDefault(); const [mx,my]=svgXY(e), u=toU(mx,my), f=e.deltaY<0?1.15:1/1.15; LV.s*=f; LV.ox=mx-u[0]*LV.s; LV.oy=my-u[1]*LV.s; dimClose(); lvDraw(); },{passive:false});
@@ -1344,12 +1436,14 @@ function lvBind(){
     if(e.target.classList&&e.target.classList.contains("dimt")&&LV.tool==="select"){ e.preventDefault(); dimOpen(+e.target.dataset.k,e.target); return; }
     if(hd&&LV.tool==="select"&&lvSelRoom()){ LV.drag={i:LV.sel,h:hd.dataset.h,k:+hd.dataset.k,u0:u,pts0:S.rooms[LV.sel].poly.map(q=>q.slice())}; return; }
     if(LV.tool==="rect"){ LV.rect=[snapPt(u),snapPt(u)]; return; }
-    if(LV.tool==="select"){ const w=hitWall(u); if(w){ LV.selWall=w; LV.sel=-1; LV.selVoid=null; renderTab(); return; }
+    if(LV.tool==="door"||LV.tool==="win"){ const s=hitSeg(u,14); if(!s){ toast("Click on a wall or partition line"); return; } const o=defOp(LV.tool); o.t=opFit(s.x,o,segAt(s.x,u).t); (s.x.ops||(s.x.ops=[])).push(o); if(s.t==="parts") syncSeg(s.r,s.x); segPick(s,o.id); dirty(); save(); renderTab(); return; }
+    if(LV.tool==="select"){ const ho=hitOp(u); if(ho){ segPick(ho.s,ho.o.id); LV.opDrag={s:ho.s,o:ho.o,m:0}; renderTab(); return; } const w=hitSeg(u); if(w){ segPick(w); save(); renderTab(); return; }
       const i=hitRoom(u); if(i>=0){ lvSelect(i); return; } const v=hitVoid(u); if(v){ LV.sel=-1; LV.selWall=null; LV.selVoid=v; renderTab(); return; }
       if(LV.sel>=0||LV.selVoid||LV.selWall) lvSelect(-1); }
   });
   svg.addEventListener("mousemove",e=>{ const [mx,my]=svgXY(e), u=toU(mx,my);
     if(LV.pan){ LV.ox=LV.pan[2]+mx-LV.pan[0]; LV.oy=LV.pan[3]+my-LV.pan[1]; lvDraw(); return; }
+    if(LV.opDrag){ const d=LV.opDrag; d.o.t=opFit(d.s.x,d.o,segAt(d.s.x,u).t); d.m=1; lvDraw(); return; }
     if(LV.drag){ const d=LV.drag, p=d.pts0.map(q=>q.slice()), n=p.length, dx=u[0]-d.u0[0], dy=u[1]-d.u0[1];
       if(d.h==="c"){ p[d.k]=snapPt([d.pts0[d.k][0]+dx,d.pts0[d.k][1]+dy],e.shiftKey); }
       else { const a=p[d.k], b=p[(d.k+1)%n], ex=b[0]-a[0], ey=b[1]-a[1], l=Math.hypot(ex,ey)||1, nx=-ey/l, ny=ex/l; const sn=snapEdge(a,b,nx,ny,dx*nx+dy*ny), s=sn.s;
@@ -1367,7 +1461,8 @@ function lvBind(){
   }
 window.addEventListener("mouseup",()=>{ if(!$("lvSvg")) return;
     if(LV.pan){ LV.pan=null; return; }
-    if(LV.drag){ if(LV.drag.pts) setRoomPoly(LV.drag.i,LV.drag.pts); LV.drag=null; LV.label=null; LV.snap=null; renderTab(); return; }
+    if(LV.opDrag){ const d=LV.opDrag; LV.opDrag=null; if(d.m){ if(d.s.t==="parts") syncSeg(d.s.r,d.s.x); save(); renderTab(); } return; }
+    if(LV.drag){ if(LV.drag.pts){ setRoomPoly(LV.drag.i,LV.drag.pts); autoGen(); } LV.drag=null; LV.label=null; LV.snap=null; renderTab(); return; }
     if(LV.rect){ const [a,b]=LV.rect; LV.rect=null; LV.label=null; LV.snap=null; if(Math.abs(b[0]-a[0])<0.05||Math.abs(b[1]-a[1])<0.05){ lvDraw(); return; }
       const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]); newOutline([[x0,y0],[x1,y0],[x1,y1],[x0,y1]]); }
 });
@@ -1397,26 +1492,27 @@ function dimClose(){ const x=$("lvDim"); if(x) x.remove(); LV.dim=null; }
 function setEdgeLen(k,v){ const i=LV.sel, p=S.rooms[i].poly.map(q=>q.slice()), n=p.length; const a=p[k], b=p[(k+1)%n], l=Math.hypot(b[0]-a[0],b[1]-a[1]); if(!(l>0)) return;
   const ux=(b[0]-a[0])/l, uy=(b[1]-a[1])/l, dl=v-l; // the end of this edge and the next corner move along the edge: the opposite edge of a rectangle follows
   const j1=(k+1)%n, j2=(k+2)%n; p[j1]=[rd(p[j1][0]+ux*dl),rd(p[j1][1]+uy*dl)]; if(n===4) p[j2]=[rd(p[j2][0]+ux*dl),rd(p[j2][1]+uy*dl)];
-  setRoomPoly(i,p); renderTab(); }
+  setRoomPoly(i,p); autoGen(); renderTab(); }
 document.addEventListener("keydown",e=>{ if(!$("lvSvg")||!inWin()) return; const tag=document.activeElement&&document.activeElement.tagName;
   if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA") return;
   if(e.key==="Backspace"&&LV.tmp.length){ e.preventDefault(); LV.tmp.pop(); lvDraw(); return; }
-  if(e.key==="Escape"){ e.preventDefault(); if(LV.tmp.length||LV.rect){ LV.tmp=[]; LV.rect=null; LV.label=null; lvDraw(); return; } if(LV.tool!=="select"){ LV.tool="select"; LV.hovSeg=null; renderTab(); return; } if(LV.sel>=0||LV.selVoid||LV.selWall) lvSelect(-1); return; }
+  if(e.key==="Escape"){ e.preventDefault(); if(LV.tmp.length||LV.rect){ LV.tmp=[]; LV.rect=null; LV.label=null; lvDraw(); return; } if(LV.tool!=="select"){ LV.tool="select"; LV.hovSeg=null; renderTab(); return; } if(LV.selOp){ LV.selOp=null; renderTab(); return; } if(LV.sel>=0||LV.selVoid||LV.selWall) lvSelect(-1); return; }
   if(e.key==="Delete"||(e.key==="Backspace"&&(LV.sel>=0||LV.selVoid||LV.selWall))){ e.preventDefault(); ACT.lvDel(); } });
 function finishPoly(){ const pts=LV.tmp.slice(); LV.tmp=[]; LV.label=null; LV.snap=null;
-  if(LV.tool==="void"){ const L=curLevel(); const owner=prompt("Void belongs to which room (Room ID of the room below that is open through this level)?",""); if(owner!=null){ (S.voids||(S.voids=[])).push({id:uid(),level:L.id,room:owner.trim(),poly:pts}); dirty(); save(); } renderTab(); return; }
+  if(LV.tool==="void"){ const L=curLevel(); const owner=prompt("Void belongs to which room (Room ID of the room below that is open through this level)?",""); if(owner!=null){ (S.voids||(S.voids=[])).push({id:uid(),level:L.id,room:owner.trim(),poly:pts}); autoGen(); dirty(); save(); } renderTab(); return; }
   newOutline(pts); }
 function newOutline(pts){ const L=curLevel(); let i=LV.sel; const r=S.rooms[i];
   if(!(r&&r.level===L.id&&!(r.poly&&r.poly.length>2))){ S.rooms.push({id:uid(),no:"R"+(S.rooms.length+1),name:"New room",level:L.id,tmpl:S.tmpl[0]?S.tmpl[0].id:"",H:num(L.h,3),walls:[],roofs:[],parts:[],floors:[]}); i=S.rooms.length-1; }
-  setRoomPoly(i,pts); lvSelect(i); }
+  setRoomPoly(i,pts); autoGen(); lvSelect(i); }
 /* delete: room (with its data), outline only, void, picked wall */
-ACT.lvDel=()=>{ if(LV.selWall){ const {i,j}=LV.selWall; S.rooms[i].walls.splice(j,1); LV.selWall=null; dirty(); save(); renderTab(); return; }
-  if(LV.selVoid){ S.voids=(S.voids||[]).filter(v=>v.id!==LV.selVoid); LV.selVoid=null; dirty(); save(); renderTab(); return; }
+ACT.lvDel=()=>{ if(LV.selWall){ const s=selSeg(); if(s&&LV.selOp){ s.x.ops=opsOf(s.x).filter(o=>o.id!==LV.selOp); LV.selOp=null; if(s.t==="parts") syncSeg(s.r,s.x); }
+    else if(s&&s.x.pick){ s.r.walls.splice(s.j,1); LV.selWall=null; autoGen(); } else { toast("This wall follows the room outline: change the outline, or its type at right"); return; } dirty(); save(); renderTab(); return; }
+  if(LV.selVoid){ S.voids=(S.voids||[]).filter(v=>v.id!==LV.selVoid); LV.selVoid=null; autoGen(); dirty(); save(); renderTab(); return; }
   if(LV.sel>=0) ACT.lvDelRoom({dataset:{i:LV.sel}}); };
 ACT.lvDelRoom=b=>{ const i=+b.dataset.i, r=S.rooms[i]; if(!r) return; if(!confirm(`Delete room ${r.no} “${r.name}” and all its data?\n\nTo keep the room and remove only its outline, use “Remove outline”.`)) return;
-  S.rooms.splice(i,1); (S.equip||[]).forEach(e=>{ if(e.room===r.no) e.room=""; }); LV.sel=-1; S.ui.sel=Math.max(0,Math.min(S.ui.sel,S.rooms.length-1)); dirty(); save(); renderTab(); toast(`Room ${r.no} deleted`); };
-ACT.lvClrOutline=()=>{ const r=lvSelRoom(); if(!r) return; delete r.poly; (r.walls||[]).forEach(w=>{ delete w.line; }); r.walls=(r.walls||[]).filter(w=>!w.pick); LV.sel=-1; dirty(); save(); renderTab(); toast(`Outline of ${r.no} removed — its data is kept`); };
-ACT.lvDelWall=b=>{ S.rooms[+b.dataset.i].walls.splice(+b.dataset.j,1); LV.selWall=null; dirty(); save(); renderTab(); };
+  S.rooms.splice(i,1); (S.equip||[]).forEach(e=>{ if(e.room===r.no) e.room=""; }); LV.sel=-1; LV.selWall=LV.selOp=null; S.ui.sel=Math.max(0,Math.min(S.ui.sel,S.rooms.length-1)); autoGen(); dirty(); save(); renderTab(); toast(`Room ${r.no} deleted`); };
+ACT.lvClrOutline=()=>{ const r=lvSelRoom(); if(!r) return; delete r.poly; (r.walls||[]).forEach(w=>{ delete w.line; }); r.walls=(r.walls||[]).filter(w=>!w.pick); (r.parts||[]).forEach(x=>{ delete x.line; }); LV.sel=-1; LV.selWall=LV.selOp=null; autoGen(); dirty(); save(); renderTab(); toast(`Outline of ${r.no} removed — its data is kept`); };
+ACT.lvDelWall=b=>{ S.rooms[+b.dataset.i].walls.splice(+b.dataset.j,1); LV.selWall=LV.selOp=null; autoGen(); dirty(); save(); renderTab(); };
 /* pick line: the straight run of DXF segments through the clicked one (gaps < 2 cm) */
 function chainSeg(L,a,b){ const d=dxfOf(L); const ex=b[0]-a[0], ey=b[1]-a[1], l=Math.hypot(ex,ey)||1, ux=ex/l, uy=ey/l, g=d.segs, iv=[];
   for(let i=0;i+3<g.length;i+=4){ const p=[g[i],g[i+1]], q=[g[i+2],g[i+3]];
@@ -1426,7 +1522,7 @@ function chainSeg(L,a,b){ const d=dxfOf(L); const ex=b[0]-a[0], ey=b[1]-a[1], l=
   while(grow){ grow=false; iv.forEach(([s,e])=>{ if(s<=hi+0.02&&e>hi+1e-6&&e>=lo){ hi=e; grow=true; } if(e>=lo-0.02&&s<lo-1e-6&&s<=hi){ lo=s; grow=true; } }); }
   return [[rd(a[0]+ux*lo),rd(a[1]+uy*lo)],[rd(a[0]+ux*hi),rd(a[1]+uy*hi)]]; }
 function segPolyDist(m,poly){ let bd=1e9; for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length], ex=b[0]-a[0], ey=b[1]-a[1], l2=ex*ex+ey*ey||1; let t=((m[0]-a[0])*ex+(m[1]-a[1])*ey)/l2; t=Math.max(0,Math.min(1,t)); bd=Math.min(bd,Math.hypot(m[0]-a[0]-ex*t,m[1]-a[1]-ey*t)); } return inPoly(m[0],m[1],poly)?0:bd; }
-function pickLine(u){ const L=curLevel(); const hw=hitWall(u); if(hw){ S.rooms[hw.i].walls.splice(hw.j,1); LV.selWall=null; dirty(); save(); renderTab(); toast("Picked wall removed"); return; }
+function pickLine(u){ const L=curLevel(); const hw=hitWall(u); if(hw){ S.rooms[hw.i].walls.splice(hw.j,1); LV.selWall=null; autoGen(); dirty(); save(); renderTab(); toast("Picked wall removed"); return; }
   const ns=dxfNearSeg(L,u,8/LV.s); if(!ns){ toast("No DXF line here"); return; } const ln=chainSeg(L,ns.a,ns.b), len=Math.hypot(ln[1][0]-ln[0][0],ln[1][1]-ln[0][1]);
   if(len<0.1){ toast("Line too short"); return; }
   const ux=(ln[1][0]-ln[0][0])/len, uy=(ln[1][1]-ln[0][1])/len, sr=lvSelRoom();
@@ -1441,7 +1537,7 @@ function pickLine(u){ const L=curLevel(); const hw=hitWall(u); if(hw){ S.rooms[h
     const az=Math.round((Math.atan2(nx,-ny)*180/Math.PI+num(L.north,0)+360)%360), old=(r.walls||[]).find(w=>Math.abs(((num(w.dir,0)-az+540)%360)-180)<10)||{};
     (r.walls||(r.walls=[])).push({pick:1,line:[a,b],dir:az,tilt:90,len:+l.toFixed(2),hgt:+spanHeight(r).toFixed(2),cons:old.cons||"",gby:old.gby||"pct",gpct:old.gpct||0,gU:old.gU,gS:old.gS,gIAC:old.gIAC,aho:old.aho||0.052});
     added.push(`${r.no} ${dirName(az)} ${l.toFixed(2)} m`); });
-  dirty(); save(); renderTab(); toast(added.length?"Wall added: "+added.join(" · "):"Already picked"); }
+  autoGen(); dirty(); save(); renderTab(); toast(added.length?"Wall added: "+added.join(" · "):"Already picked"); }
 ACT.lvTool=b=>{ LV.tool=b.dataset.v; LV.tmp=[]; LV.rect=null; LV.hovSeg=null; renderTab(); };
 ACT.lvFit=()=>{ const L=curLevel(); const pts=[]; const dd=dxfOf(L); if(dd){ const sp=dxfSnapPts(L); for(let i=0;i<sp.length;i+=Math.max(1,Math.floor(sp.length/4000))) pts.push(sp[i]); } levelRooms(L).forEach(([r])=>pts.push(...r.poly)); voidsOf(L).forEach(v=>pts.push(...v.poly));
   const host=$("lvHost"); if(!host) return; if(!pts.length){ LV.s=20; LV.ox=40; LV.oy=40; lvDraw(); return; } const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
@@ -1456,41 +1552,68 @@ function loadPDFjs(){ return window.pdfjsLib?Promise.resolve():new Promise((ok,n
 
 /* ---------- walls & partitions from the layout ---------- */
 function overlap1D(a0,a1,b0,b1){ const lo=Math.max(Math.min(a0,a1),Math.min(b0,b1)), hi=Math.min(Math.max(a0,a1),Math.max(b0,b1)); return Math.max(0,hi-lo); }
-function edgeShared(a,b,poly){ // length of edge a→b lying on any edge of poly (collinear within 5 cm)
-  const ex=b[0]-a[0], ey=b[1]-a[1], l=Math.hypot(ex,ey)||1, ux=ex/l, uy=ey/l; let s=0;
-  for(let i=0;i<poly.length;i++){ const c=poly[i], d=poly[(i+1)%poly.length];
-    const dc=Math.abs((c[0]-a[0])*uy-(c[1]-a[1])*ux), dd=Math.abs((d[0]-a[0])*uy-(d[1]-a[1])*ux); if(dc>0.05||dd>0.05) continue;
-    const pc=(c[0]-a[0])*ux+(c[1]-a[1])*uy, pd=(d[0]-a[0])*ux+(d[1]-a[1])*uy; s+=overlap1D(0,l,pc,pd); }
-  return s; }
+/* parts of the edge a→b (outward normal n) that face an edge of another outline across at most a wall thickness */
+function facing(a,b,n,poly,gap){ const l=Math.hypot(b[0]-a[0],b[1]-a[1]), u=[(b[0]-a[0])/l,(b[1]-a[1])/l], out=[];
+  for(let i=0;i<poly.length;i++){ const c=poly[i], d=poly[(i+1)%poly.length], cx=d[0]-c[0], cy=d[1]-c[1], cl=Math.hypot(cx,cy); if(cl<0.02||Math.abs((cx*u[1]-cy*u[0])/cl)>0.06) continue;
+    const o=((c[0]+d[0])/2-a[0])*n[0]+((c[1]+d[1])/2-a[1])*n[1]; if(o<-0.3||o>gap) continue;
+    const pc=(c[0]-a[0])*u[0]+(c[1]-a[1])*u[1], pd=(d[0]-a[0])*u[0]+(d[1]-a[1])*u[1], lo=Math.max(0,Math.min(pc,pd)), hi=Math.min(l,Math.max(pc,pd)); if(hi-lo<0.05) continue;
+    const m=(lo+hi)/2, k=o+0.07; if(!inPoly(a[0]+u[0]*m+n[0]*k,a[1]+u[1]*m+n[1]*k,poly)) continue; out.push({lo,hi,o}); }
+  return out; }
 function spanHeight(r){ const L=levelOf(r); if(!r.spansTo) return num(r.H,num(L.h,3)); const T=S.levels.find(l=>l.id===r.spansTo); return T?num(T.ffl,0)+num(T.h,3)-num(L.ffl,0):num(r.H,3); }
-function genLevel(L){
-  // voids for rooms that span upwards
+/* rows typed by hand are never replaced silently */
+function handRows(r){ const env=r.env||(r.walls||[]).some(w=>w.auto); return {w:!env&&((r.walls||[]).some(w=>!w.auto&&!w.pick)||(r.parts||[]).some(x=>!x.auto&&x.kind!=="ceil")),r:(r.roofs||[]).some(x=>!x.auto)||(r.parts||[]).some(x=>!x.auto&&x.kind==="ceil"),f:(r.floors||[]).some(x=>!x.auto)}; }
+/* what lies over / under a room: share of its area by room of level N (points of a grid, gaps of a wall thickness count as covered) */
+function coverOf(r,L,N){ const sh=(p,l)=>p.map(q=>[q[0]+num(l.dx,0),q[1]+num(l.dy,0)]), A=polyArea(r.poly), P=sh(r.poly,L), bb=bbOf(P);
+  const O=[...levelRooms(N).filter(([o])=>o!==r).map(([o])=>({no:o.no,p:sh(o.poly,N)})),...voidsOf(N).filter(v=>v.room!==r.no).map(v=>({no:v.room,p:sh(v.poly,N)}))].map(o=>Object.assign(o,{b:bbOf(o.p)}));
+  if(!O.length) return {by:[],rest:A,unknown:S.rooms.some(o=>o.level===N.id)};
+  const n=48, dx=(bb[2]-bb[0])/n, dy=(bb[3]-bb[1])/n, c={}; let tot=0, rest=0;
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const x=bb[0]+(i+.5)*dx, y=bb[1]+(j+.5)*dy; if(!inPoly(x,y,P)) continue; tot++; let hit=null, hd=0.26;
+    for(const o of O){ if(x<o.b[0]-.26||x>o.b[2]+.26||y<o.b[1]-.26||y>o.b[3]+.26) continue; const d=segPolyDist([x,y],o.p); if(d<hd){ hd=d; hit=o; if(!d) break; } } if(hit) c[hit.no]=(c[hit.no]||0)+1; else rest++; }
+  if(rest<tot*0.03) rest=0; const by=Object.entries(c).filter(([k,v])=>v>=tot*0.03), s=by.reduce((a,x)=>a+x[1],0)+rest||1; return {by:by.map(([no,v])=>({no,a:+(A*v/s).toFixed(2)})),rest:+(A*rest/s).toFixed(2),unknown:false}; }
+/* external walls, roofs, partitions, ceilings and floors of the outlined rooms of one level */
+function genLevel(L,replace){
   S.voids=(S.voids||[]).filter(v=>!v.auto);
   S.rooms.forEach(r=>{ if(!r.spansTo||!r.poly) return; const lo=num(levelOf(r).ffl,0), hi=num((S.levels.find(l=>l.id===r.spansTo)||{}).ffl,0);
-    S.levels.filter(l=>num(l.ffl,0)>lo&&num(l.ffl,0)<=hi&&l.id!==r.level).forEach(l=>S.voids.push({id:uid(),level:l.id,room:r.no,poly:r.poly.map(q=>q.slice()),auto:1})); });
-  let n=0;
-  levelRooms(L).forEach(([r,i])=>{
-    const p=r.poly, cw=polySigned(p)>0, H=spanHeight(r), old=r.walls||[], picked=old.filter(w=>w.pick&&w.line), nw=[], parts=(r.parts||[]).filter(x=>!x.auto);
-    const others=levelRooms(L).filter(([o,j])=>j!==i), vs=voidsOf(L);
-    for(let k=0;k<p.length;k++){ const a=p[k], b=p[(k+1)%p.length], len=Math.hypot(b[0]-a[0],b[1]-a[1]); if(len<0.01) continue;
-      let shared=0;
-      others.forEach(([o])=>{ const s=edgeShared(a,b,o.poly); if(s>0.01){ shared+=s; parts.push({auto:1,area:+(s*Math.min(H,spanHeight(o))).toFixed(2),U:num(rv(r,"partU",1.72),1.72),mode:"fixed",t:num(rv(o,"Tc",24),24),tw:num(rv(o,"Th",20),20),adj:o.no}); } });
-      vs.forEach(v=>{ if(v.room===r.no) return; const s=edgeShared(a,b,v.poly); if(s>0.01){ shared+=s; const o=S.rooms.find(x=>x.no===v.room)||{}; parts.push({auto:1,area:+(s*H).toFixed(2),U:1.72,mode:"fixed",t:num(rv(o,"Tc",24),24),tw:num(rv(o,"Th",20),20),adj:v.room}); } });
-      // edges already covered by walls picked from the DXF lines (parallel, within 0.6 m)
-      const ux=(b[0]-a[0])/len, uy=(b[1]-a[1])/len; let cov=0;
-      picked.forEach(w=>{ const [c,d]=w.line; if(Math.abs((c[0]-a[0])*uy-(c[1]-a[1])*ux)>0.6||Math.abs((d[0]-a[0])*uy-(d[1]-a[1])*ux)>0.6) return;
-        cov+=overlap1D(0,len,(c[0]-a[0])*ux+(c[1]-a[1])*uy,(d[0]-a[0])*ux+(d[1]-a[1])*uy); });
-      const ext=len-shared-Math.min(cov,len); if(ext<0.05) continue;
-      // outward normal (drawing y points down) → azimuth clockwise from north
-      const ex=(b[0]-a[0])/len, ey=(b[1]-a[1])/len, mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2; let nx=ey, ny=-ex; if(inPoly(mx+nx*0.05,my+ny*0.05,p)){ nx=-nx; ny=-ny; }
-      let az=(Math.atan2(nx,-ny)*180/Math.PI+num(L.north,0)+360)%360;
-      const keep=old.find(w=>Math.abs(((num(w.dir,0)-az+540)%360)-180)<10)||{};
-      nw.push({auto:1,dir:Math.round(az),tilt:90,len:+ext.toFixed(2),hgt:+H.toFixed(2),cons:keep.cons||"",gby:keep.gby||"pct",gpct:keep.gpct||0,gU:keep.gU,gS:keep.gS,gIAC:keep.gIAC,aho:keep.aho||0.052}); n++; }
-    r.walls=[...picked,...nw]; r.parts=parts; r.H=+H.toFixed(2);
+    S.levels.filter(l=>num(l.ffl,0)>lo&&num(l.ffl,0)<=hi&&l.id!==r.level).forEach(l=>S.voids.push({id:uid(),level:l.id,room:r.no,poly:r.poly.map(q=>[rd(q[0]+num(levelOf(r).dx,0)-num(l.dx,0)),rd(q[1]+num(levelOf(r).dy,0)-num(l.dy,0))]),auto:1})); });
+  const gap=num(L.gap,0.5), RS=levelRooms(L), vs=voidsOf(L), ord=lvOrder(), ff=l=>num(l.ffl,0); let n=0;
+  RS.forEach(([r,i])=>{ const hd=handRows(r), p=r.poly, H=spanHeight(r), A=+polyArea(p).toFixed(2);
+    if(replace){ if(hd.w){ r.walls=(r.walls||[]).map(w=>w.auto||w.pick?w:Object.assign(w,{old:1})); r.parts=(r.parts||[]).filter(x=>x.auto||x.kind==="ceil"); } if(hd.r){ r.roofs=[]; r.parts=(r.parts||[]).filter(x=>x.auto||x.kind!=="ceil"); } if(hd.f) r.floors=[]; hd.w=hd.r=hd.f=false; }
+    const oW=r.walls||[], oP=r.parts||[], drawn=[...oW,...oP].filter(x=>x.line&&!x.pick), used=new Set(), picked=oW.filter(w=>w.pick&&w.line);
+    let sides=oP.filter(x=>x.auto&&x.kind!=="ceil"), walls=oW;
+    if(!hd.w){ const nw=[], np=[]; r.env=1;
+      const others=[...RS.filter(([o,j])=>j!==i).map(([o])=>({no:o.no,p:o.poly,h:spanHeight(o)})),...vs.filter(v=>v.room!==r.no).map(v=>({no:v.room,p:v.poly,h:H}))];
+      for(let k=0;k<p.length;k++){ const a=p[k], b=p[(k+1)%p.length], len=Math.hypot(b[0]-a[0],b[1]-a[1]); if(len<0.05) continue; const u=[(b[0]-a[0])/len,(b[1]-a[1])/len], mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2; let nn=[u[1],-u[0]]; if(inPoly(mx+nn[0]*0.05,my+nn[1]*0.05,p)) nn=[-nn[0],-nn[1]];
+        // outward normal (drawing y points down) → azimuth clockwise from north
+        const az=Math.round((Math.atan2(nn[0],-nn[1])*180/Math.PI+num(L.north,0)+720)%360)%360, side=dirName(az);
+        let free=[[0,len]]; const seg=[], take=(lo,hi,tag)=>{ const nf=[]; free.forEach(([x,y])=>{ const s=Math.max(x,lo), e=Math.min(y,hi); if(e-s<0.05){ nf.push([x,y]); return; } if(tag) seg.push(Object.assign({lo:s,hi:e},tag)); if(s-x>1e-6) nf.push([x,s]); if(y-e>1e-6) nf.push([e,y]); }); free=nf; };
+        picked.forEach(w=>{ const [c,d]=w.line; if(Math.abs((c[0]-a[0])*u[1]-(c[1]-a[1])*u[0])>0.6||Math.abs((d[0]-a[0])*u[1]-(d[1]-a[1])*u[0])>0.6) return; const x=(c[0]-a[0])*u[0]+(c[1]-a[1])*u[1], y=(d[0]-a[0])*u[0]+(d[1]-a[1])*u[1]; take(Math.min(x,y),Math.max(x,y),null); });
+        others.flatMap(o=>facing(a,b,nn,o.p,gap).map(f=>Object.assign(f,{adj:o.no,h:o.h}))).sort((x,y)=>x.o-y.o).forEach(f=>take(f.lo,f.hi,{adj:f.adj,h:f.h}));
+        const whole=free.length===1&&free[0][1]-free[0][0]>len-1e-6; free.forEach(([x,y])=>{ if(y-x>=0.35||whole) seg.push({lo:x,hi:y,adj:""}); });   // short rests are wall ends behind a cross wall
+        seg.sort((x,y)=>x.lo-y.lo).forEach(g=>{ const l=g.hi-g.lo, P0=[rd(a[0]+u[0]*g.lo),rd(a[1]+u[1]*g.lo)], P1=[rd(a[0]+u[0]*g.hi),rd(a[1]+u[1]*g.hi)];
+          // settings of the same wall before the change: by position, else by edge number, else (typed rows) by direction
+          let o=null, geo=0, bo=0; drawn.forEach(x=>{ const [c,d]=x.line, q=v=>(v[0]-P0[0])*u[1]-(v[1]-P0[1])*u[0]; if(Math.abs(q(c))>0.3||Math.abs(q(d))>0.3) return; const t=v=>(v[0]-P0[0])*u[0]+(v[1]-P0[1])*u[1], ov=overlap1D(0,l,t(c),t(d)); if(ov>0.5*Math.min(l,num(x.len,l))&&ov>bo){ bo=ov; o=x; geo=1; } });
+          if(!o){ o=drawn.find(x=>x.e===k&&(x.adj||"")===g.adj&&!used.has(x))||null; if(o) used.add(o); }
+          const ops=[]; if(o) opsOf(o).forEach(q=>{ if(geo){ const w=opPos(o,q).p, t=(w[0]-P0[0])*u[0]+(w[1]-P0[1])*u[1]; if(t>-0.2&&t<l+0.2) ops.push(Object.assign({},q,{t:+Math.max(0,Math.min(l,t)).toFixed(3)})); } else ops.push(Object.assign({},q,{t:+Math.min(l,num(q.t,l/2)).toFixed(3)})); });
+          const force=o&&o.force||"", ext=force?force==="ext":!g.adj, base={auto:1,line:[P0,P1],e:k,len:+l.toFixed(2),ops}; if(force) base.force=force;
+          if(ext){ const s=o||oW.find(w=>!w.line&&Math.abs(((num(w.dir,0)-az+540)%360)-180)<10)||{}; const w=Object.assign(base,{dir:az,tilt:90,hgt:+H.toFixed(2),cons:s.cons||"",gby:s.gby||"pct",gpct:s.gpct||0,aho:s.aho||0.052}); ["gw","gh","gq","gU","gS","gIAC"].forEach(f=>{ if(s[f]!=null) w[f]=s[f]; }); nw.push(w); n++; }
+          else { const h=Math.min(H,num(g.h,H)), s=o&&o.mode?o:{}; np.push(Object.assign(base,{kind:"wall",side,hgt:+h.toFixed(2),area:+(l*h).toFixed(2),cons:o?o.cons||"":"",U:s.U==null?"":s.U,adj:s.mode&&s.mode!=="room"?s.adj||g.adj:g.adj,mode:s.mode&&!(s.mode==="room"&&!g.adj)?s.mode:g.adj?"room":"oadbOff",t:s.t,off:s.off==null?3:s.off,tw:s.tw==null?20:s.tw})); } }); }
+      walls=[...picked,...nw]; sides=np; }
+    r.H=+H.toFixed(2);
+    let ceil=oP.filter(x=>x.auto&&x.kind==="ceil");
+    if(!hd.r){ const T=S.levels.find(l=>l.id===r.spansTo)||L, up=ord.find(l=>ff(l)>ff(T)+1e-6), C=up?coverOf(r,L,up):{by:[],rest:A}, kp=no=>ceil.find(x=>(x.adj||"")===no)||{};
+      const mk=(no,a)=>{ const o=kp(no); return Object.assign({auto:1,kind:"ceil",area:a,cons:"",U:"",adj:no,mode:no?"room":"oadbOff",off:3,tw:20},o.cons?{cons:o.cons}:{},o.U!=null&&o.U!==""?{U:o.U}:{},o.mode&&o.mode!=="room"?{mode:o.mode,t:o.t,off:o.off,tw:o.tw}:{}); };
+      ceil=C.by.map(x=>mk(x.no,x.a)); if(C.unknown) ceil.push(mk("",C.rest)); const o=(r.roofs||[]).find(x=>x.auto)||{};
+      r.roofs=C.rest>0&&!C.unknown?[Object.assign({tilt:0,dir:180,aho:0.052,cons:""},o,{auto:1,area:C.rest})]:[]; }
+    r.parts=[...sides,...ceil,...oP.filter(x=>!x.auto)]; r.walls=[...walls,...(hd.w?[]:oW.filter(w=>!w.auto&&!w.pick&&!w.old))];
+    if(!hd.f){ const dn=[...ord].reverse().find(l=>ff(l)<ff(L)-1e-6), of=(r.floors||[]).filter(x=>x.auto), kp=(k,no)=>of.find(x=>x.kind===k&&(x.adj||"")===no)||{}, c=o=>({cons:o.cons||"",U:o.U==null?"":o.U});
+      if(!dn) r.floors=[Object.assign({auto:1,kind:"slab",area:A,perim:+r.walls.reduce((a,w)=>a+num(w.len,0),0).toFixed(2),Fp:num(kp("slab","").Fp,0.86)},c(kp("slab","")))];
+      else { const C=coverOf(r,L,dn); r.floors=[...C.by.map(x=>Object.assign({auto:1,kind:"adj",area:x.a,adj:x.no,mode:"room"},c(kp("adj",x.no)))),...(C.rest>0?[Object.assign({auto:1,kind:"adj",area:C.rest,adj:"",mode:C.unknown?"oadbOff":"oadb",off:3,tw:20},c(kp("adj","")))]:[])]; } }
   });
   return n; }
-ACT.lvGen=()=>{ const L=curLevel(); if(!confirm("Replace the walls of the outlined rooms on this level with walls and partitions generated from the layout? Walls picked from DXF lines and glass settings per direction are kept.")) return; const n=genLevel(L); dirty(); save(); renderTab(); toast(n+" exterior wall segments generated"); };
-ACT.lvGenAll=()=>{ if(!confirm("Generate walls and partitions for every level from the layout?")) return; let n=0; S.levels.forEach(L=>n+=genLevel(L)); dirty(); save(); renderTab(); toast(n+" exterior wall segments generated"); };
+function autoGen(){ if(S.ui.lvAuto===0||!S.rooms.some(r=>r.poly&&r.poly.length>2)) return; S.levels.forEach(L=>genLevel(L)); }
+ACT.lvGenAll=()=>{ const h=S.rooms.filter(r=>r.poly&&r.poly.length>2&&Object.values(handRows(r)).some(Boolean)); let rp=false;
+  if(h.length) rp=confirm(`${h.length} room${h.length>1?"s have":" has"} walls, roofs, partitions or floors typed by hand (${h.slice(0,6).map(r=>r.no).join(", ")}${h.length>6?" …":""}).\n\nOK = replace those rows with what the layout shows\nCancel = keep them and fill in the other rooms only`);
+  let n=0; S.levels.forEach(L=>n+=genLevel(L,rp)); dirty(); save(); renderTab(); toast(`Filled in from the layout: ${n} external walls, plus partitions, roofs, ceilings and floors`); };
 function roomPolyArea(r){ return r.poly&&r.poly.length>2?polyArea(r.poly):NaN; }
 
 /* ---------- Layout view (colour by value) for tab Summary ---------- */
@@ -1539,9 +1662,9 @@ function qcvnCalc(){
   const roof={A:0,cond:0,As:0,sC:0,sS:0,rows:[],sky:[]};
   const fails=[];
   S.rooms.forEach(r=>{
-    wallsOf(r).forEach(w=>{ if(num(w.tilt,90)<60) return; const d=Math.round(num(w.dir,0)/45)*45%360, F=fac[d]; const c=consById(w.cons||rv(r,"wallCons","")); if(!c) return;
-      const U=consU(c), Ag=glassArea(w), Aw=wallArea(w)-Ag, aho=num(w.aho,0.052), TDeq=isFinite(num(Q.ov.tdW))?num(Q.ov.tdW):site.DB+aho*site.E[d]-tin;
-      const gU=num(w.gU,rv(r,"gU",5.8)), gS=num(w.gS,rv(r,"gSHGC",0.6))*num(w.gIAC,1), A=qA(d,Q.pf[d]), gEff=gS/A;
+    wallSurfs(r).forEach(w=>{ if(w.tilt<60||w.A+w.G<=0) return; const d=Math.round(w.dir/45)*45%360, F=fac[d];
+      const U=w.U, Ag=w.G, Aw=w.A, aho=w.aho, TDeq=isFinite(num(Q.ov.tdW))?num(Q.ov.tdW):site.DB+aho*site.E[d]-tin;
+      const gU=w.gU, gS=w.gS*w.gI, A=qA(d,Q.pf[d]), gEff=gS/A;
       F.Aw+=Aw; F.cond+=Aw*U*TDeq; F.Ag+=Ag; F.glassC+=Ag*gU*dT; F.solar+=Ag*gEff*SF(d); F.shgcA+=Ag*gEff;
       F.rows.push({r,Aw,Ag,U,alpha:aho*ho,TDeq,gU,gS,A,gEff}); });
     (r.roofs||[]).forEach(f=>{ const c=consById(f.cons||rv(r,"roofCons","")); if(!c) return; const sk=Math.max(0,num(f.skA,0)), A=Math.max(0,num(f.area,0)-sk), U=consU(c), aho=num(f.aho,0.052);
@@ -1696,7 +1819,7 @@ ACT.dxfImport=()=>{ const L=curLevel(), d=dxfOf(L), det=dxfDetect(d); let nNew=0
   det.forEach(x=>{ let r=dxfMatch(L,x);
     if(!r){ r={id:uid(),no:x.no||("R"+(S.rooms.length+1)),name:x.name,level:L.id,tmpl:S.tmpl[0]?S.tmpl[0].id:"",H:isFinite(x.H)?x.H:num(L.h,3),walls:[],roofs:[],parts:[],floors:[]}; S.rooms.push(r); nNew++; } else nOld++;
     setRoomPoly(S.rooms.indexOf(r),x.pts); if(isFinite(x.H)) r.H=x.H; });
-  dirty(); save(); renderTab(); toast(`${nNew} rooms added, ${nOld} outlines updated — now “Generate walls & partitions from layout”`); };
+  autoGen(); dirty(); save(); renderTab(); toast(`${nNew} rooms added, ${nOld} outlines updated${S.ui.lvAuto===0?"":" — walls, roofs, partitions, ceilings and floors filled in"}`); };
 document.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.a2==="dxfUnit") ACT.dxfUnit(e.target); });
 function dxfLayer(L){ const d=dxfOf(L); if(!d) return ""; let p=""; const s=d.segs;
   for(let i=0;i+3<s.length;i+=4){ const a=toS(s[i],s[i+1]), b=toS(s[i+2],s[i+3]); p+=`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }
@@ -1714,10 +1837,11 @@ function blockProfile(list){ // Σ of the rooms hour by hour (non-coincident pea
   const out=[]; for(let m=0;m<12;m++){ const s=new Array(24).fill(0), l=new Array(24).fill(0);
     list.forEach(R=>{ for(let h=0;h<24;h++){ s[h]+=R.sens[m][h]; l[h]+=R.lat[m][h]; } }); out.push({s,l}); }
   let pk={v:-1e9}; out.forEach((o,m)=>o.s.forEach((v,h)=>{ const tt=v+o.l[h]; if(tt>pk.v) pk={v:tt,m,h}; }));
+  if(list[0]&&list[0].solM!=null) pk.m=list[0].solM;
   return {out,pk};
 }
 function TABLES(){
-  const R=results(), W=S.weather, T=[];
+  const R=results(), W=wxB(), T=[];
   const LVL=R.map(x=>levelOf(x.r));
   T.push({id:"sum",title:["Room cooling load summary","Tổng hợp tải lạnh phòng"],lvl:LVL,tot:1,frz:2,
     cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",24),H("Level","Tầng","","t",9),H("FFL","Cao độ sàn","m","0.00",7),H("Floor area","Diện tích","m²","0.0",9),H("Height","Chiều cao","m","0.00",7),
@@ -1735,6 +1859,11 @@ function TABLES(){
   T.push({id:"brk",title:["Load breakdown at room peak","Phân tích tải tại giờ đỉnh của phòng"],lvl:LVL,tot:1,frz:2,
     cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),H("Peak","Giờ đỉnh","","t",9),...COMP.map(([k,en,vi])=>H(en,vi,"kW","0.00",9)),...LCOMP.map(([k,en,vi])=>H(en+" (latent)",vi+" (ẩn)","kW","0.00",9)),H("Total","Tổng","kW","0.00",9)],
     rows:R.map(x=>{ const c=compAt(x,x.peak.m,x.peak.h); return [x.r.no,x.r.name,`${MN[x.peak.m]} ${x.peak.h+1}:00`,...COMP.map(([k])=>kW(c.s[k])),...LCOMP.map(([k])=>kW(c.l[k])),kW(x.peak.tot)]; })});
+  if(pkOn()){ const a=resOf("wx"), b=resOf("pk"), w=pkW(), o=w.override, ba=blockProfile(a), bb=blockProfile(b), at=p=>`${MN[p.m]} ${p.h+1}:00`;
+    T.splice(1,0,{id:"pkc",title:["Weather data and peak design condition compared","So sánh tải theo thời tiết và theo điều kiện đỉnh"],lvl:LVL,tot:1,frz:2,
+      cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),H("Level","Tầng","","t",9),H("Weather data: total","Theo thời tiết: tổng","kW","0.00",10),H("When","Lúc","","t",9),H("Design condition: total","Điều kiện đỉnh: tổng","kW","0.00",10),H("Sensible","Hiện","kW","0.00",9),H("Latent","Ẩn","kW","0.00",9),H("When","Lúc","","t",9),H("Difference","Chênh lệch","%","0.0",8)],
+      rows:a.map((x,i)=>[x.r.no,x.r.name,levelOf(x.r).name||"",kW(x.peak.tot),at(x.peak),kW(b[i].peak.tot),kW(b[i].peak.sens),kW(b[i].peak.lat),at(b[i].peak),(b[i].peak.tot/Math.max(1e-6,x.peak.tot)-1)*100]),
+      notes:[t(`Peak design condition: ${o.db} °C DB / ${o.wb} °C WB, daily range ${o.dr} / ${o.wbr} K, sun of ${w.solM!=null?MN[w.solM]+" 21":"the worst month of each room"}, internal loads ${w.full?"at 100 % all hours":"by schedule"}. Block peak ${f1(bb.pk.v/1000,1)} kW against ${f1(ba.pk.v/1000,1)} kW from the weather data.`,`Điều kiện đỉnh: ${o.db} °C khô / ${o.wb} °C ướt, biên độ ngày ${o.dr} / ${o.wbr} K, bức xạ ${w.solM!=null?"ngày 21 "+MNV[w.solM]:"của tháng bất lợi nhất từng phòng"}, tải trong ${w.full?"100 % mọi giờ":"theo lịch"}. Đỉnh đồng thời ${f1(bb.pk.v/1000,1)} kW so với ${f1(ba.pk.v/1000,1)} kW theo thời tiết.`)]}); }
   // monthly and hourly for the selection
   const list=selRooms(), B=blockProfile(list), selName=S.ui.room==="all"||S.ui.room==null?t("All rooms (coincident)","Tất cả phòng (đồng thời)"):(list[0].r.no+" "+list[0].r.name);
   T.push({id:"mon",title:["Monthly peak loads — "+selName,"Tải đỉnh theo tháng — "+selName],
@@ -1759,6 +1888,7 @@ function TABLES(){
     cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),...DIRS8.flatMap(([d])=>[H(d+" wall",d+" tường","m²","0.0",7),H(d+" glass",d+" kính","m²","0.0",7)]),H("Roof","Mái","m²","0.0",7),H("Skylight","Cửa trời","m²","0.0",7),H("Partitions","Vách","m²","0.0",7),H("Floors","Sàn","m²","0.0",7),H("Orientation group","Nhóm hướng","","t",9)],
     rows:R.map(x=>[x.r.no,x.r.name,...DIRS8.flatMap(([d])=>[x.byDir[d].wall,x.byDir[d].glass]),x.roofA,x.skyA,x.partA,x.floorA,orientGroup(x)])});
   const used=new Set(); S.rooms.forEach(r=>{ (r.walls||[]).forEach(w=>used.add(w.cons||rv(r,"wallCons",""))); (r.roofs||[]).forEach(f=>used.add(f.cons||rv(r,"roofCons",""))); });
+  S.rooms.forEach(r=>{ [...(r.walls||[]),...(r.parts||[])].forEach(x=>opsOf(x).forEach(o=>used.add(o.cons))); (r.parts||[]).forEach(x=>{ const c=partConsOf(r,x); if(c&&(x.U==null||x.U==="")) used.add(c.id); }); (r.floors||[]).forEach(x=>{ if(x.kind!=="slab") used.add(x.cons||rv(r,"floorCons","")); }); });
   T.push({id:"env",title:["Envelope constructions used","Kết cấu bao che sử dụng"],cols:[H("Code","Mã","","t",10),H("Construction","Kết cấu","","t",50),H("Kind","Loại","","t",8),H("U-factor","Hệ số U","W/m²K","0.000",9),H("CTS","CTS","","t",12),H("Source","Nguồn","","t",28)],
     rows:[...used].filter(Boolean).map(id=>{ const c=consById(id); if(!c) return [id,"(missing)","","","",""]; const ct=consCTS(c); return [c.code||c.id,c.name,c.kind,consU(c),ct?ct.ref:"",c.src||""]; })});
   T.push({id:"sch",title:["Schedules (% of design value)","Lịch vận hành (% giá trị thiết kế)"],cols:[H("Schedule","Lịch","","t",22),...Array.from({length:24},(_,h)=>H(String(h+1),String(h+1),"%","0",4))],rows:S.lib.sched.map(s=>[s.name,...s.v.map(v=>num(v,100))])});
@@ -1805,7 +1935,7 @@ function vResults(){
 }
 function vResults0(){
   const list=selRooms(), B=blockProfile(list), pm=S.ui.month>=0?S.ui.month:B.pk.m;
-  const sel=`<div class="rowbar"><label class="f"><span>Rooms</span><select data-b="ui.room"><option value="all"${S.ui.room==="all"||S.ui.room==null?" selected":""}>All rooms (coincident sum)</option>${S.rooms.map((r,i)=>`<option value="${i}"${String(S.ui.room)===String(i)?" selected":""}>${esc(r.no)} · ${esc(r.name)}</option>`).join("")}</select></label>
+  const sel=`${pkOn()?`<div class="subtabs">${[["wx","Weather data (analysis)"],["pk","Peak design condition (equipment selection)"]].map(([k,l])=>`<button class="stab${basisOf()===k?" on":""}" data-a="sub" data-k="basis" data-v="${k}">${l}</button>`).join("")}</div>`:""}<div class="rowbar"><label class="f"><span>Rooms</span><select data-b="ui.room"><option value="all"${S.ui.room==="all"||S.ui.room==null?" selected":""}>All rooms (coincident sum)</option>${S.rooms.map((r,i)=>`<option value="${i}"${String(S.ui.room)===String(i)?" selected":""}>${esc(r.no)} · ${esc(r.name)}</option>`).join("")}</select></label>
     <label class="f"><span>Day</span><select data-b="ui.month" data-n="1"><option value="-1"${S.ui.month<0?" selected":""}>Hottest day (peak month: ${MN[B.pk.m]})</option>${MN.map((m,i)=>`<option value="${i}"${S.ui.month===i?" selected":""}>${m} 21</option>`).join("")}</select></label>
     <span class="sp"></span><span class="langbar"><button data-a="lang" data-v="en" aria-pressed="${LANG==="en"}">English</button><button data-a="lang" data-v="bi" aria-pressed="${LANG==="bi"}">English / Tiếng Việt</button></span>
     <button class="btn" data-a="xAll" data-f="xlsx">Export all · Excel</button><button class="btn" data-a="xAll" data-f="pdf">Export all · PDF</button></div>`;
@@ -1835,7 +1965,7 @@ function vLib(){
     const lay=grid(p+".layers",[{k:"n",h:"Layer (outside → inside) <span class=\"hint\">▾ pick a material</span>",iw:230,pick:"matOpen"},{k:"t",h:"Thickness",u:"mm",n:1},{k:"rho",h:"Density",u:"kg/m³",n:1},{k:"k",h:"K-value",u:"W/m·K",n:1},{k:"R",h:"R (films, air)",u:"m²K/W",n:1},{k:"_r",h:"R used",u:"m²K/W",calc:l=>layerR(l),d:4},{k:"ref",h:"Reference",iw:220}]);
     const mats=`<select id="matPick">${S.lib.mats.map((m,j)=>`<option value="${j}">${esc(m.n)}${m.k?` — λ ${m.k}`:` — R ${m.R}`}</option>`).join("")}</select>`;
     const ct=consCTS(sel);
-    ed=sec(`Construction builder · ${esc(sel.code||sel.name)}`,`${sel.from?`<p class="hint" style="margin:0 0 8px">Copied from <b>${esc(sel.from)}</b> — adjust the layers below; the rest of the template is kept.</p>`:""}<div class="kv">${fi("Code",p+".code")}${fi("Name",p+".name")}${fi("Description",p+".desc")}${fi("Kind",p+".kind",{opts:[["wall","Wall"],["roof","Roof"],["floor","Floor / slab"],["part","Partition"],["glass","Glazing"]]})}${fi("Outside surface colour",p+".color")}
+    ed=sec(`Construction builder · ${esc(sel.code||sel.name)}`,`${sel.from?`<p class="hint" style="margin:0 0 8px">Copied from <b>${esc(sel.from)}</b> — adjust the layers below; the rest of the template is kept.</p>`:""}<div class="kv">${fi("Code",p+".code")}${fi("Name",p+".name")}${fi("Description",p+".desc")}${fi("Kind",p+".kind",{opts:[["wall","Wall"],["roof","Roof"],["floor","Floor / slab"],["part","Partition"],["door","Door"],["glass","Window / glazing"]]})}${sel.kind==="glass"?fi("SHGC (normal incidence)",p+".shgc",{n:1,ph:"template"}):""}${fi("Outside surface colour",p+".color")}
       ${fi("CTS from ASHRAE",p+".ctsRef",{opts:[["","Nearest by R and mass (auto)"],...DATA.cts.walls.map(w=>["W:"+w.id,"Wall "+w.id+" · U "+w.U]),...DATA.cts.roofs.map(w=>["R:"+w.id,"Roof "+w.id+" · U "+w.U])]})}</div>
       <div class="rowbar" style="margin-top:8px">${mats}<button class="btn sm" data-a="addLayer">+ Layer from library</button><button class="btn sm" data-a="addRow" data-p="${p}.layers" data-tpl='{"n":"New layer","t":10,"rho":1000,"k":0.5,"ref":""}'>+ Blank layer</button>
       <span class="sp"></span><b>U = ${consU(sel).toFixed(4)} W/m²K · R<sub>total</sub> = ${(1/Math.max(1e-9,consU(sel))).toFixed(4)} m²K/W</b>${sel.Uref!=null?` <span class="hint">sample workbook ${(+sel.Uref).toFixed(4)} (Δ ${f1((consU(sel)/sel.Uref-1)*100,2)} %)</span>`:""}</div>${lay}
@@ -1845,15 +1975,16 @@ function vLib(){
 }
 ACT.selCons=b=>{ S.ui.selCons=b.dataset.id; save(); renderTab(); };
 function consUse(){ const u={}; const add=id=>{ if(id) u[id]=(u[id]||0)+1; };
-  S.rooms.forEach(r=>{ (r.walls||[]).forEach(w=>add(w.cons)); (r.roofs||[]).forEach(f=>add(f.cons)); }); S.tmpl.forEach(t=>{ add(t.wallCons); add(t.roofCons); }); return u; }
+  S.rooms.forEach(r=>{ (r.walls||[]).forEach(w=>add(w.cons)); [...(r.roofs||[]),...(r.parts||[]),...(r.floors||[])].forEach(f=>add(f.cons)); [...(r.walls||[]),...(r.parts||[])].forEach(x=>opsOf(x).forEach(o=>add(o.cons))); CKEYS.forEach(k=>add(r[k])); }); S.tmpl.forEach(t=>CKEYS.forEach(k=>add(t[k]))); return u; }
+const CKEYS=["wallCons","roofCons","partCons","floorCons"];
 function ownIdx(){ return S.lib.cons.map((c,i)=>[c,i]).filter(([c])=>!c.ashrae).map(([c,i])=>i); }
 ACT.consMv=b=>{ const ix=ownIdx(), a=S.lib.cons, k=ix.findIndex(i=>a[i].id===b.dataset.id), j=k+ +b.dataset.d; if(k<0||j<0||j>=ix.length) return;
   [a[ix[k]],a[ix[j]]]=[a[ix[j]],a[ix[k]]]; dirty(); save(); renderTab(); };
 ACT.consCp=b=>{ const a=S.lib.cons, i=a.findIndex(c=>c.id===b.dataset.id); if(i<0) return; const c=JSON.parse(JSON.stringify(a[i])); c.id="C-"+uid(); c.code=(c.code||"C")+"-copy"; c.name=c.name+" (copy)"; delete c.Uref;
   a.splice(i+1,0,c); S.ui.selCons=c.id; dirty(); save(); renderTab(); };
 ACT.consDel=b=>{ const a=S.lib.cons, i=a.findIndex(c=>c.id===b.dataset.id); if(i<0) return; const n=consUse()[a[i].id]||0;
-  if(!confirm(`Delete “${a[i].code||a[i].name}”?`+(n?`\n\nIt is used by ${n} wall / roof / template field(s); they will fall back to the template construction.`:""))) return;
-  const id=a[i].id; a.splice(i,1); S.rooms.forEach(r=>{ (r.walls||[]).forEach(w=>{ if(w.cons===id) w.cons=""; }); (r.roofs||[]).forEach(f=>{ if(f.cons===id) f.cons=""; }); }); S.tmpl.forEach(t=>{ if(t.wallCons===id) t.wallCons=""; if(t.roofCons===id) t.roofCons=""; });
+  if(!confirm(`Delete “${a[i].code||a[i].name}”?`+(n?`\n\nIt is used by ${n} surface / room / template field(s); they will fall back to the room or template construction.`:""))) return;
+  const id=a[i].id; a.splice(i,1); S.rooms.forEach(r=>{ (r.walls||[]).forEach(w=>{ if(w.cons===id) w.cons=""; }); [...(r.roofs||[]),...(r.parts||[]),...(r.floors||[]),...[...(r.walls||[]),...(r.parts||[])].flatMap(opsOf)].forEach(f=>{ if(f.cons===id) f.cons=""; }); }); [...S.rooms,...S.tmpl].forEach(t=>CKEYS.forEach(k=>{ if(t[k]===id) t[k]=""; }));
   if(S.ui.selCons===id) S.ui.selCons=""; dirty(); save(); renderTab(); };
 /* templates to copy from: typical Vietnamese constructions, project constructions, ASHRAE Table 16 / 17 */
 const TYPCONS=(()=>{ const F={o:{n:"Outside air film",R:0.04,ref:"ASHRAE Ch.26 Table 10 (F01)"},iv:{n:"Inside air film, vertical",R:0.12,ref:"ASHRAE Ch.26 Table 10 (F02)"},ih:{n:"Inside air film, horizontal",R:0.16,ref:"ASHRAE Ch.26 Table 10 (F03)"}};
@@ -1870,6 +2001,9 @@ const TYPCONS=(()=>{ const F={o:{n:"Outside air film",R:0.04,ref:"ASHRAE Ch.26 T
     ["T-P100RW","Insulated panel, rock wool 100 mm","wall",[F.o,m("Steel sheet",0.5,7850,58),m("Rock wool (bông khoáng)",100,100,0.04),m("Steel sheet",0.5,7850,58),F.iv]],
     ["T-R-MT50","Metal roof + 50 mm glass wool","roof",[F.o,m("Steel roof sheet",0.5,7850,58),m("Glass wool (bông thủy tinh)",50,16,0.04),F.ih]],
     ["T-R-RC","Concrete roof slab 120 mm + XPS 50 mm + screed + tiles","roof",[F.o,m("Ceramic tile",10,2000,1.1),mort(40),m("XPS insulation board",50,35,0.032),m("Reinforced concrete (bê tông cốt thép)",120,2400,1.55),mort(15),F.ih]],
+    ["T-D50","Steel door 50 mm, PU core","door",[F.o,m("Steel sheet",0.8,7850,58),m("Polyurethane foam (PU)",48,40,0.025),m("Steel sheet",0.8,7850,58),F.iv]],
+    ["T-D50F","Steel fire door 50 mm, rock wool core","door",[F.o,m("Steel sheet",1,7850,58),m("Rock wool (bông khoáng)",48,100,0.04),m("Steel sheet",1,7850,58),F.iv]],
+    ["T-D40W","Timber door 40 mm","door",[F.o,m("Timber, across grain (gỗ)",40,550,0.17),F.iv]],
     ["T-G6","Single clear glass 6 mm","glass",[F.o,m("Glass (kính)",6,2500,0.78),F.iv]],
     ["T-G6126","Double glazing 6 + 12 air + 6 mm","glass",[F.o,m("Glass (kính)",6,2500,0.78),{n:"Air space 12 mm",R:0.16,ref:"ASHRAE Ch.26 Table 3 (typical)"},m("Glass (kính)",6,2500,0.78),F.iv]]
   ].map(([code,name,kind,layers])=>({code,name,kind,layers})); })();
@@ -1908,7 +2042,10 @@ ACT.xU=b=>{
    ============================================================ */
 function vMethod(){
   return sec("Method",`<ol class="meth">
-  <li><b>Outdoor design day</b> — hourly DB = design DB − f·DR and WB = MCWB − f·WBR with the Ch.14 Table 6 fractions; design values from the monthly table at the chosen level (0.4 / 2 / 5 %) or the user override.</li>
+  <li><b>Outdoor design day</b> — hourly DB = design DB − f·DR and WB = MCWB − f·WBR with the Ch.14 Table 6 fractions; design values from the monthly table at the chosen level (0.4 / 2 / 5 %).</li>
+  <li><b>Peak design condition</b> — optional second run for equipment selection with a DB / WB typed by hand, used with the sun of all 12 months (or one chosen month); the highest hour counts. The weather-data result is not touched.</li>
+  <li><b>External and internal surfaces</b> — tabs Walls and Roofs: sun + conduction. Partitions, ceilings and floors over other rooms: U·A·(t<sub>other side</sub> − t<sub>room</sub>), no sun. From a layout, an edge that faces another room across at most the wall gap is a partition, the rest is external; a room under another room gets a ceiling, the uncovered part a roof.</li>
+  <li><b>Doors and windows</b> — window: conduction and SHGC like other glass; external door: opaque surface with sun; in a partition: conduction only.</li>
   <li><b>Solar</b> — Ch.14 clear-sky model with monthly τb / τd (STAT file), day 21 of each month, direct + diffuse (Y factor) + ground-reflected on each surface.</li>
   <li><b>Walls and roofs</b> — sol-air temperature (Ch.18 Eq.30), hourly heat input U·A·(t<sub>e</sub> − t<sub>rc</sub>) and conduction time series (Eq.31, Table 16 / 17). Constructions without their own CTS use the nearest ASHRAE construction by total R and mass.</li>
   <li><b>Fenestration</b> — beam × SHGC(θ) × IAC, diffuse and ground-reflected × SHGC<sub>D</sub> × IAC, conduction U·A·Δt. No interior shading: 100 % radiant with solar RTS (Table 20); with shading the radiant part uses nonsolar RTS.</li>
@@ -1926,7 +2063,7 @@ function vMethod(){
    Publish for the other tools
    ============================================================ */
 function publish(){
-  const R=results();
+  const ub=pkOn()&&S.weather.peak.send!=="wx"?"pk":"wx", UW=ub==="pk"?pkW():S.weather, R=resOf(ub);
   const rooms=R.map(x=>({id:x.r.no,name:x.r.name,level:(levelOf(x.r).name||""),ffl:num(levelOf(x.r).ffl,0),area:x.g.A,height:x.g.H,volume:x.g.V,Tset:x.Tc,RHset:x.RH,Theat:x.Th,
     peak:{total:x.peak.tot,sensible:x.peak.sens,latent:x.peak.lat,month:x.peak.m+1,hour:x.peak.h+1},
     sensible:x.peak.sens,latent:x.peak.lat,heating:{total:x.heat.tot,profile:x.heat.prof},
@@ -1935,9 +2072,9 @@ function publish(){
     oa:{ls:x.oa.ls,source:x.oa.src},infiltration:x.Qinf,orientationGroup:orientGroup(x),wallAreaByDir:x.byDir,roofArea:x.roofA,
     equipment:x.eqs.map(e=>({name:e.e.name,kW:e.c.into,up:e.c.up})),layout:{poly:x.r.poly||null,spansTo:x.r.spansTo||"",north:num(levelOf(x.r).north,0)}}));
   const doc={schema:"hvac-spaceload",version:1,savedAt:new Date().toISOString(),source:{app:"App 9 – Space Load",project:S.meta.project||""},
-    project:{station:S.weather.station,lat:S.weather.lat,lon:S.weather.lon,monthlyBasis:S.weather.basis,override:!!(S.weather.override&&S.weather.override.on)},
+    project:{station:S.weather.station,lat:S.weather.lat,lon:S.weather.lon,monthlyBasis:S.weather.basis,override:ub==="pk",loadBasis:ub==="pk"?"Peak design condition":"Weather data"},
     levels:S.levels.map(l=>({name:l.name,ffl:num(l.ffl,0),height:num(l.h,3),north:num(l.north,0)})),voids:(S.voids||[]).map(v=>({level:(S.levels.find(l=>l.id===v.level)||{}).name,room:v.room,poly:v.poly})),
-    weather:{elev:num(S.weather.elev,0),months:MN.map((m,i)=>{ const o=hourlyOut(S.weather,i); return {DB:o.DB.map(v=>+v.toFixed(2)),WB:o.WB.map(v=>+v.toFixed(2)),W:o.Wo.map(v=>+v.toFixed(5))}; }),heatDB:num(S.weather.heatDB,20)},rooms};
+    weather:{elev:num(S.weather.elev,0),months:MN.map((m,i)=>{ const o=hourlyOut(UW,i); return {DB:o.DB.map(v=>+v.toFixed(2)),WB:o.WB.map(v=>+v.toFixed(2)),W:o.Wo.map(v=>+v.toFixed(5))}; }),heatDB:num(S.weather.heatDB,20)},rooms};
   try{ localStorage.setItem("hvac-spaceload-v1",JSON.stringify(doc)); }catch(e){}
 }
 ACT.exportLoads=()=>{ publish(); const d=localStorage.getItem("hvac-spaceload-v1"); const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([d],{type:"application/json"})); a.download=fname("loads")+".spaceload-loads.json"; a.click(); };
@@ -1947,15 +2084,15 @@ ACT.exportLoads=()=>{ publish(); const d=localStorage.getItem("hvac-spaceload-v1
    ============================================================ */
 const TABS=[["weather","1 · Weather",vWeather],["tmpl","2 · Templates",vTemplates],["rooms","3 · Rooms",vRooms],["equip","4 · Equipment & misc loads",vEquip],["results","5 · Summary & Results",vResults],["lib","6 · Project library",vLib],["method","7 · Method",vMethod]];
 function renderTab(){
-  const k=S.ui.tab||"weather"; const v=TABS.find(x=>x[0]===k)||TABS[0];
+  upkeep(); const k=S.ui.tab||"weather"; const v=TABS.find(x=>x[0]===k)||TABS[0];
   $("tabs").innerHTML=TABS.map(([id,l])=>`<button class="tab" role="tab" aria-selected="${id===v[0]}" data-a="tab" data-v="${id}">${l}</button>`).join("");
   const y=window.scrollY; let html=""; try{ html=v[2](); }catch(e){ console.error(e); html=`<div class="warnbox">This view could not be drawn: ${esc(e.message)}</div>`; }
   const same=renderTab.k===v[0], old=same?[...document.querySelectorAll("#view .tb")].map(x=>[x.scrollLeft,x.scrollTop]):[]; renderTab.k=v[0];
   $("view").innerHTML=html; if(same){ const nw=document.querySelectorAll("#view .tb"); if(nw.length===old.length||$("rTab")) nw.forEach((x,i)=>{ if(old[i]&&(nw.length===old.length||i===0)){ x.scrollLeft=old[i][0]; x.scrollTop=old[i][1]; } }); }
   applyFreeze(); document.body.classList.toggle("lvopen",!!$("lvWin")); document.body.classList.toggle("wide",S.ui.tab==="rooms"); window.scrollTo(0,y);
   if($("lvSvg")){ LV.heat=(S.ui.tab==="results"&&S.ui.rv==="heat")?heatCfg():null; lvBind(); if(!LV.fitted){ LV.fitted=1; ACT.lvFit(); } }
-  const R=results(); const B=blockProfile(R);
-  $("sideTiles").innerHTML=`<dl class="props"><dt>Rooms</dt><dd>${R.length}</dd><dt>Floor area</dt><dd>${f1(R.reduce((a,x)=>a+x.g.A,0),0)} m²</dd><dt>Block cooling peak</dt><dd><b>${f1(B.pk.v/1000,1)} kW</b> · ${MN[B.pk.m]} ${B.pk.h+1}:00</dd><dt>Σ room peaks</dt><dd>${f1(R.reduce((a,x)=>a+x.peak.tot,0)/1000,1)} kW</dd><dt>Heating</dt><dd>${f1(R.reduce((a,x)=>a+x.heat.tot,0)/1000,1)} kW</dd><dt>Weather</dt><dd>${esc(S.weather.station||"")}</dd><dt>Monthly basis</dt><dd>${S.weather.override&&S.weather.override.on?"User override":esc(S.weather.basis+" %")}</dd></dl>`;
+  const R=resOf("wx"), B=blockProfile(R), D=pkOn()?blockProfile(resOf("pk")):null;
+  $("sideTiles").innerHTML=`<dl class="props"><dt>Rooms</dt><dd>${R.length}</dd><dt>Floor area</dt><dd>${f1(R.reduce((a,x)=>a+x.g.A,0),0)} m²</dd><dt>Block cooling peak</dt><dd><b>${f1(Math.max(0,B.pk.v)/1000,1)} kW</b> · ${MN[B.pk.m]} ${B.pk.h+1}:00</dd>${D?`<dt>Peak design condition</dt><dd><b>${f1(Math.max(0,D.pk.v)/1000,1)} kW</b></dd>`:""}<dt>Σ room peaks</dt><dd>${f1(R.reduce((a,x)=>a+x.peak.tot,0)/1000,1)} kW</dd><dt>Heating</dt><dd>${f1(R.reduce((a,x)=>a+x.heat.tot,0)/1000,1)} kW</dd><dt>Weather</dt><dd>${esc(S.weather.station||"")}</dd><dt>Monthly basis</dt><dd>${esc(S.weather.basis+" %")}</dd></dl>`;
 }
 /* equipment: picking a coefficient group copies its values */
 document.addEventListener("change",e=>{ const p=e.target.dataset&&e.target.dataset.b; if(!p||!/^equip\.\d+\.group$/.test(p)) return;
@@ -2275,7 +2412,7 @@ function renderAside(){
   <h2 style="margin-top:14px">Results</h2><div id="sideTiles"></div>
   <p class="hint">Room loads only. Systems, outdoor air at the coil and plants are App 10 (AC System) and App 3 (AHU).</p>`;
 }
-load(); S.ui.lvWin=0; renderAside(); renderTab(); try{ if(localStorage.getItem(SKEY)) publish(); }catch(e){ console.error(e); }
+load(); upkeep(); S.ui.lvWin=0; renderAside(); renderTab(); try{ if(localStorage.getItem(SKEY)) publish(); }catch(e){ console.error(e); }
 document.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.b&&e.target.dataset.b.startsWith("meta.")) renderTab(); });
 
 const tt=$("toTop"); const ttUpd=()=>{ const sc=window.scrollY>300||[...document.querySelectorAll(".panel,.tb")].some(e=>e.scrollTop>300); tt.classList.toggle("on",sc); };
