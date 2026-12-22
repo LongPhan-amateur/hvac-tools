@@ -331,6 +331,7 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
     </div>
   </header>
 
+  <div id="slBar" class="hidden" role="status" style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#fdf3df;color:#5c3d00;font-size:14px"></div>
   <div class="layout">
     <aside class="panel" aria-label="AHU and design inputs">
       <div class="drafts">
@@ -2992,12 +2993,12 @@ $("linkBtn").addEventListener("click",()=>{
     <h2>Link rooms</h2>
     <div class="grid3" style="margin:0 0 8px"><div class="field"><label for="lkSrc">Source</label><div class="inp"><select id="lkSrc"><option value="dew"${SRC==="dew"?" selected":""}>Dew point &amp; supply air tool (App 1)</option><option value="sl"${SRC==="sl"?" selected":""}>Space load (App 9)${slD?` · ${slD.rooms.length} rooms`:" · nothing published"}</option></select></div></div>
       ${SRC==="sl"?`<div class="field"><label for="lkDT">Supply air ΔT below the room (App 9 rooms)</label><div class="inp"><input id="lkDT" type="number" min="3" max="20" step="0.5" value="${linkDT()}"><span class="u">K</span></div></div>`:""}</div>
-    ${SRC==="sl"?`<p class="note">Rooms from the space load tool${slD&&slD.source&&slD.source.project?` (${esc(slD.source.project)})`:""}: room set point, peak sensible and latent loads (the air targets are then calculated from them). Airflow = q<sub>s</sub> ÷ (1.23 × ΔT); change ΔT above or the airflow afterwards. Tick one room and enter the number of AHUs to split it, or tick several rooms for one AHU.</p>`:`<p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>`}
-    ${rooms.length?`<div class="tbl-wrap" style="max-height:300px"><table class="sum"><thead><tr><th></th><th>Room ID</th><th>Room name</th><th>Case</th><th class="r">Airflow (m³/h)</th><th class="r">Room</th><th class="r">Supply / coil (°C)</th></tr></thead><tbody>
+    ${SRC==="sl"?`<p class="note">Rooms from the space load tool${slD&&slD.source&&slD.source.project?` (${esc(slD.source.project)})`:""}${slD&&slD.savedAt?`, published ${esc(new Date(slD.savedAt).toLocaleString())}${slD.project&&slD.project.loadBasis?` · ${esc(slD.project.loadBasis)}`:""}`:""}: room set point, peak sensible and latent loads (the air targets are then calculated from them). Airflow = q<sub>s</sub> ÷ (1.23 × ΔT); change ΔT above or the airflow afterwards. Tick one room and enter the number of AHUs to split it, or tick several rooms for one AHU.</p>`:`<p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>`}
+    ${rooms.length?`<div class="tbl-wrap" style="max-height:300px"><table class="sum"><thead><tr><th></th><th>Room ID</th><th>Room name</th><th>Case</th>${SRC==="sl"?'<th class="r">Sensible (kW)</th><th class="r">Latent (kW)</th>':""}<th class="r">Airflow (m³/h)</th><th class="r">Room</th><th class="r">Supply / coil (°C)</th></tr></thead><tbody>
       ${rooms.map((r,i)=>`<tr><td><input type="checkbox" data-lk="${i}" aria-label="Select ${esc(r.id||"")}"></td><td>${esc(r.id||"—")}</td><td>${esc(r.name||"")}</td><td class="ctr">${(()=>{ const cs=CASES.get(r.id||"—")||[r]; return cs.length>1
           ?`<select data-case="${i}" aria-label="Case of ${esc(r.id||"")}" style="min-width:150px">${cs.map((c,j)=>`<option value="${j}"${c===r?" selected":""}>${esc(c.equip||"–")}${c.rec?" ✓":""} · ${fmt(c.t)}/${fmt(c.rh,0)}${c.result==="Fail"?" · Fail":""}</option>`).join("")}</select>`
           :`${esc(r.equip||"–")}${r.rec?" ✓":""}`; })()}</td>
-        <td class="r num" data-c="flow">${fmt(r.flow,0)}</td><td class="r num" data-c="room">${fmt(r.t)} °C / ${fmt(r.rh,0)}%</td><td class="r num" data-c="st">${fmt(r.Ts)} / ${fmt(r.Tc)}</td></tr>`).join("")}</tbody></table></div>
+        ${SRC==="sl"?`<td class="r num">${fmt(r.qs,2)}</td><td class="r num">${fmt(r.ql,2)}</td>`:""}<td class="r num" data-c="flow">${fmt(r.flow,0)}</td><td class="r num" data-c="room">${fmt(r.t)} °C / ${fmt(r.rh,0)}%</td><td class="r num" data-c="st">${fmt(r.Ts)} / ${fmt(r.Tc)}</td></tr>`).join("")}</tbody></table></div>
     <div class="grid3" style="margin-top:10px">
       <div class="field"><label for="lkTag">AHU tag</label><div class="inp"><input id="lkTag" type="text" value="${esc(cur)}" placeholder="e.g. AHU-01"></div></div>
       <div class="field"><label for="lkN">Number of AHUs (equal split)</label><div class="inp"><input id="lkN" type="number" min="1" step="1" value="1"><span class="u">sets</span></div></div>
@@ -3040,6 +3041,25 @@ $("linkBtn").addEventListener("click",()=>{
   }
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
 });
+
+/* AHUs linked to App 9 rooms whose published loads have changed since: say so and update them on request */
+function slStale(){ const cur=slRooms(), out=[], seen=new Set(); if(!cur.length||!DR) return out; const far=(a,b)=>Math.abs((a||0)-(b||0))>Math.max(0.02,0.005*Math.abs(b||0));
+  const chk=(tag,inp)=>{ if(!tag||seen.has(tag)||!inp) return; seen.add(tag); let a=[]; try{ a=JSON.parse(inp.roomsData||"[]"); }catch(e){} if(!Array.isArray(a)) return; const L=a.filter(r=>r.case==="App 9"); if(!L.length) return;
+    const x=L.map(r=>({r,n:cur.find(c=>c.id===r.id)})), dif=x.filter(y=>y.n&&(far(y.n.qs,y.r.qs)||far(y.n.ql,y.r.ql))), gone=x.filter(y=>!y.n).map(y=>y.r.id); if(dif.length||gone.length) out.push({tag,dif:dif.length,gone,a:L.reduce((q,r)=>q+(r.qs||0),0),b:x.reduce((q,y)=>q+((y.n||y.r).qs||0),0)}); };
+  DR.list.forEach(d=>chk(d.id===DR.cur?$("ahuId").value.trim():dTag(d),d.id===DR.cur?getInputs():d.inputs)); SUMMARY.rows.forEach(r=>chk(r.id,r.inputs)); return out; }
+function slBar(){ const b=$("slBar"); if(!b) return; const L=slStale(), U=L.filter(x=>x.dif), d=slDoc(), G=L.flatMap(x=>x.gone.map(g=>`${x.tag}: room ${g}`)); b.classList.toggle("hidden",!L.length); if(!L.length) return;
+  b.innerHTML=`${U.length?`<strong>App 9 has newer room loads</strong> (${esc(new Date(d.savedAt).toLocaleString())}) for ${U.slice(0,6).map(x=>`${esc(x.tag)} (sensible ${fmt(x.a,2)} → ${fmt(x.b,2)} kW)`).join(", ")}${U.length>6?` and ${U.length-6} more`:""}. <button class="btn primary sm" type="button" id="slUpd">Update ${U.length} AHU${U.length>1?"s":""}</button>`:""}${G.length?` <span>Not found in App 9 any more: ${esc(G.slice(0,6).join("; "))} — link again.</span>`:""}`; }
+function slUpdate(){ const L=slStale().filter(x=>x.dif); if(!L.length) return; dStore(); const back=DR.cur, cur=slRooms(); let k=0;
+  L.forEach(x=>{ let d=DR.list.find(q=>dTag(q)===x.tag); if(!d){ const r=SUMMARY.rows.find(q=>q.id===x.tag); if(!r||!r.inputs) return; d={id:dId(),sumKey:SUMMARY.keyOf(r),inputs:r.inputs}; DR.list.push(d); }
+    dGo(d); const old=roomsList(), hit=[], nw=old.map(r=>{ const c=r.case==="App 9"?cur.find(q=>q.id===r.id):null; if(!c) return r; hit.push(c); return Object.assign({},r,{name:c.name,qs:c.qs,ql:c.ql,mw:c.mw,flow:r.qs>0&&isFinite(r.flow)?r.flow*c.qs/r.qs:c.flow}); });
+    const sum=(a,f)=>a.reduce((q,r)=>q+(isFinite(r[f])?r[f]:0),0), N=Math.max(1,Math.round(n("qty",1))), q=parseFloat($("qSa").value)||0, t0=sum(old,"flow")/N;
+    $("roomsData").value=JSON.stringify(nw); $("roomQs").value=String(r2(sum(nw,"qs"),2)); $("roomQl").value=String(r2(sum(nw,"ql"),2)); if(Math.abs(q-t0)<=0.01*t0+1) $("qSa").value=String(Math.round(sum(nw,"flow")/N));   // an airflow typed by hand is kept
+    if(hit.length===nw.length){ const c=hit.reduce((a,b)=>b.td<a.td?b:a); $("roomT").value=String(r2(c.t,2)); $("roomRH").value=String(r2(c.rh,2)); }
+    update(); k++; });
+  const b=DR.list.find(q=>q.id===back); if(b) dGo(b); slBar(); toast(`${k} AHU${k>1?"s":""} updated from App 9`); }
+document.addEventListener("click",e=>{ if(e.target&&e.target.id==="slUpd") slUpdate(); });
+window.addEventListener("storage",e=>{ if(e.key==="hvac-spaceload-v1"&&e.newValue) slBar(); });
+window.addEventListener("focus",()=>slBar());
 
 /* ---------- Air flow balance per AHU (Table 3) ---------- */
 var BALS=null, BAL_OK=false;
@@ -3271,7 +3291,7 @@ $("draftCmp").addEventListener("click",()=>{
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
 });
 
-function update(){ render(); try{ hourBox(); }catch(e){ console.error(e); } save(); if(typeof SUMMARY!=="undefined"&&SUMMARY) SUMMARY.sync(); dStore(); }
+function update(){ render(); try{ hourBox(); }catch(e){ console.error(e); } save(); if(typeof SUMMARY!=="undefined"&&SUMMARY) SUMMARY.sync(); dStore(); try{ slBar(); }catch(e){} }
 $("rooms").addEventListener("input",()=>{ $("roomsData").value=""; });
 /* MAU serving several AHUs: tick list, All / None, and sending the MAU supply condition to the AHUs served */
 document.addEventListener("change",e=>{ if(!e.target.matches("[data-faahu]")) return;
@@ -3301,25 +3321,31 @@ document.addEventListener("change",e=>{ if(e.target.matches("[data-save]")) upda
 $("resetBtn").addEventListener("click",()=>{ setInputs(defaults); update(); });
 load(); dInit();
 const h=location.hash.slice(1); if(VIEWS.includes(h)) view=h;
-showView(view); update(); setTimeout(()=>{ try{ hourBackfill(); hourBox(); }catch(e){ console.error(e); } },50);
+showView(view); update(); setTimeout(()=>{ try{ hourBackfill(); hourBox(); slBar(); }catch(e){ console.error(e); } },50);
 window.__PROJ={prefix:"hvac-ahu-",app:"hvac-ahu",ext:".ahu.json",def:"ahu-project",title:"AHU tool",what:"working AHUs, summary schedules, air flow balance, settings",flush:()=>{ save(); dStore(); }};
 /* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
 (function(){
   const P=window.__PROJ;
   const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
+  const ST=P.store||{read:()=>{ const d={}; keys().forEach(k=>{ d[k]=localStorage.getItem(k); }); return d; },clear:async()=>keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }),write:async d=>{ for(const k in d) localStorage.setItem(k,d[k]); }};
   const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
   const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
   const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
   const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
-  document.getElementById("projSave").addEventListener("click",()=>{
+  document.getElementById("projSave").addEventListener("click",async()=>{
     flush();
-    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return;
-    const name=nm.trim()||P.def; try{ localStorage.setItem(P.prefix+"project-name",name); }catch(e){}
-    const data={}; keys().forEach(k=>{ data[k]=localStorage.getItem(k); });
-    const doc={app:P.app,format:1,name,saved:new Date().toISOString(),data};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:"application/json"}));
+    const FK=P.prefix+"project-file", lastFile=()=>{ try{ return localStorage.getItem(FK)||""; }catch(e){ return ""; } }, setName=n=>{ try{ localStorage.setItem(P.prefix+"project-name",n); }catch(e){} }, text=n=>{ setName(n); const data=ST.read(); data[P.prefix+"project-name"]=n; return JSON.stringify({app:P.app,format:1,name:n,saved:new Date().toISOString(),data},null,1); };
+    // dialog of the computer: choose the folder; picking an existing file overwrites it
+    if(window.showSaveFilePicker){ let h=null;
+      try{ h=await window.showSaveFilePicker({id:P.app.slice(0,32),suggestedName:lastFile()||safe(nameOf()||P.def)+P.ext,types:[{description:P.title+" project",accept:{"application/json":[".json"]}}]}); }
+      catch(e){ if(e&&e.name==="AbortError") return; h=null; }
+      if(h){ try{ const n=h.name.toLowerCase().endsWith(P.ext)?h.name.slice(0,-P.ext.length):h.name.replace(/\.json$/i,""), w=await h.createWritable(); await w.write(text(n)); await w.close(); try{ localStorage.setItem(FK,h.name); }catch(e){} show(); toast(`Saved ${h.name}`); }
+        catch(e){ alert("The file could not be written: "+(e&&e.message||e)+"\nIs it open in another program, or is the folder read-only?"); } return; } }
+    // browsers without that dialog: normal download
+    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return; const name=nm.trim()||P.def;
+    const url=URL.createObjectURL(new Blob([text(name)],{type:"application/json"}));
     const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
-    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext}`);
+    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext} to the download folder`);
   });
   const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
   document.getElementById("projOpen").addEventListener("click",()=>fi.click());
@@ -3328,13 +3354,13 @@ window.__PROJ={prefix:"hvac-ahu-",app:"hvac-ahu",ext:".ahu.json",def:"ahu-projec
     if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
     if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
     if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
-    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-    try{ Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") localStorage.setItem(k,doc.data[k]); }); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); }
+    window.__projLoading=true;
+    try{ await ST.clear(); const d={}; Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") d[k]=doc.data[k]; }); await ST.write(d); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); localStorage.setItem(P.prefix+"project-file",f.name); }
     catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
     location.reload(); });
-  document.getElementById("projNew").addEventListener("click",()=>{
+  document.getElementById("projNew").addEventListener("click",async()=>{
     if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
-    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); });
+    window.__projLoading=true; try{ await ST.clear(); }catch(e){} location.reload(); });
   show();
 })();
 })();
