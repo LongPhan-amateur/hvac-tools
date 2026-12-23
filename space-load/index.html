@@ -375,7 +375,7 @@ table.sum tr.tot td{background:#dfe8f1!important;font-weight:700}
 table.ctab td.act .ib:disabled{opacity:.3;cursor:default}
 /* tab Rooms */
 label.tk{display:inline-flex;gap:4px;align-items:center;white-space:nowrap;cursor:pointer}
-.sgrid{grid-template-columns:minmax(0,1fr) 410px!important}@media(max-width:1200px){.sgrid{grid-template-columns:1fr!important}}table.gr.ed select.csel{min-width:215px;max-width:270px}label.f.wide{display:block;margin-top:8px}label.f.wide select{width:100%}.kv.n2{grid-template-columns:1fr 1fr}.lvw-side table.gr.ed select.csel{min-width:0;max-width:150px}
+.sgrid{grid-template-columns:minmax(0,1fr) 440px!important}.sgrid>*{min-width:0}.sside .bd{overflow-x:auto}.sside table.gr{width:100%;min-width:0}.sside table.gr th,.sside table.gr td{white-space:normal;padding:3px 5px}.sside table.gr thead th{font-size:.7rem;letter-spacing:0}.sside table.gr td.num{white-space:nowrap}.sside dl.props dd{overflow-wrap:anywhere}@media(max-width:1200px){.sgrid{grid-template-columns:1fr!important}}table.gr.ed select.csel{min-width:215px;max-width:270px}label.f.wide{display:block;margin-top:8px}label.f.wide select{width:100%}.kv.n2{grid-template-columns:1fr 1fr}.lvw-side table.gr.ed select.csel{min-width:0;max-width:150px}
 .rtool{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#f6f9fc}
 .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .rpick{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}.rpick .sp{flex:1}.rpick select{min-width:260px}
@@ -682,6 +682,9 @@ function oaOf(r,g){ // outdoor air required by the room (for systems) — App 8 
 function peopleN(r,g){ const n=num(rv(r,"pn","")); if(isFinite(n)) return n; const dens=num(rv(r,"pDens",0),0); return dens>0?g.A/dens:0; }
 /* sensible / latent heat per person: typed value of the room, else its activity, else typed value or activity of the template */
 function actW(r){ const pd=DATA.people[Math.max(0,Math.min(DATA.people.length-1,+rv(r,"pAct",2)))]||DATA.people[2], own=r.pAct!=null&&r.pAct!=="", T=own?{}:tmplOf(r); return {s:num(r.pS,num(T.pS,pd[3])),l:num(r.pL,num(T.pL,pd[4])),pd}; }
+/* low supply and return: the radiant part of roof and walls still reaches the conditioned zone, the convective part rises and leaves with the exhaust fans */
+function stratOf(r,g){ const low=rv(r,"strat","mix")==="low", H=num(g.H,0), hz=num(rv(r,"hz",3),3), lim=v=>Math.max(0,Math.min(100,v)), wa=H>0?lim((H-hz)/H*100):0;
+  return {low,H,hz,wAuto:wa,rf:low?lim(num(rv(r,"exRoof",100),100))/100:0,wf:low?lim(num(rv(r,"exWall",""),wa))/100:0,dT:Math.max(0.5,num(rv(r,"exDT",5),5))}; }
 function infilLs(r,g){ const by=rv(r,"infBy","ach"), v=num(rv(r,"inf",0),0); return by==="ls"?v:by==="lsm2"?v*g.A:v*g.V/3.6; }
 
 function calcRoom(r,eqMap,W0){
@@ -702,6 +705,7 @@ function calcRoom(r,eqMap,W0){
   const roofs=(r.roofs||[]).map(f=>{ const c=consById(f.cons||rv(r,"roofCons","")); const t=consCTS(c);
       const sk=Math.max(0,num(f.skA,0)); return {f,A:Math.max(0,num(f.area,0)-sk),S:sk,U:consU(c),cts:t?t.cts.map(x=>x/100):null,tilt:num(f.tilt,0),dir:num(f.dir,180),aho:num(f.aho,0.052),
         sU:num(f.skU,5.8),sS:num(f.skSHGC,0.6)}; });
+  const st=stratOf(r,g), hs={wall:{rg:[],rr:[],c:[]},roof:{rg:[],rr:[],c:[]}}, ex={wall:[],roof:[],eq:[]}; let pex={v:0,m:0,h:0};
   const near=x=>{ const o=adjRoom(x); return {ac:o?num(rv(o,"Tc",24),24):NaN,ah:o?num(rv(o,"Th",20),20):NaN}; };
   const parts=(r.parts||[]).flatMap(x=>{ const n=near(x), A=num(x.area,0); return [Object.assign({x,A:Math.max(0,A-opSum(x)),U:partU(r,x)},n),...opsOf(x).filter(o=>opA(o)>0).map(o=>Object.assign({x,A:opA(o),U:opU(o,r)},n))]; });
   const floors=(r.floors||[]).map(x=>Object.assign({x,A:num(x.area,0),U:floorU(r,x)},near(x)));
@@ -715,12 +719,13 @@ function calcRoom(r,eqMap,W0){
     const sun=[]; for(let h=0;h<24;h++) sun.push(solarPos(lat,lon,tz,n,h+1));
     const E=(tilt,dir)=>{ const k=m+"|"+tilt+"|"+dir; if(solCache[k]) return solCache[k]; const a=sun.map(sp=>irradiance(sp,tilt,dir,tau.tb,tau.td,rho)); solCache[k]=a; return a; };
     const conv={}, radN={}, radS={}; COMP.forEach(c=>{conv[c[0]]=new Array(24).fill(0);radN[c[0]]=new Array(24).fill(0);radS[c[0]]=new Array(24).fill(0);});
+    const X={wall:new Array(24).fill(0),roof:new Array(24).fill(0),eq:new Array(24).fill(0)};   // to the exhaust fans
     const L={people:new Array(24).fill(0),misc:new Array(24).fill(0),infil:new Array(24).fill(0)};
     const cts=(qin,c)=>{ if(!c) return qin; const out=new Array(24).fill(0); for(let h=0;h<24;h++){ let s=0; for(let j=0;j<24;j++) s+=c[j]*qin[(h-j+24)%24]; out[h]=s; } return out; };
     // exterior walls and windows
     walls.forEach(w=>{ const e=E(w.tilt,w.dir);
       const qin=e.map((x,h)=>w.U*w.A*((o.DB[h]+w.aho*x.Et-(w.tilt<89.9?3.9*Math.cos(w.tilt*D2R):0))-Tc));
-      const q=cts(qin,w.cts); q.forEach((v,h)=>{ radN.wall[h]+=0.46*v; conv.wall[h]+=0.54*v; });
+      const q=cts(qin,w.cts); q.forEach((v,h)=>{ const u=st.wf*Math.max(0,0.54*v); X.wall[h]+=u; radN.wall[h]+=0.46*v; conv.wall[h]+=0.54*v-u; });
       if(w.G>0){ const fr=w.gS>0.5?0.33:0.46;
         o.DB.forEach((t,h)=>{ const v=w.gU*w.G*(t-Tc); radN.gcond[h]+=fr*v; conv.gcond[h]+=(1-fr)*v; });
         e.forEach((x,h)=>{ const v=w.G*w.gI*(x.Eb*w.gS*shgcAng(x.cosT)+(x.Ed+x.Er)*w.gS*SHGC_DIFF);
@@ -728,7 +733,7 @@ function calcRoom(r,eqMap,W0){
     });
     roofs.forEach(f=>{ const e=E(f.tilt,f.dir);
       const qin=e.map((x,h)=>f.U*f.A*((o.DB[h]+f.aho*x.Et-3.9*Math.cos(f.tilt*D2R))-Tc));
-      const q=cts(qin,f.cts); q.forEach((v,h)=>{ radN.roof[h]+=0.60*v; conv.roof[h]+=0.40*v; });
+      const q=cts(qin,f.cts); q.forEach((v,h)=>{ const u=st.rf*Math.max(0,0.40*v); X.roof[h]+=u; radN.roof[h]+=0.60*v; conv.roof[h]+=0.40*v-u; });
       if(f.S>0){ o.DB.forEach((t,h)=>{ const v=f.sU*f.S*(t-Tc); radN.gcond[h]+=0.46*v; conv.gcond[h]+=0.54*v; });
         e.forEach((x,h)=>{ radS.gsolar[h]+=f.S*(x.Eb*f.sS*shgcAng(x.cosT)+(x.Ed+x.Er)*f.sS*SHGC_DIFF); }); }
     });
@@ -741,20 +746,21 @@ function calcRoom(r,eqMap,W0){
       const ps=nP*aw.s*fp; radN.people[h]+=pd[5]*ps; conv.people[h]+=(1-pd[5])*ps; L.people[h]+=nP*aw.l*fp;
       const lq=lightW*lFsa*fl; radN.light[h]+=lRad*lq; conv.light[h]+=(1-lRad)*lq;
       const mq=miscSens*fm; radN.misc[h]+=mRad*mq; conv.misc[h]+=(1-mRad)*mq; L.misc[h]+=miscLat*fm;
-      eqs.forEach(({e,c})=>{ const f=sv(e.sched,h), rf=num(e.rad,0.3); radN.misc[h]+=rf*c.sens*1000*f; conv.misc[h]+=(1-rf)*c.sens*1000*f; L.misc[h]+=c.lat*1000*f; });
+      eqs.forEach(({e,c})=>{ const f=sv(e.sched,h), rf=num(e.rad,0.3); radN.misc[h]+=rf*c.sens*1000*f; conv.misc[h]+=(1-rf)*c.sens*1000*f; L.misc[h]+=c.lat*1000*f; X.eq[h]+=num(c.up,0)*1000*f; });
       conv.infil[h]+=1.23*Qinf*fi*(o.DB[h]-Tc); L.infil[h]+=3010*Qinf*fi*(o.Wo[h]-Wi);
     }
     const S1=new Array(24).fill(0), L1=new Array(24).fill(0);
     COMP.forEach(([k])=>{ const arr=new Array(24).fill(0);
       for(let h=0;h<24;h++){ let s=conv[k][h]; for(let j=0;j<24;j++) s+=RN[j]*radN[k][(h-j+24)%24]+RS[j]*radS[k][(h-j+24)%24]; arr[h]=s; }
-      const g1=conv[k].map((v,h)=>v+radN[k][h]+radS[k][h]), use=GM?g1:arr; use.forEach((v,h)=>{ S1[h]+=v; }); comps[k].push(use); gains[k].push(g1); rts[k].push(arr); });
+      const g1=conv[k].map((v,h)=>v+radN[k][h]+radS[k][h]), use=GM?g1:arr; use.forEach((v,h)=>{ S1[h]+=v; }); if(hs[k]){ hs[k].rg.push(radN[k].slice()); hs[k].rr.push(arr.map((v,h)=>v-conv[k][h])); hs[k].c.push(conv[k].slice()); } comps[k].push(use); gains[k].push(g1); rts[k].push(arr); });
     LCOMP.forEach(([k])=>{ lcomps[k].push(L[k].slice()); for(let h=0;h<24;h++) L1[h]+=L[k][h]; });
+    ["wall","roof","eq"].forEach(k=>ex[k].push(X[k])); for(let h=0;h<24;h++){ const v=X.wall[h]+X.roof[h]+X.eq[h]; if(v>pex.v) pex={v,m,h}; }
     sens.push(S1); latA.push(L1); tot.push(S1.map((v,h)=>v+L1[h]));
     for(let h=0;h<24;h++){ const tt=S1[h]+L1[h];
       if(tt>peak.tot) peak={tot:tt,sens:S1[h],lat:L1[h],m,h,db:o.DB[h],wb:o.WB[h]};
       if(S1[h]>speak.sens) speak={sens:S1[h],lat:L1[h],tot:tt,m,h,db:o.DB[h],wb:o.WB[h]}; }
   }
-  if(W.solM!=null){ peak.m=speak.m=W.solM; }   // one solar month chosen: the 12 rows are the same day
+  if(W.solM!=null){ peak.m=speak.m=pex.m=W.solM; }   // one solar month chosen: the 12 rows are the same day
   // heating (steady state, winter design)
   const To=num(W.heatDB,num(W.heat&&W.heat.db996,15)), dT=Th-To, wdr=num(W.heatDR,0);
   const hc={wall:0,glass:0,roof:0,part:0,floor:0,infil:0};
@@ -771,7 +777,8 @@ function calcRoom(r,eqMap,W0){
   const roofA=roofs.reduce((a,f)=>a+f.A,0), skyA=roofs.reduce((a,f)=>a+f.S,0);
   const partA=parts.reduce((a,x)=>a+x.A,0), floorA=floors.reduce((a,f)=>a+f.A,0);
   const oa=oaOf(r,g);
-  return {r,g,Tc,RH,Th,Wi,key,nP,lightW,miscSens,miscLat,Qinf,comps,lcomps,gains,rts,solM:W.solM,sens,lat:latA,tot,peak,speak,heat:{tot:hTot,c:hc,prof:hProf,To},
+  pex.flow=pex.v/(1.23*st.dT)*3.6;   // m³/h
+  return {st,hs,ex,pex,r,g,Tc,RH,Th,Wi,key,nP,lightW,miscSens,miscLat,Qinf,comps,lcomps,gains,rts,solM:W.solM,sens,lat:latA,tot,peak,speak,heat:{tot:hTot,c:hc,prof:hProf,To},
     byDir,roofA,skyA,partA,floorA,oa,eqs};
 }
 function compAt(R,m,h){ const o={}; COMP.forEach(([k])=>o[k]=R.comps[k][m][h]); const l={}; LCOMP.forEach(([k])=>l[k]=R.lcomps[k][m][h]); return {s:o,l}; }
@@ -1123,6 +1130,8 @@ ACT.loadSTAT=()=>pickFile(".stat,.txt",(f,txt)=>{ const s=parseSTAT(txt); if(!s.
 /* ============================================================
    Tab 2 · Templates
    ============================================================ */
+const STRO=[["","Mixed — whole room height"],["low","Low supply & return, exhaust at the roof"]];
+const STRH="Low supply & return: only the zone up to the conditioned height (3 m by default) is air-conditioned. The <b>radiant</b> part of the roof and wall heat (60 % / 46 %, Ch.18 Table 14) stays in the air-conditioning load; the <b>convective</b> part of the roof, and of the wall above the conditioned height, goes to the exhaust fans. Type a percentage to change that share, e.g. 80 % when some of the hot air is drawn down again.";
 function vTemplates(){
   const sub=S.ui.tsub||"int";
   const subs=[["int","Internal load"],["air","Airflow"],["therm","Thermostat"],["cons","Construction"],["sched","Schedules"]];
@@ -1132,7 +1141,7 @@ function vTemplates(){
   if(sub==="int") body=`<p class="hint">People: type a number (it applies to every room of the template) or leave it empty to count by floor area per person. Sensible and latent heat follow the activity (ASHRAE Ch.18 Table 1); a typed value replaces them.</p>`+grid("tmpl",[nm,{k:"pn",h:"Number of people",u:"per room",n:1,iw:64,ph:"by area"},{k:"pDens",h:"Floor area per person",u:"m²/p",n:1,iw:64},{k:"pAct",h:"Activity",n:1,opts:DATA.people.map((p,i)=>[i,`${p[0]} (${p[3]} / ${p[4]} W)`])},{k:"pS",h:"Sensible heat",u:"W/person",n:1,iw:58,ph:x=>(DATA.people[+x.pAct]||DATA.people[2])[3]},{k:"pL",h:"Latent heat",u:"W/person",n:1,iw:58,ph:x=>(DATA.people[+x.pAct]||DATA.people[2])[4]},{k:"pSch",h:"People schedule",opts:schedOpts()},
       {k:"lWm2",h:"Lighting",u:"W/m²",n:1},{k:"lType",h:"Luminaire (Table 3)",n:1,opts:DATA.light.map((l,i)=>[i,l[0]])},{k:"lSch",h:"Lighting schedule",opts:schedOpts()},
       {k:"mWm2",h:"Misc sensible",u:"W/m²",n:1},{k:"mRad",h:"Misc radiant fr.",n:1},{k:"mSch",h:"Misc schedule",opts:schedOpts()}]);
-  if(sub==="air") body=grid("tmpl",[nm,{k:"Rp",h:"OA per person Rp",u:"L/s·p",n:1},{k:"Ra",h:"OA per area Ra",u:"L/s·m²",n:1},{k:"infBy",h:"Infiltration by",opts:[["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]},{k:"inf",h:"Infiltration",n:1},{k:"iSch",h:"Infiltration schedule",opts:schedOpts()}])+`<p class="hint">Outdoor air for systems comes from App 8 (Fresh air) when a room is linked to it; Rp / Ra here are the fallback.</p>`;
+  if(sub==="air") body=grid("tmpl",[nm,{k:"Rp",h:"OA per person Rp",u:"L/s·p",n:1},{k:"Ra",h:"OA per area Ra",u:"L/s·m²",n:1},{k:"infBy",h:"Infiltration by",opts:[["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]},{k:"inf",h:"Infiltration",n:1},{k:"iSch",h:"Infiltration schedule",opts:schedOpts()},{k:"strat",h:"Air distribution",opts:STRO},{k:"hz",h:"Conditioned height",u:"m",n:1,ph:3},{k:"exRoof",h:"Roof convection to exhaust",u:"%",n:1,ph:100},{k:"exWall",h:"Wall convection to exhaust",u:"%",n:1,ph:"by height"},{k:"exDT",h:"Exhaust air Δt",u:"K",n:1,ph:5}])+`<p class="hint">${STRH}</p><p class="hint">Outdoor air for systems comes from App 8 (Fresh air) when a room is linked to it; Rp / Ra here are the fallback.</p>`;
   if(sub==="therm") body=grid("tmpl",[nm,{k:"Tc",h:"Cooling DB",u:"°C",n:1},{k:"RH",h:"Cooling RH",u:"%",n:1},{k:"Th",h:"Heating DB",u:"°C",n:1}])+`<p class="hint">Room-level set points can be linked to App 1 (Dew point) in tab Rooms → Rooms.</p>`;
   if(sub==="cons") body=grid("tmpl",[nm,{k:"wallCons",h:"Exterior wall",opts:consOpts("wall","—")},{k:"roofCons",h:"Roof",opts:consOpts("roof","—")},{k:"partCons",h:"Partition",opts:consOpts(["part","wall"],"—")},{k:"ceilCons",h:"Ceiling",opts:consOpts(["ceil","floor"],"— (as floor)")},{k:"floorCons",h:"Floor",opts:consOpts("floor","—")},{k:"gU",h:"Glass U",u:"W/m²K",n:1},{k:"gSHGC",h:"Glass SHGC",n:1},
       {k:"mass",h:"Room mass (RTS)",opts:[["light","Light"],["medium","Medium"],["heavy","Heavy"]]},{k:"carpet",h:"Floor",opts:[["c","With carpet"],["n","No carpet"]]}]);
@@ -1189,7 +1198,12 @@ function vRooms(){
   if(sub==="air"){ const g=roomGeom(r), oa=oaOf(r,g), a8=app8Room(r.no);
     body+=`<h4>Airflows</h4><div class="kv">${fi("Outdoor air source",p+".oaSrc",{opts:[["tmpl","Template Rp / Ra"],["app8","App 8 – Fresh air"],["manual","Entered"]]})}${fi("Outdoor air (entered)",p+".oaLs",{n:1,unit:"L/s"})}
       ${fi("Infiltration by",p+".infBy",{opts:[["","(template)"],["ach","ACH"],["ls","L/s"],["lsm2","L/s·m² floor"]]})}${fi("Infiltration",p+".inf",{n:1,ph:ph("inf")})}${fi("Infiltration schedule",p+".iSch",{opts:schedOpts("(template)")})}${fi("Room exhaust",p+".exh",{n:1,unit:"L/s"})}</div>
-      <p class="hint">Outdoor air used: <b>${f1(oa.ls)} L/s</b> (${esc(oa.src)}). ${a8?"App 8 has this room: "+f1(a8.ls)+" L/s.":"App 8 has no published value for this Room ID yet."} Outdoor air is a system load (App 10 / App 3); infiltration ${f1(infilLs(r,g))} L/s is a room load — its sensible part goes to the room sensible load, its latent part to the room latent load.</p>`; }
+      <p class="hint">Outdoor air used: <b>${f1(oa.ls)} L/s</b> (${esc(oa.src)}). ${a8?"App 8 has this room: "+f1(a8.ls)+" L/s.":"App 8 has no published value for this Room ID yet."} Outdoor air is a system load (App 10 / App 3); infiltration ${f1(infilLs(r,g))} L/s is a room load — its sensible part goes to the room sensible load, its latent part to the room latent load.</p>`;
+    const x=R.st, q=R.pex, kwAt=(a,d)=>f1(a[q.m][q.h]/1000,d==null?2:d);
+    body+=`<h4>Air distribution — roof and wall heat</h4><div class="kv">${fi("Air distribution",p+".strat",{opts:[["","(template) "+(T.strat==="low"?"low supply & return":"mixed")],["mix",STRO[0][1]],STRO[1]]})}${fi("Conditioned height",p+".hz",{n:1,unit:"m",ph:num(T.hz,3)})}${fi("Roof convection to exhaust",p+".exRoof",{n:1,unit:"%",ph:num(T.exRoof,100)})}${fi("Wall convection to exhaust",p+".exWall",{n:1,unit:"%",ph:num(T.exWall)>=0?T.exWall:f1(x.wAuto,0)+" by height"})}${fi("Exhaust air Δt (exhaust − make-up)",p+".exDT",{n:1,unit:"K",ph:num(T.exDT,5)})}</div>
+      ${x.low&&x.H<=x.hz?`<p class="warn">The room height ${f1(x.H,2)} m is not above the conditioned height ${f1(x.hz,2)} m: there is no upper zone to exhaust.</p>`:""}
+      ${q.v>0?`<p class="okline" style="margin:8px 0">Heat to the exhaust fans: <b>${f1(q.v/1000,2)} kW</b> at ${MN[q.m]} ${q.h+1}:00 (roof ${kwAt(R.ex.roof)}, walls ${kwAt(R.ex.wall)}, equipment ${kwAt(R.ex.eq)} kW) → exhaust airflow <b>${f1(q.flow,0)} m³/h</b> at Δt ${f1(x.dT,1)} K.</p>`:""}
+      <p class="hint">${STRH}</p>`; }
   if(sub==="pf"){ const adjO=[["","—"],...S.rooms.filter(x=>x!==r).map(x=>[x.no,x.no+" · "+(x.name||"")])], modeO=[["room","Room chosen at left"],["fixed","Fixed"],["oadb","Hourly outdoor DB"],["oadbOff","Outdoor DB − offset"]], tNow=x=>{ const o=adjRoom(x); return x.mode==="room"?(o?f1(num(rv(o,"Tc",24),24),1):"room missing"):x.mode==="oadb"?"hourly":x.mode==="oadbOff"?"hourly − "+num(x.off,3)+" K":f1(num(x.t,R.Tc),1); };
     body+=`<h4>Partitions & ceilings to other spaces (conduction only, no sun)</h4><div class="rowbar"><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"kind":"wall","area":10,"U":"","mode":"oadbOff","off":3,"tw":20}'>+ Partition</button><button class="btn sm" data-a="four4" title="One partition for each side of the room from its length, width and height; lengths already entered as external wall are left out">Create 4 partitions N/E/S/W from L × W × H</button><button class="btn sm" data-a="addRow" data-p="${p}.parts" data-tpl='{"kind":"ceil","area":${num(r.area,0)},"U":"","mode":"oadbOff","off":3,"tw":20}'>+ Ceiling</button></div>`+
       grid(p+".parts",[{k:"_src",h:"From",calc:x=>x.auto?"layout":x.pick?"DXF line":"typed"},{k:"kind",h:"Kind",opts:[["wall","Partition wall"],["ceil","Ceiling"]]},{k:"side",h:"Side",iw:40},{k:"len",h:"Length",u:"m",n:1,iw:56},{k:"hgt",h:"Height",u:"m",n:1,iw:50},{k:"area",h:"Area",u:"m²",n:1,iw:62},
@@ -1203,9 +1217,11 @@ function vRooms(){
     <dt>Cooling peak (total)</dt><dd><b>${f1(pk.tot/1000,2)} kW</b> · ${MN[pk.m]} ${pk.h+1}:00</dd>
     <dt>Sensible / latent</dt><dd>${f1(pk.sens/1000,2)} / ${f1(pk.lat/1000,2)} kW</dd>
     <dt>Sensible peak</dt><dd>${f1(R.speak.sens/1000,2)} kW · ${MN[R.speak.m]} ${R.speak.h+1}:00</dd>
-    <dt>W/m²</dt><dd>${f1(pk.tot/Math.max(1e-6,R.g.A),0)}</dd>${pkOn()?(q=>`<dt>Peak design condition</dt><dd><b>${f1(q.tot/1000,2)} kW</b> · ${MN[q.m]} ${q.h+1}:00</dd>`)(resOf("pk")[sel].peak):""}<dt>Heating</dt><dd>${f1(R.heat.tot/1000,2)} kW</dd>
+    <dt>W/m²</dt><dd>${f1(pk.tot/Math.max(1e-6,R.g.A),0)}</dd>${pkOn()?(q=>`<dt>Peak design condition</dt><dd><b>${f1(q.tot/1000,2)} kW</b> · ${MN[q.m]} ${q.h+1}:00</dd>`)(resOf("pk")[sel].peak):""}<dt>Heating</dt><dd>${f1(R.heat.tot/1000,2)} kW</dd>${R.pex.v>0?`<dt>Exhaust fans</dt><dd><b>${f1(R.pex.v/1000,2)} kW</b> · ${MN[R.pex.m]} ${R.pex.h+1}:00 · ${f1(R.pex.flow,0)} m³/h</dd>`:""}
     <dt>RTS used</dt><dd>${esc(R.key.n)} / solar ${esc(R.key.s)}</dd><dt>Outdoor air</dt><dd>${f1(R.oa.ls)} L/s (${esc(R.oa.src)})</dd></dl>
-    <table class="gr sum" style="margin-top:8px"><thead><tr><th>At ${MN[pk.m]} ${pk.h+1}:00</th><th>Heat gain<small>sensible, W${gainOn()?" · used":""}</small></th><th>RTS cooling load<small>sensible, W${gainOn()?"":" · used"}</small></th></tr></thead><tbody>${COMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.gains[k][pk.m][pk.h],0)}</td><td class="num">${f1(R.rts[k][pk.m][pk.h],0)}</td></tr>`).join("")}<tr class="tot"><td>Sensible</td><td class="num">${f1(COMP.reduce((a,[k])=>a+R.gains[k][pk.m][pk.h],0),0)}</td><td class="num">${f1(COMP.reduce((a,[k])=>a+R.rts[k][pk.m][pk.h],0),0)}</td></tr></tbody></table>
+    ${(()=>{ const m=pk.m, h=pk.h, X=R.ex, on=R.st.low||X.eq[m][h]>0, w=v=>f1(v,0), row=(n,a,b,x,c)=>`<tr${c?` class="${c}"`:""}><td>${n}</td><td class="num">${w(a)}</td><td class="num">${w(b)}</td>${on?`<td class="num">${x==null?"":w(x)}</td>`:""}</tr>`, su=k=>COMP.reduce((a,[c])=>a+R[k][c][m][h],0);
+      return `<table class="gr sum" id="gainTbl" style="margin-top:8px"><thead><tr><th>At ${MN[m]} ${h+1}:00</th><th>Heat gain<small>sensible, W${gainOn()?" · used":""}</small></th><th>RTS cooling load<small>sensible, W${gainOn()?"":" · used"}</small></th>${on?"<th>To exhaust fans<small>W · not in room load</small></th>":""}</tr></thead><tbody>${COMP.map(([k,en])=>{ const q=R.hs[k]; if(!q) return row(en,R.gains[k][m][h],R.rts[k][m][h],k==="misc"?X.eq[m][h]:null);
+        const nm=k==="wall"?"Wall":"Roof"; return row(nm+" — radiant",q.rg[m][h],q.rr[m][h],0)+row(nm+" — convective",q.c[m][h],q.c[m][h],X[k][m][h]); }).join("")}${row("Sensible",su("gains"),su("rts"),X.wall[m][h]+X.roof[m][h]+X.eq[m][h],"tot")}</tbody></table>`; })()}
     <table class="gr sum" style="margin-top:8px"><thead><tr><th>At ${MN[pk.m]} ${pk.h+1}:00</th><th>Latent<small>W</small></th></tr></thead><tbody>${LCOMP.map(([k,en])=>`<tr><td>${en}</td><td class="num">${f1(R.lcomps[k][pk.m][pk.h],0)}</td></tr>`).join("")}<tr class="tot"><td>Latent</td><td class="num">${f1(pk.lat,0)}</td></tr></tbody></table>
     <p class="hint">${gainOn()?"The rooms are sized with the <b>sensible heat gain</b> of the hour; the RTS column is for comparison.":"The rooms are sized with the <b>RTS cooling load</b>."} Change it in tab 1 → Design parameters. RTS = the radiant part is stored in the room mass and released over 24 h.</p></div></div>`;
   return bar+top+sec("2 · Room detail",picker+`<div class="sgrid"><div>${body}</div><div class="sside">${side}</div></div>`)+win;
@@ -1224,7 +1240,7 @@ ACT.goEquip=()=>{ S.ui.tab="equip"; save(); renderTab(); window.scrollTo(0,0); }
 function roomsTable(){
   const R=results(), tmpls=[["","—"],...S.tmpl.map(t=>[t.id,t.name])], lvs=[["","—"],...S.levels.map(l=>[l.id,l.name])];
   const cols=[{k:"no",h:"Room ID",iw:70},{k:"name",h:"Room name",iw:170},{k:"level",h:"Level",opts:lvs},{k:"tmpl",h:"Template",opts:tmpls},{k:"L",h:"Length",u:"m",n:1,iw:58},{k:"W",h:"Width",u:"m",n:1,iw:58},{k:"area",h:"Floor area",u:"m²",n:1,iw:66},
-    {k:"H",h:"Height",u:"m",n:1,iw:52,ph:r=>levelOf(r).h},{k:"Tc",h:"Cooling DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Tc},{k:"RH",h:"RH",u:"%",n:1,iw:44,ph:r=>tmplOf(r).RH},{k:"Th",h:"Heating DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Th},{k:"pn",h:"People",n:1,iw:50,ph:r=>f1(peopleN(Object.assign({},r,{pn:""}),roomGeom(r)),1)},...[["wallCons","External wall type","wall"],["roofCons","Roof type","roof"],["partCons","Partition type",["part","wall"]],["ceilCons","Ceiling type",["ceil","floor"]],["floorCons","Floor type","floor"]].map(([k,h,kd])=>{ const o=consOpts(kd,"?").slice(1); return {k,h,u:"U, W/m²K",cs:1,opts:r=>{ const c=consById(tmplOf(r)[k]); return [["",c?`(template) ${c.code||c.name.slice(0,18)} — U ${consU(c).toFixed(3)}`:"(not set)"],...o]; }}; })];
+    {k:"H",h:"Height",u:"m",n:1,iw:52,ph:r=>levelOf(r).h},{k:"Tc",h:"Cooling DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Tc},{k:"RH",h:"RH",u:"%",n:1,iw:44,ph:r=>tmplOf(r).RH},{k:"Th",h:"Heating DB",u:"°C",n:1,iw:50,ph:r=>tmplOf(r).Th},{k:"pn",h:"People",n:1,iw:50,ph:r=>f1(peopleN(Object.assign({},r,{pn:""}),roomGeom(r)),1)},{k:"strat",h:"Air distribution",opts:r=>[["",`(template) ${tmplOf(r).strat==="low"?"low":"mixed"}`],["mix","Mixed"],["low","Low, hot air exhausted"]]},...[["wallCons","External wall type","wall"],["roofCons","Roof type","roof"],["partCons","Partition type",["part","wall"]],["ceilCons","Ceiling type",["ceil","floor"]],["floorCons","Floor type","floor"]].map(([k,h,kd])=>{ const o=consOpts(kd,"?").slice(1); return {k,h,u:"U, W/m²K",cs:1,opts:r=>{ const c=consById(tmplOf(r)[k]); return [["",c?`(template) ${c.code||c.name.slice(0,18)} — U ${consU(c).toFixed(3)}`:"(not set)"],...o]; }}; })];
   const pkR=pkOn()?resOf("pk"):null, cell=(c,r,i)=>{ const pth=`rooms.${i}.${c.k}`, v=r[c.k]==null?"":r[c.k];
     if(c.opts) return `<td><select data-b="${pth}"${c.cs?' class="csel"':""}>${(typeof c.opts==="function"?c.opts(r):c.opts).map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select></td>`;
     const ph=c.ph?c.ph(r):""; return `<td class="${c.n?"num":""}"><input data-b="${pth}"${c.n?' data-n="1" inputmode="decimal"':""} value="${esc(v)}"${ph!==""&&ph!=null?` placeholder="${esc(ph)}"`:""} style="width:${c.iw||140}px"></td>`; };
@@ -1947,6 +1963,13 @@ function TABLES(){
   T.push({id:"brk",title:["Load breakdown at room peak","Phân tích tải tại giờ đỉnh của phòng"],lvl:LVL,tot:1,frz:2,
     cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),H("Peak","Giờ đỉnh","","t",9),...COMP.map(([k,en,vi])=>H(en,vi,"kW","0.00",9)),...LCOMP.map(([k,en,vi])=>H(en+" (latent)",vi+" (ẩn)","kW","0.00",9)),H("Total","Tổng","kW","0.00",9)],
     rows:R.map(x=>{ const c=compAt(x,x.peak.m,x.peak.h); return [x.r.no,x.r.name,`${MN[x.peak.m]} ${x.peak.h+1}:00`,...COMP.map(([k])=>kW(c.s[k])),...LCOMP.map(([k])=>kW(c.l[k])),kW(x.peak.tot)]; })});
+  T.push({id:"exh",title:["Roof and wall heat: air conditioning and exhaust fans","Nhiệt mái và tường: phần điều hòa và phần quạt hút"],lvl:LVL,tot:1,frz:2,
+    cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),H("Air distribution","Phân phối gió","","t",16),H("Height","Chiều cao","m","0.00",7),H("Conditioned height","Cao độ điều hòa","m","0.00",8),H("At","Lúc","","t",9),
+      H("Roof radiant → AC","Mái bức xạ → điều hòa","kW","0.00",9),H("Roof convective → AC","Mái đối lưu → điều hòa","kW","0.00",9),H("Wall radiant → AC","Tường bức xạ → điều hòa","kW","0.00",9),H("Wall convective → AC","Tường đối lưu → điều hòa","kW","0.00",9),
+      H("Exhaust peak","Đỉnh quạt hút","","t",9),H("Roof → exhaust","Mái → quạt hút","kW","0.00",9),H("Wall → exhaust","Tường → quạt hút","kW","0.00",9),H("Equipment → exhaust","Thiết bị → quạt hút","kW","0.00",9),H("Total to exhaust","Tổng quạt hút","kW","0.00",9),H("Exhaust airflow","Lưu lượng quạt hút","m³/h","0",10)],
+    rows:R.map(x=>{ const p=x.peak, q=x.pex, r=gainOn()?"rg":"rr", a=k=>[kW(x.hs[k][r][p.m][p.h]),kW(x.hs[k].c[p.m][p.h])], e=k=>kW(x.ex[k][q.m][q.h]); return [x.r.no,x.r.name,x.st.low?t("Low, exhaust at roof","Cấp hồi thấp, hút mái"):t("Mixed","Hòa trộn"),x.g.H,x.st.low?x.st.hz:x.g.H,`${MN[p.m]} ${p.h+1}:00`,...a("roof"),...a("wall"),q.v>0?`${MN[q.m]} ${q.h+1}:00`:"",e("roof"),e("wall"),e("eq"),kW(q.v),q.flow]; }),
+    notes:[t("→ AC columns: at the room cooling peak, included in the room load. → exhaust columns: at the peak of the exhaust heat, not in the room load.","Cột → điều hòa: tại giờ đỉnh tải lạnh của phòng, đã nằm trong tải phòng. Cột → quạt hút: tại giờ đỉnh nhiệt quạt hút, không nằm trong tải phòng."),
+      t("Exhaust airflow = heat ÷ (1.23 × Δt), Δt = exhaust air − make-up air of each room (5 K unless typed). Equipment = heat to the upper zone from tab 4.","Lưu lượng hút = nhiệt ÷ (1,23 × Δt), Δt = gió hút − gió bù của từng phòng (5 K nếu không nhập). Thiết bị = phần nhiệt lên vùng trên ở tab 4.")]});
   if(pkOn()){ const a=resOf("wx"), b=resOf("pk"), w=pkW(), o=w.override, ba=blockProfile(a), bb=blockProfile(b), at=p=>`${MN[p.m]} ${p.h+1}:00`;
     T.splice(1,0,{id:"pkc",title:["Weather data and peak design condition compared","So sánh tải theo thời tiết và theo điều kiện đỉnh"],lvl:LVL,tot:1,frz:2,
       cols:[H("Space ID","Mã phòng","","t",9),H("Space","Tên phòng","","t",22),H("Level","Tầng","","t",9),H("Weather data: total","Theo thời tiết: tổng","kW","0.00",10),H("When","Lúc","","t",9),H("Design condition: total","Điều kiện đỉnh: tổng","kW","0.00",10),H("Sensible","Hiện","kW","0.00",9),H("Latent","Ẩn","kW","0.00",9),H("When","Lúc","","t",9),H("Difference","Chênh lệch","%","0.0",8)],
@@ -2142,6 +2165,7 @@ function vMethod(){
   <li><b>Internal gains</b> — people (Table 1), lighting × space fraction (Table 3), misc and equipment (tab 4, Ch.18 §3), each with its own 24 h schedule; radiant / convective split per Table 14.</li>
   <li><b>Radiant time series</b> — convective part is load at once; radiant part converted with Table 19 (nonsolar) / Table 20 (solar) for the room's mass class, floor finish and glass share (Eq.33).</li>
   <li><b>Load used for sizing</b> — tab 1 chooses between the sensible heat gain of the hour (default: every watt counts at once, conduction after CTS) and the RTS cooling load. Tables, charts, block loads and the loads sent to Apps 3, 7 and 10 use that choice; Room detail shows both.</li>
+  <li><b>Low supply and return with exhaust at the roof</b> — for high rooms (tab 2 → Airflow, or room → Airflows). Roof and wall heat is split into radiant (0.60 / 0.46, Table 14) and convective parts. The radiant part is always room load. The convective part of the roof, and the share (H − h<sub>z</sub>) / H of the walls above the conditioned height h<sub>z</sub>, goes to the exhaust fans when it is a gain; both shares can be typed. Exhaust airflow = q ÷ (1.23 Δt). Heat drawn down from the hot upper layer is not calculated: lower the shares to allow for it. Heating is unchanged.</li>
   <li><b>Infiltration</b> — q<sub>s</sub> = 1.23·Q·Δt, q<sub>l</sub> = 3010·Q·ΔW (Q in L/s, Ch.18 Eq.9–10) — both are room loads. Outdoor air for systems is not a room load.</li>
   <li><b>Heating</b> — steady state at the winter design DB (Ch.18 §8): U·A·Δt for the envelope and partitions, F<sub>p</sub>·P·Δt for slabs on grade (P = external wall length of the room unless typed; shown as U = F<sub>p</sub>·P / A), infiltration; no solar or internal credit.</li>
   <li><b>Weather analysis</b> — counts the hours of the EPW file: heating when the outdoor dry bulb is below, cooling when it is above the limit, dehumidification when the outdoor dew point is above the room dew point; combined tables need both conditions in the same hour.</li>
@@ -2161,6 +2185,7 @@ function publish(){
     profile:{sens:x.sens.map(a=>a.map(v=>Math.round(v))),lat:x.lat.map(a=>a.map(v=>Math.round(v)))},
     components:Object.fromEntries(COMP.map(([k])=>[k,x.comps[k].map(a=>a.map(v=>Math.round(v)))])),
     oa:{ls:x.oa.ls,source:x.oa.src},infiltration:x.Qinf,orientationGroup:orientGroup(x),wallAreaByDir:x.byDir,roofArea:x.roofA,
+    exhaust:{mode:x.st.low?"low":"mixed",conditionedHeight:x.st.low?x.st.hz:x.g.H,heat:Math.round(x.pex.v),month:x.pex.m+1,hour:x.pex.h+1,dT:x.st.dT,airflow:Math.round(x.pex.flow)},
     equipment:x.eqs.map(e=>({name:e.e.name,kW:e.c.into,up:e.c.up})),layout:{poly:x.r.poly||null,spansTo:x.r.spansTo||"",north:num(levelOf(x.r).north,0)}}));
   const doc={schema:"hvac-spaceload",version:1,savedAt:new Date().toISOString(),source:{app:"App 9 – Space Load",project:S.meta.project||""},
     project:{station:S.weather.station,lat:S.weather.lat,lon:S.weather.lon,monthlyBasis:S.weather.basis,override:ub==="pk",loadBasis:(ub==="pk"?"Peak design condition":"Weather data")+(gainOn()?" · sensible heat gain":" · RTS cooling load"),load:gainOn()?"gain":"rts"},
