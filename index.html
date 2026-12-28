@@ -479,7 +479,7 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
    it changes only when the user chooses another file or presses Update. */
 window.HVF=(()=>{
   const SRC={
-    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1"},
+    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1",key2:"hvac-dewpoint-ahu-v1"},
     chw:{n:"App 2 · Chilled water temperature",app:"hvac-chw",ext:".chw.json",key:"hvac-chw-summary-v1"},
     ahu:{n:"App 3 · AHU",app:"hvac-ahu",ext:".ahu.json",key:"hvac-ahu-summary-v1"},
     fresh:{n:"App 8 · Fresh air",app:"hvac-fresh-air",ext:".fresh-air.json",key:"hvac-fresh-air-rooms-v1",key2:"hvac-fresh-air-v1"},
@@ -509,9 +509,9 @@ window.HVF=(()=>{
     if(src==="fresh"&&d.schema==="hvac-fresh-air"){ const p=Object.assign({},d); delete p.fileInfo; delete p.published; m.name=m.name||d.title||""; if(m.rev==null) m.rev=d.revision;
         m.v[D.key2]=JSON.stringify(p); if(d.published) m.v[D.key]=JSON.stringify(d.published); else m.warn="This file was saved by an earlier version: it has the rooms but not the design outdoor airflow. Open it in App 8 and press Save project."; }
     else if(src==="sl"&&d.schema==="hvac-spaceload"){ m.name=m.name||(d.source||{}).project||""; m.v[D.key]=JSON.stringify(Object.assign(d,{fileInfo:undefined})); }
-    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; }
+    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; if(D.key2&&d.data[D.key2]) m.v[D.key2]=d.data[D.key2]; }
     else { const o=Object.values(SRC).find(q=>q.app===(d.app||d.schema)); throw new Error(`${fname} is ${o?"a file of "+o.n:"not a file that this link can read"}. Choose a ${D.ext} file of ${D.n}.`); }
-    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; m.id=hash(JSON.stringify(m.v)); return m; }
+    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; if(src==="dew"&&P&&P.rooms){ const k=new Set(P.rooms.map(r=>r.ahu).filter(Boolean)).size; if(k) m.n+=` · ${k} AHUs`; } m.id=hash(JSON.stringify(m.v)); return m; }
   const strip=r=>{ const x=Object.assign({},r); delete x.v; return x; };
   async function setLink(src,rec,h){ if(rec) rec.at=new Date().toISOString(); if(rec) L[src]=rec; else delete L[src]; delete NEWER[src]; if(h) H[src]=h; else delete H[src];
     const ok=await KV.put(`link|${APP}|${src}`,rec); await KV.put(`h|${APP}|${src}`,h||null); if(!ok&&rec&&rec.file) say("The browser database is not available: this link is lost when the page is closed."); emit(src); }
@@ -1273,6 +1273,7 @@ function makeSummary(cfg){
     b.classList.toggle("hidden",!N.length||!!UI.col[t.headId]);
   }
   /* freeze the first n data columns (plus the ▲ ▼ Load ✕ column): sticky cells, positions taken from the layout */
+  let frzQ=0, hold=false;
   function freeze(t){
     const tb=$(t.headId).closest("table"); if(!tb) return;
     tb.querySelectorAll(".frz").forEach(c=>{ c.classList.remove("frz","frz-last"); c.style.left=""; });
@@ -1280,7 +1281,7 @@ function makeSummary(cfg){
     const n=Math.min(frzOf(t),tcols(t).length-1), first=$(t.bodyId).querySelector("tr:not(.grp-gap)"); if(!n||!first||!first.offsetWidth) return;
     const cells=[...first.children], k=n+(t.actions?1:0); if(cells.length<k) return;
     const x0=cells[0].offsetLeft, edge=cells[k-1].offsetLeft+cells[k-1].offsetWidth;
-    tb.querySelectorAll("thead th, tbody td").forEach(c=>{ const l=c.offsetLeft, r=l+c.offsetWidth; if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
+    [...tb.querySelectorAll("thead th, tbody td")].map(c=>{ const l=c.offsetLeft; return [c,l,l+c.offsetWidth]; }).forEach(([c,l,r])=>{ if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
   }
   document.addEventListener("click",e=>{ const b=e.target.closest("[data-tbc]"); if(!b||!tblOf(b.dataset.tbc)) return; const h=b.dataset.tbc; UI.col[h]=!UI.col[h]; if(!UI.col[h]) delete UI.col[h]; saveUI(); render(); });
   document.addEventListener("change",e=>{ const g=e.target.closest("[data-tbg]"), f=e.target.closest("[data-tbf]");
@@ -1373,7 +1374,7 @@ function makeSummary(cfg){
       tBar(t); nBox(t,shown);
     });
     if(cfg.onRender) cfg.onRender(rows);
-    requestAnimationFrame(()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
+    if(!frzQ){ frzQ=1; requestAnimationFrame(()=>{ frzQ=0; tables.forEach(t=>{ try{ freeze(t); }catch(e){} }); }); }
   }
   function put(r){ // add or replace by key (Room ID, Room ID + case, AHU tag); returns true when replaced
     const k=keyOf(r), i=k?rows.findIndex(x=>keyOf(x)===k):-1;
@@ -1428,7 +1429,7 @@ function makeSummary(cfg){
     rows[i]=r; persist(); render();
   }
   if(rows.length&&cfg.beforePersist){ cfg.beforePersist(rows); render(); }
-  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
+  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ if(hold) return; persist(); render(); }, batch(f){ hold=true; try{ f(); } finally { hold=false; persist(); render(); } }, get rows(){ return rows; }};
 }
 
 /* Link dialog: pick rooms from the dew point tool's summary (all / by Room ID / by AC equipment) */
@@ -1510,11 +1511,11 @@ const PICK_CFG={
   title:"Room dew point & supply air temperature — summary",
   file:"Supply-air-summary",
   footer:"Psychrometrics per ASHRAE Handbook – Fundamentals 2021, Ch. 1. Preliminary selection only; verify with dedicated load calculation software.",
-  filterKeys:["id","name","equip","result"], countId:"sumCount", emptyId:"sumEmpty", wrapId:"sumWrap",
+  filterKeys:["id","name","ahu","equip","result"], countId:"sumCount", emptyId:"sumEmpty", wrapId:"sumWrap",
   addId:"addSumBtn", clearId:"sumClear", xlsxId:"sumXlsx", pdfId:"sumPdf", buttons:["sumXlsx","sumPdf","sumClear","sumCmp"],
   tables:[
-    {headId:"sumHead", bodyId:"sumBody", title:"Room cases", sheet:"Cases", actions:true, records:all=>{ const out=[]; all.forEach((r,i)=>{ if(i&&(all[i-1].id||"")!==(r.id||"")) out.push({__i:-1,__gap:true}); out.push(Object.assign({__i:i},r)); }); return out; }, cols:[
-    {k:"id",h:"Room ID",w:10},{k:"name",h:"Room name",w:22},{k:"equip",h:"Case",w:6,c:1},{k:"recTxt",h:"Recommended",w:11,c:1},
+    {headId:"sumHead", bodyId:"sumBody", title:"Room cases", sheet:"Cases", actions:true, records:all=>{ const out=[]; all.forEach((r,i)=>{ if(i&&(all[i-1].id||"")!==(r.id||"")) out.push({__i:-1,__gap:true}); out.push(Object.assign({__i:i,ahu:roomAhu(r.id||"")},r)); }); return out; }, cols:[
+    {k:"id",h:"Room ID",w:10},{k:"name",h:"Room name",w:22},{k:"ahu",h:"AHU",w:9,c:1},{k:"equip",h:"Case",w:6,c:1},{k:"recTxt",h:"Recommended",w:11,c:1},
     {k:"area",h:"Area (m²)",w:9,fmt:"0.0"},{k:"height",h:"Height (m)",w:8,fmt:"0.00"},{k:"vol",h:"Volume (m³)",w:10,fmt:"0"},
     {k:"t",h:"Room DB (°C)",w:9,fmt:"0.0"},{k:"rh",h:"Room RH (%)",w:9,fmt:"0"},{k:"td",h:"Room dew point (°C)",w:10,fmt:"0.0"},
     {k:"qs",h:"Sensible load (kW)",w:10,fmt:"0.0"},{k:"qsMin",h:"Min. sensible load, night (kW)",w:11,fmt:"0.0"},{k:"ql",h:"Latent load (kW)",w:10,fmt:"0.00"},{k:"mw",h:"Moisture load (kg/h)",w:10,fmt:"0.00"},
@@ -1704,6 +1705,7 @@ const IMP={
     {k:"ach",h:"ACH (1/h)",mode:"ach",fb:1},{k:"flow",h:"Airflow (m³/h)",mode:"flow"},{k:"dt",h:"ΔT (K)",mode:"dt",fb:1},
     /* opt: a column of the room list only when the file has it; virt: used to work out another field */
     {k:"qt",h:"Total load (kW)",virt:1,note:"latent = total − sensible, when no latent column is chosen"},{k:"dbTol",h:"DB tolerance (± K)",virt:1},{k:"rhTol",h:"RH tolerance (± %)",virt:1},
+    {k:"ahu",h:"AHU serving the room",opt:1,txt:1,note:"kept for the AHU tool, which then creates every AHU with its rooms"},{k:"cls",h:"Clean class",opt:1,txt:1},{k:"ext",h:"Exhaust (m³/h)",opt:1},{k:"dp",h:"Room pressure (Pa)",opt:1},{k:"leak",h:"Net leakage, + out / − in (m³/h)",opt:1},
     {k:"rhc",h:"Coil leaving RH (%)",opt:1,fb:1},{k:"chws",h:"CHW supply (°C)",opt:1,fb:1},{k:"tp",h:"Ceiling void temp. (°C)",opt:1,fb:1},{k:"rhp",h:"Ceiling void RH (%)",opt:1,fb:1}],
   /* header keywords (lower case, without Vietnamese accents); the first field whose keyword fits wins */
   KW:[["qsMin",["night","min sensible","minimum sensible","ban dem","toi thieu"]],
@@ -1714,7 +1716,7 @@ const IMP={
       ["qs",["sensible","qs","tai hien","hien"]],
       ["ql",["latent","ql","moisture","tai an","tai am","kg/h","g/h"]],
       ["area",["area","dien tich","m2","m²"]],["height",["height","chieu cao","cao"]],
-      ["ach",["ach","air change","boi so","ac/h","lan/h"]],["flow",["airflow","air flow","m3/h","m³/h","luu luong","cmh","l/s"]],
+      ["ach",["ach","acph","air change","boi so","ac/h","lan/h"]],["flow",["airflow","air flow","m3/h","m³/h","luu luong","cmh","l/s"]],
       ["dt",["delta t","δt","dt"]]],
   SKIP:["volume","the tich","location","vi tri","level","floor","grid","remark","ghi chu","note","class","cap sach"],
   rows:[], src:"", tbl:null, sel:{}, unit:{}
@@ -1914,6 +1916,12 @@ async function imOcr(img,status){
 
 /* ---- header → fields ---- */
 function imGuessField(h){ const t=imNorm(h); if(!t) return "";
+  /* columns of a room / AHU workbook that need the whole heading, not one word of it */
+  if(/^(ma ahu|ahu( ?(tag|no\.?|id|name|serving.*))?|served by.*)$/.test(t)) return "ahu";
+  if(/^((main )?cleanliness )?class\b|^clean(room)? class|^cap (do )?sach/.test(t)) return "cls";
+  if(/^exhaust( air(flow)?)? ?\(m|^extract( air(flow)?)? ?\(m|^gio thai/.test(t)) return "ext";
+  if(/^(room )?δp\b/.test(t)) return "dp"; if(/^net (door )?leakage/.test(t)) return "leak";
+  if(/m3\/h|m³\/h|\bcmh\b|\bl\/s\b/.test(t)&&/airflow|air flow|luu luong/.test(t)) return "flow";
   if(/total|tong|grand/.test(t)&&!/sensible|latent|hien|an\b/.test(t)) return /load|tai|cooling|heat|kw|btu/.test(t)?"qt":"";
   /* every field's keywords are tried; the longest match wins, a tie goes to the match nearest the end
      (in a stacked header like "Room condition / Temperature (°C)" the last line is the specific one) */
@@ -1955,6 +1963,7 @@ function imSetTable(rows,src,hdr){
   const cols=heads.map((h,j)=>j).filter(j=>heads[j]||data.some(r=>r[j]));
   IMP.tbl={src,heads,data,cols,h0:a>=0?raw[a].n:raw[start]?raw[start].n:1,hn:a>=0?raw[b].n-raw[a].n+1:0,found:a>=0,given:rows};
   IMP.sel={}; IMP.unit={}; if(a>=0) heads.forEach((h,j)=>{ let k=imGuessField(h); if((k==="db"||k==="rh")&&IMP.sel[k]!=null&&/toleranc|dung sai/.test(imNorm(h))) k+="Tol"; if(k&&IMP.sel[k]==null) IMP.sel[k]=j; });
+  if(IMP.sel.flow!=null){ const j=heads.findIndex(h=>imGuessField(h)==="flow"&&/design|supply|gio cap/.test(imNorm(h))); if(j>=0){ IMP.sel.flow=j; } }   // several airflows: the design supply airflow
   if(IMP.sel.ql!=null) delete IMP.sel.qt;
   if(a<0&&w>=2){ /* no header: the first text column is the Room ID, the next text column the name */
     const d=data.slice(0,10); const isTxt=j=>d.filter(r=>r[j]&&!isFinite(imNum(r[j]))).length>=d.length/2;
@@ -1991,9 +2000,38 @@ function imRooms(latTo){
     [["db","dbTol"],["rh","rhTol"]].forEach(([k,q])=>{ const c=imNum(rec[k]), d=imNum(rec[q]); if(isFinite(c)&&isFinite(d)&&d&&!/[±–~]|\d\s*-\s*\d/.test(rec[k])) rec[k]=`${c} ± ${Math.abs(d)}`; });
     /* no latent column but a total: latent = total − sensible, marked to check */
     if(!rec.ql&&idx.ql==null){ const T0=imNum(rec.qt), s=imNum(rec.qs); if(isFinite(T0)&&isFinite(s)&&T0>=s){ rec.ql=String(Math.round((T0-s)*(latTo==="kw"?1:3600/2501)*1000)/1000); (rec._chk=rec._chk||{}).ql=`total ${rec.qt} − sensible ${rec.qs} kW`; } }
+    /* a store or toilet without set point and without supply air: not a dew point case (still kept with its AHU) */
+    if(idx.flow!=null&&!(imNum(rec.flow)>0)&&!rec.db){ rec.on=false; rec._no=1; }
+    if(/^(n\/?a|-|–|none)$/i.test(rec.ahu||"")) rec.ahu="";
     out.push(rec); });
   return out;
 }
+
+/* ---- the AHU sheet of the same workbook: one row per AHU, joined to the rooms by the AHU tag ---- */
+const AHUKEY="hvac-dewpoint-ahu-v1";
+var AHUDOC=null; try{ AHUDOC=JSON.parse(localStorage.getItem("hvac-dewpoint-ahu-v1")||"null"); }catch(e){}
+function roomAhu(id){ if(AHUDOC===undefined){ try{ AHUDOC=JSON.parse(localStorage.getItem("hvac-dewpoint-ahu-v1")||"null"); }catch(e){ AHUDOC=null; } } const r=AHUDOC&&AHUDOC.rooms.find(x=>x.id===id); return r?r.ahu||"":""; }
+const AHF=[ /* g: used to create the AHU; without g: only for the check afterwards */
+  {k:"tag",h:"AHU tag",g:1,txt:1,re:[/^(ma ahu|ahu( ?(tag|no\.?|id|name))?)$/]},{k:"cls",h:"Clean class",g:1,txt:1,re:[/class|cap (do )?sach/]},
+  {k:"mau",h:"Fresh air from MAU? (Yes / No)",g:1,txt:1,re:[/uses? mau|from mau|mau ?\?/]},{k:"q",h:"Supply airflow",g:1,u:"f",re:[/^design (supply )?air ?flow/,/^supply air ?flow/,/^(luu luong )?gio cap/]},
+  {k:"oa",h:"Fresh air",g:1,u:"f",re:[/^(fresh|outdoor|outside) air(flow)? ?\((m|l)/,/^gio tuoi/]},{k:"exh",h:"Exhaust",g:1,u:"f",re:[/^(exhaust|extract)( air(flow)?)? ?\(/,/^gio thai/]},
+  {k:"qs",h:"Room sensible load",g:1,u:"p",re:[/^room sensible(?!.*night)/,/^(sensible|tai hien)/]},{k:"ql",h:"Room latent load",g:1,u:"p",re:[/^(room )?latent (q|load|heat)/,/^tai an/]},{k:"qsN",h:"Room sensible load, night",g:1,u:"p",re:[/^room sensible.*night/]},
+  {k:"fdt",h:"Fan temperature rise (K)",g:1,re:[/^(supply )?fan δt(?!.*night)/]},{k:"fw",h:"Fan heat",u:"p",re:[/^fan heat/]},
+  {k:"mixT",h:"Mixed air T (°C)",re:[/^mixed air t/]},{k:"mixW",h:"Mixed air W (g/kg)",re:[/^mixed air w/]},{k:"cT",h:"Coil leaving T (°C)",re:[/^coil leaving t/]},{k:"sT",h:"Supply air T (°C)",re:[/^supply air t/]},
+  {k:"cap",h:"Coil capacity, selection (kW)",u:"p",re:[/^sel: total cap/,/^(cooling )?coil (capacity|load)/]},{k:"rh",h:"Reheat capacity, selection (kW)",u:"p",re:[/^selected reheat coil/,/^reheat/]},{k:"share",h:"Coil air share, largest",re:[/^coil air share/]}];
+function imAhuHead(rows){ let best=null; const N=Math.min((rows||[]).length,25);
+  for(let i=0;i<N;i++){ const H=Array.from(rows[i]||[],c=>imNorm(c)); if(H.some(t=>imGuessField(t)==="id"&&!/^(ma ahu|ahu|tag)/.test(t))) continue;
+    const sel={}; AHF.forEach(f=>{ for(const re of f.re){ const j=H.findIndex(t=>t&&re.test(t)); if(j>=0){ sel[f.k]=j; break; } } });
+    const k=Object.keys(sel).length; if(sel.tag!=null&&k>=4&&(sel.q!=null||sel.qs!=null)&&(!best||k>best.k)) best={i,sel,k}; }
+  return best; }
+function imAhuRows(){ const A=IMP.ahu; if(!A) return []; const hd=A.rows[A.i], out=[];
+  const f1=(f,v,j)=>{ let x=imNum(v); if(!isFinite(x)) return NaN; const t=imNorm(hd[j]); if(f.u==="p"&&!/kw/.test(t)){ if(/btu/.test(t)) x*=0.00029307107; else if(/\(w\)|watt/.test(t)) x/=1000; } if(f.u==="f"&&/l\/s/.test(t)) x*=3.6; return x; };
+  A.rows.slice(A.i+1).forEach(r=>{ const tag=String(r[A.sel.tag]||"").trim(); if(!tag||tag.length>40||/^(total|tong|sum)/i.test(imNorm(tag))) return; const o={tag};
+    AHF.forEach(f=>{ const j=A.sel[f.k]; if(f.k==="tag"||j==null) return; const v=String(r[j]==null?"":r[j]).trim(); if(f.txt) o[f.k]=v; else { const x=f1(f,v,j); if(isFinite(x)) o[f.k]=x; } });
+    if(o.mau!=null) o.mau=/^(y|yes|co|x|1|true|mau)/i.test(imNorm(o.mau)); if(isFinite(o.q)||isFinite(o.qs)) out.push(o); });
+  return out; }
+/* chilled water temperatures written in a heading, e.g. “CHW Flow 7.5 / 15 °C” */
+function imAhuChw(){ const A=IMP.ahu; if(!A) return null; for(const h of A.rows[A.i]){ const m=imNorm(h).match(/chw.*?(\d+(?:\.\d+)?) ?\/ ?(\d+(?:\.\d+)?) ?°?c/); if(m) return [+m[1],+m[2]]; } return null; }
 
 /* ---------- the dialog ---------- */
 const IM_COMMON=GEN_COMMON.filter(id=>!["qs","ql","qsMin","area","height","flow"].includes(id));
@@ -2025,6 +2063,12 @@ function openImport(){
       <div class="tbl-wrap im-map"><table class="sum" id="im_map"></table></div>
       <p class="note" id="im_rest"></p>
       <details><summary>Show the first rows of the file</summary><div class="tbl-wrap im-map"><table class="sum" id="im_prev"></table></div></details>
+    </div>
+    <div id="im_ahuw" class="hidden">
+      <h3>AHUs <span class="note" id="im_acnt"></span></h3>
+      <p class="note">Rooms are joined to the AHU sheet by the AHU tag. A yellow cell is a total of the rooms that differs from the AHU sheet. Everything is saved with this project; in the AHU tool, link the saved file and press “Create all AHUs”.</p>
+      <div class="tbl-wrap im-map"><table class="sum" id="im_ahus"></table></div>
+      <details id="im_amapd"><summary>Columns of the AHU sheet</summary><div class="tbl-wrap im-map"><table class="sum" id="im_amap"></table></div></details>
     </div>
     <div id="im_roomsw" class="hidden">
       <h3>Rooms <span class="note" id="im_cnt"></span></h3>
@@ -2084,14 +2128,29 @@ function openImport(){
     const on=IMP.rows.filter(r=>r.on), bad=on.filter(r=>missing(r).length);
     I("cnt").textContent=`— ${IMP.rows.length} room${IMP.rows.length===1?"":"s"}, ${on.length} ticked${bad.length?`, ${bad.length} ticked with missing data`:""}`;
     I("go").disabled=!on.length; I("go").textContent=on.length?`Generate ${on.length} room${on.length>1?"s":""}`:"Generate"; };
-  const fromTable=()=>{ IMP.rows=imRooms(I("lat").value); drawMap(); drawRooms(); };
+  const drawAhus=()=>{ const A=IMP.ahu, L=imAhuRows(), G=new Map(), kwL=r=>{ const x=imNum(r.ql); return isFinite(x)?(I("lat").value==="kw"?x:x*2501/3600):0; };
+    IMP.rows.forEach(r=>{ const t=String(r.ahu||"").trim(); if(!t) return; if(!G.has(t)) G.set(t,{n:0,q:0,qs:0,ql:0,exh:0}); const g=G.get(t), z=v=>{ const x=imNum(v); return isFinite(x)?x:0; }; g.n++; g.q+=z(r.flow); g.qs+=z(r.qs); g.ql+=kwL(r); g.exh+=z(r.ext); });
+    I("ahuw").classList.toggle("hidden",!G.size&&!L.length); if(!G.size&&!L.length) return;
+    const tags=[...new Set([...L.map(x=>x.tag),...G.keys()])], nR=[...G.values()].reduce((s,g)=>s+g.n,0);
+    I("acnt").textContent=`— ${tags.length} AHU${tags.length===1?"":"s"}, ${nR} room${nR===1?"":"s"} assigned${A?` · sheet “${A.name}”`:" · no AHU sheet in this file: the AHUs are made from the rooms only"}`;
+    const two=(a,b,d)=>{ const has=isFinite(b), bad=has&&Math.abs(a-b)>Math.max(d?0.02:2,0.01*Math.abs(b)); return `<td class="r num${bad?" im-chk":""}">${fmt(a,d)}${has?` / ${fmt(b,d)}`:""}</td>`; };
+    I("ahus").innerHTML=`<thead><tr><th>AHU</th><th>Class</th><th>Rooms</th><th>Airflow (m³/h)<br><small>rooms / AHU sheet</small></th><th>Sensible (kW)<br><small>rooms / AHU sheet</small></th><th>Latent (kW)<br><small>rooms / AHU sheet</small></th><th>Exhaust (m³/h)<br><small>rooms / AHU sheet</small></th><th>Fresh air (m³/h)</th><th>From MAU</th></tr></thead><tbody>${tags.map(t=>{ const g=G.get(t)||{n:0,q:0,qs:0,ql:0,exh:0}, x=L.find(q=>q.tag===t)||{};
+      return `<tr><td>${esc(t)}</td><td>${esc(x.cls||"")}</td><td class="r num${g.n?"":" im-bad"}">${g.n}</td>${two(g.q,x.q,0)}${two(g.qs,x.qs,2)}${two(g.ql,x.ql,2)}${two(g.exh,x.exh,0)}<td class="r num">${isFinite(x.oa)?fmt(x.oa,0):"–"}</td><td>${x.mau==null?"–":x.mau?"Yes":"No"}</td></tr>`; }).join("")}</tbody>`;
+    I("amapd").classList.toggle("hidden",!A);
+    if(A){ const hd=A.rows[A.i], cs=hd.map((h,j)=>j).filter(j=>String(hd[j]||"").trim()), cut=s=>{ s=String(s).replace(/\s+/g," "); return s.length>50?s.slice(0,49)+"…":s; };
+      I("amap").innerHTML=`<thead><tr><th>Data</th><th>Column of the AHU sheet</th><th>First values</th></tr></thead><tbody>${AHF.map(f=>{ const j=A.sel[f.k]; return `<tr class="${j==null?"im-offm":""}"><td>${esc(f.h)}${f.g?"":"<br><small>for the check only</small>"}</td><td><select data-f="" data-af="${f.k}" aria-label="AHU sheet column for ${esc(f.h)}"><option value="">— not in the sheet —</option>${cs.map(q=>`<option value="${q}"${q===j?" selected":""}>${imCol(q)} · ${esc(cut(hd[q]))}</option>`).join("")}</select></td><td class="im-ex">${j==null?"":esc(A.rows.slice(A.i+1,A.i+4).map(r=>String(r[j]==null?"–":r[j]).slice(0,14)).join(" · "))}</td></tr>`; }).join("")}</tbody>`; } };
+  const fromTable=()=>{ IMP.rows=imRooms(I("lat").value); drawMap(); drawRooms(); drawAhus(); };
   let raw=null; const load=(rows,src,hdr)=>{ raw=rows; imSetTable(rows,src,hdr); I("err").classList.add("hidden");
     if(!IMP.tbl.data.length&&!IMP.tbl.cols.length){ status("Nothing readable was found.",true); return; }
-    status(""); fromTable(); };
+    status(""); if(!hdr&&IMP.sel.flow!=null&&/design|supply|gio cap/.test(imNorm(IMP.tbl.heads[IMP.sel.flow]))) C("flowMode").value="flow";
+    fromTable(); const off=IMP.rows.filter(r=>r._no); if(off.length) status(`Not ticked – no set point and no supply air: ${off.map(r=>`${r.id} ${r.name||""}`.trim()).join(", ")}.`); };
   const useSheets=(list,src)=>{ sheets=list.filter(s=>s.rows.some(r=>r.some(c=>String(c).trim())));
     if(!sheets.length){ status("No data found in the file.",true); return; }
     /* start on the sheet / page whose header names the most fields */
-    let bi=0, bs=-1e9; sheets.forEach((s,i)=>{ const h=imHeader(s.rows); if(h.score>bs){ bs=h.score; bi=i; } });
+    let bi=0, bs=-1e9, aa=null; IMP.ahu=null; IMP.file=src;
+    sheets.forEach((s,i)=>{ const A=imAhuHead(s.rows); if(A&&(!aa||A.k>aa.k)) aa=Object.assign(A,{at:i,name:s.name,rows:s.rows}); });
+    sheets.forEach((s,i)=>{ const h=imHeader(s.rows), sc=h.score+(h.heads.some(x=>imGuessField(x)==="id")?1000:0)-(aa&&aa.at===i?5000:0); if(sc>bs){ bs=sc; bi=i; } });
+    if(aa&&aa.at!==bi) IMP.ahu=aa;
     I("sheet").innerHTML=sheets.map((s,i)=>`<option value="${i}"${i===bi?" selected":""}>${esc(s.name)}</option>`).join(""); I("sheet").classList.toggle("hidden",sheets.length<2);
     load(sheets[bi].rows,`${src}${sheets.length>1?` · ${sheets[bi].name}`:""}`); };
   const busy=async(fn)=>{ try{ await fn(); }catch(e){ status(e.message||String(e),true); } };
@@ -2115,11 +2174,12 @@ function openImport(){
   P.addEventListener("drop",e=>{ e.preventDefault(); P.classList.remove("drag"); const f=e.dataTransfer.files[0]; if(f) readFile(f); });
   P.addEventListener("keydown",e=>{ if(!(e.ctrlKey||e.metaKey)) e.preventDefault(); });
   I("sheet").addEventListener("change",()=>{ const s=sheets[+I("sheet").value]; if(s) load(s.rows,`${IMP.tbl?IMP.tbl.src.split(" · ")[0]:""} · ${s.name}`); });
-  I("blank").addEventListener("click",()=>{ IMP.tbl=null; IMP.rows=[{on:true}]; drawMap(); drawRooms(); });
+  I("blank").addEventListener("click",()=>{ IMP.tbl=null; IMP.rows=[{on:true}]; IMP.ahu=null; drawMap(); drawRooms(); drawAhus(); });
   I("add").addEventListener("click",()=>{ IMP.rows.push({on:true}); drawRooms(); });
   I("all").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=!missing(r).length); drawRooms(); });
   I("none").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=false); drawRooms(); });
   dlg.addEventListener("change",e=>{ const t=e.target;
+    if(t.dataset.af!=null){ const k=t.dataset.af; if(t.value==="") delete IMP.ahu.sel[k]; else IMP.ahu.sel[k]=+t.value; drawAhus(); return; }
     if(t.dataset.f!=null){ const k=t.dataset.f; if(t.value==="") delete IMP.sel[k]; else { IMP.sel[k]=+t.value; IMP.unit[k]=imGuessUnit(k,IMP.tbl.heads[+t.value]); } fromTable(); return; }
     if(t.dataset.u!=null){ IMP.unit[t.dataset.u]=t.value; fromTable(); return; }
     if(t.id==="im_h0"||t.id==="im_hn"){ if(raw) load(raw,IMP.tbl.src,{from:Math.max(1,parseInt(I("h0").value)||1),n:+I("hn").value}); return; }
@@ -2128,7 +2188,7 @@ function openImport(){
     if(t.id==="i_flowMode") drawMap();
     if(t.id==="i_flowMode"||t.id==="im_mode"||t.id==="i_ach"||t.id==="i_dt"){ drawRooms(); } });
   dlg.addEventListener("input",e=>{ const t=e.target; if(t.dataset.r==null) return;
-    const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value; if(r._chk){ delete r._chk[t.dataset.k]; const c0=t.closest("td"); c0.classList.remove("im-chk"); c0.removeAttribute("title"); }
+    const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value; if(["ahu","flow","qs","ql","ext"].includes(t.dataset.k)) drawAhus(); if(r._chk){ delete r._chk[t.dataset.k]; const c0=t.closest("td"); c0.classList.remove("im-chk"); c0.removeAttribute("title"); }
     const m=missing(r), td=t.closest("td"); td.classList.toggle("im-bad",m.includes(t.dataset.k));
     const tr=t.closest("tr"); tr.classList.toggle("im-badrow",m.length>0);
     tr.querySelector(".im-st").innerHTML=m.length?`<span class="im-bad-t">Missing: ${m.map(k=>IMP.F.find(f=>f.k===k).h.replace(/ \(.*\)$/,"")).join(", ")}</span>`:`<span class="im-ok-t">Ready</span>`;
@@ -2143,18 +2203,23 @@ function openImport(){
     err.classList.add("hidden");
     const base={}; IM_COMMON.forEach(id=>base[id]=C(id).value); const lat=I("lat").value, mode=I("mode").value, nom=I("nom").checked;
     let n=0, cases=0, fail=0; const errs=[];
-    on.forEach(r=>{ const id=String(r.id).trim(), db=spBand(r.db), rh=spBand(r.rh);
+    /* the AHU of every room (also the rooms that are not ticked) and the AHU sheet, for the AHU tool */
+    const hasA=IMP.rows.some(r=>String(r.ahu||"").trim()); let nA=0;
+    if(hasA){ const z=v=>{ const x=imNum(v); return isFinite(x)?x:null; }, A=imAhuRows();
+      AHUDOC={v:1,file:String(IMP.file||(IMP.tbl&&IMP.tbl.src)||""),at:new Date().toISOString(),chw:imAhuChw(),ahus:A,rooms:IMP.rows.filter(r=>String(r.id||"").trim()).map(r=>{ const q=z(r.ql); return {id:String(r.id).trim(),name:String(r.name||"").trim(),ahu:String(r.ahu||"").trim(),cls:r.cls||"",flow:z(r.flow),qs:z(r.qs),ql:q==null?null:lat==="kw"?q:q*2501/3600,ext:z(r.ext),dp:z(r.dp),leak:z(r.leak),off:r.on?0:1}; })};
+      nA=new Set(AHUDOC.rooms.map(r=>r.ahu).filter(Boolean)).size; try{ localStorage.setItem(AHUKEY,JSON.stringify(AHUDOC)); }catch(e){ toast("Browser storage is full: the AHU list was not kept",true); } }
+    SUMMARY.batch(()=>on.forEach(r=>{ const id=String(r.id).trim(), db=spBand(r.db), rh=spBand(r.rh);
       const common=Object.assign({},base,{qs:r.qs,ql:r.ql,qsMin:r.qsMin||"",area:r.area||"0",height:r.height||"0",flow:r.flow||"0"});
       ["ach","dt","rhc","chws","tp","rhp"].forEach(k=>{ if(r[k]) common[k]=r[k]; });
       const ex=SUMMARY.rows.filter(x=>(x.id||"")===id), start=mode==="append"?Math.max(0,...ex.map(x=>parseInt(x.equip)||0))+1:1;
       const o={id,name:String(r.name||"").trim(),db,rh,mode,start,ex:ex.length,combos:genCombos(db,rh,nom)};
       const res=generateCases(o,common,lat);
-      if(res.err) errs.push(`${id}: ${res.err}`); else { n++; cases+=res.n; fail+=res.bad; r.on=false; r.done=true; } });
+      if(res.err) errs.push(`${id}: ${res.err}`); else { n++; cases+=res.n; fail+=res.bad; r.on=false; r.done=true; } }));
     if(errs.length){ err.innerHTML=`Generated ${n} room${n===1?"":"s"}; not generated:<br>${errs.map(esc).join("<br>")}`; err.classList.remove("hidden"); drawRooms(); }
     else { dlg.close(); showView("summary"); try{ history.replaceState(null,"","#summary"); }catch(e){} }
-    toast(`Generated ${cases} case${cases===1?"":"s"} for ${n} room${n===1?"":"s"}${fail?` (${fail} case${fail>1?"s":""} with a failed check)`:""}`,!!errs.length);
+    toast(`Generated ${cases} case${cases===1?"":"s"} for ${n} room${n===1?"":"s"}${fail?` (${fail} case${fail>1?"s":""} with a failed check)`:""}${nA?` · ${nA} AHUs kept: Save project, then link the file in the AHU tool`:""}`,!!errs.length);
   });
-  IMP.tbl=null; IMP.rows=[]; drawMap(); drawRooms();
+  IMP.tbl=null; IMP.rows=[]; IMP.ahu=null; drawMap(); drawRooms();
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
   setTimeout(()=>P.focus(),50);
 }
