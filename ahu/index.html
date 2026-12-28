@@ -326,7 +326,7 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
     <div class="row" style="justify-content:flex-end">
       <span class="proj-name" id="projName"></span><button class="btn" type="button" id="projNew" title="Clear this tool and start a new project">New</button><button class="btn" type="button" id="projOpen" title="Open a saved project file (.json)">Open project</button><button class="btn" type="button" id="projSave" title="Download every setting and table of this tool as a project file (.json)">Save project</button>
       <a class="btn" href="../report/">Design calculations report →</a>
-      <button class="btn primary" id="linkBtn" type="button">⇄ Link data from other tools</button>
+      <button class="btn primary" id="linkBtn" type="button">⇄ Link data from other tools</button><button class="btn primary" id="mkBtn" type="button" title="From a dew point project whose rooms were imported with their AHU">⇪ Create all AHUs</button>
       <button class="btn" id="resetBtn" type="button">Restore sample data</button>
     </div>
   </header>
@@ -628,7 +628,7 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
    it changes only when the user chooses another file or presses Update. */
 window.HVF=(()=>{
   const SRC={
-    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1"},
+    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1",key2:"hvac-dewpoint-ahu-v1"},
     chw:{n:"App 2 · Chilled water temperature",app:"hvac-chw",ext:".chw.json",key:"hvac-chw-summary-v1"},
     ahu:{n:"App 3 · AHU",app:"hvac-ahu",ext:".ahu.json",key:"hvac-ahu-summary-v1"},
     fresh:{n:"App 8 · Fresh air",app:"hvac-fresh-air",ext:".fresh-air.json",key:"hvac-fresh-air-rooms-v1",key2:"hvac-fresh-air-v1"},
@@ -658,9 +658,9 @@ window.HVF=(()=>{
     if(src==="fresh"&&d.schema==="hvac-fresh-air"){ const p=Object.assign({},d); delete p.fileInfo; delete p.published; m.name=m.name||d.title||""; if(m.rev==null) m.rev=d.revision;
         m.v[D.key2]=JSON.stringify(p); if(d.published) m.v[D.key]=JSON.stringify(d.published); else m.warn="This file was saved by an earlier version: it has the rooms but not the design outdoor airflow. Open it in App 8 and press Save project."; }
     else if(src==="sl"&&d.schema==="hvac-spaceload"){ m.name=m.name||(d.source||{}).project||""; m.v[D.key]=JSON.stringify(Object.assign(d,{fileInfo:undefined})); }
-    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; }
+    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; if(D.key2&&d.data[D.key2]) m.v[D.key2]=d.data[D.key2]; }
     else { const o=Object.values(SRC).find(q=>q.app===(d.app||d.schema)); throw new Error(`${fname} is ${o?"a file of "+o.n:"not a file that this link can read"}. Choose a ${D.ext} file of ${D.n}.`); }
-    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; m.id=hash(JSON.stringify(m.v)); return m; }
+    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; if(src==="dew"&&P&&P.rooms){ const k=new Set(P.rooms.map(r=>r.ahu).filter(Boolean)).size; if(k) m.n+=` · ${k} AHUs`; } m.id=hash(JSON.stringify(m.v)); return m; }
   const strip=r=>{ const x=Object.assign({},r); delete x.v; return x; };
   async function setLink(src,rec,h){ if(rec) rec.at=new Date().toISOString(); if(rec) L[src]=rec; else delete L[src]; delete NEWER[src]; if(h) H[src]=h; else delete H[src];
     const ok=await KV.put(`link|${APP}|${src}`,rec); await KV.put(`h|${APP}|${src}`,h||null); if(!ok&&rec&&rec.file) say("The browser database is not available: this link is lost when the page is closed."); emit(src); }
@@ -1493,18 +1493,19 @@ function calc(){
   if(byp){
     /* heating coil on the coil branch (after the cooling coil), then coil air + by-passed mixed air */
     const s=byp.s, mb=m-mc, tBr=s>1e-6?(byp.tgtB-(1-s)*CI.t)/s:x.t, tBrMin=noMin?-1e9:(s>1e-6?(tgtMin-(1-s)*CI.t)/s:x.t);
-    rhIn=x.t; rhOut=x.t;
+    rhIn=x.t; rhOut=x.t; let heat0=0;
     if(c.rh){
       const setLat=$("rhLatMode").value==="set", tSet=setLat?n("rhLatSet",tBr):tBr;
       if(tSet>x.t+1e-9&&mc>0){ qRhDes=mc*cpm(x.W)*(tSet-x.t); x.t=tSet; st("RH","Off heating coil (coil branch)",x,"#c0392b"); } else st("RH","Off heating coil (coil branch, no load)",x,"#c0392b");
       rhOut=x.t; qRhMin=Math.max(0,mc*cpm(x.W)*(tBrMin-rhIn));
+      if(s<=1e-6&&!setLat){ qRhDes=heat0=Math.max(0,m*cpm(CI.W)*(byp.tgtB-CI.t)); qRhMin=noMin?0:Math.max(0,m*cpm(CI.W)*(tgtMin-CI.t)); rhIn=CI.t; rhOut=CI.t+heat0/(m*cpm(CI.W)); }
       const sch=$("rhSched").value; qRh=noMin||sch==="cal"?qRhDes:sch==="check"?qRhMin:Math.max(qRhDes,qRhMin);
       const elec=$("rhType").value==="Electric", he=n("hwEwt",30), hl=n("hwLwt",26);
       if(!elec&&he>hl) hwFlow=qRh/(4.186*(he-hl));
-      duties.push(["Heating coil (coil branch)",qRh,`${fmt(mc/m*Q,0)} m³/h · ${fmt(rhIn)} → ${fmt(rhOut)} °C so that the mix with the by-pass reaches ${fmt(Ts)} °C${noMin?"":` · 1: Cal ${fmt(qRhDes,1)} kW, 2: Check ${fmt(qRhMin,1)} kW`} · ${elec?"Electric":`HW ${fmt(he)}/${fmt(hl)} °C, ${fmt(hwFlow,2)} L/s`}`,n("rhPd",0)]);
+      duties.push(["Heating coil (coil branch)",qRh,heat0>0?`Cooling valve closed: the mixed air is heated ${fmt(rhIn)} → ${fmt(rhOut)} °C (as an average over the full airflow) · ${elec?"Electric":`HW ${fmt(he)}/${fmt(hl)} °C, ${fmt(hwFlow,2)} L/s`}`:`${fmt(mc/m*Q,0)} m³/h · ${fmt(rhIn)} → ${fmt(rhOut)} °C so that the mix with the by-pass reaches ${fmt(Ts)} °C${noMin?"":` · 1: Cal ${fmt(qRhDes,1)} kW, 2: Check ${fmt(qRhMin,1)} kW`} · ${elec?"Electric":`HW ${fmt(he)}/${fmt(hl)} °C, ${fmt(hwFlow,2)} L/s`}`,n("rhPd",0)]);
     } else if(tBr>x.t+0.3) notes.push(["warn","No heating coil on the coil branch",`The mix of coil air and by-pass is colder than the ${fmt(Ts)} °C target; tick the reheat (heating) coil or enter a smaller coil share.`]);
     const W2=(mc*x.W+mb*CI.W)/m, h2=(mc*enth(x.t,x.W)+mb*enth(CI.t,CI.W))/m;
-    x={t:tFromH(h2,W2),W:W2}; st("X","After mixing coil air + by-pass",x,"var(--ink)");
+    x={t:tFromH(h2,W2)+heat0/(m*cpm(W2)),W:W2}; if(heat0>0) notes.push(["ok","Mixed air colder than the supply target",`No cooling is needed on the design day: ${fmt(CI.t)} °C mixed air is heated to ${fmt(x.t)} °C with ${fmt(heat0,2)} kW. The dampers open the coil branch with the cooling valve closed.`]); st("X","After mixing coil air + by-pass",x,"var(--ink)");
     Object.assign(byp,{qc:Q*s,qb:Q*(1-s),tBr:rhOut,X:{...x}});
     duties.push(["Face & by-pass dampers",0,`Coil ${fmt(Q*s,0)} m³/h (${fmt(s*100,0)} %), by-pass ${fmt(Q*(1-s),0)} m³/h of mixed air; ${byp.set?"entered":`share = max(latent ${isFinite(byp.sL)?fmt(byp.sL*100,0)+" %":"–"}, sensible ${fmt(byp.sS*100,0)} %)`}`,n("bypPd",0)]);
     notes.push(["ok","Two-stage AHU – coil and by-pass",`${fmt(s*100,0)} % of the mixed air (${fmt(Q*s,0)} m³/h) passes the cooling coil to ${fmt(CO.t)} °C / ${fmt(CO.W*1000,2)} g/kg${c.rh&&qRhDes>0?` and the heating coil to ${fmt(rhOut)} °C`:""}; ${fmt(Q*(1-s),0)} m³/h by-passes at ${fmt(CI.t)} °C / ${fmt(CI.W*1000,2)} g/kg. Mixed: ${fmt(x.t)} °C / ${fmt(x.W*1000,2)} g/kg${isFinite(byp.Wsup)?` (required ≤ ${fmt(byp.Wsup*1000,2)} g/kg)`:""}. ${isFinite(byp.sL)&&!byp.set?(byp.sL>=byp.sS?"The latent load sets the share; the heating coil brings the mix up to the supply temperature.":"The sensible load sets the share; the supply is drier than needed."):""} Coil and heating coil are sized for the coil airflow only.`]);
@@ -2484,6 +2485,7 @@ function makeSummary(cfg){
     b.classList.toggle("hidden",!N.length||!!UI.col[t.headId]);
   }
   /* freeze the first n data columns (plus the ▲ ▼ Load ✕ column): sticky cells, positions taken from the layout */
+  let frzQ=0, hold=false;
   function freeze(t){
     const tb=$(t.headId).closest("table"); if(!tb) return;
     tb.querySelectorAll(".frz").forEach(c=>{ c.classList.remove("frz","frz-last"); c.style.left=""; });
@@ -2491,7 +2493,7 @@ function makeSummary(cfg){
     const n=Math.min(frzOf(t),tcols(t).length-1), first=$(t.bodyId).querySelector("tr:not(.grp-gap)"); if(!n||!first||!first.offsetWidth) return;
     const cells=[...first.children], k=n+(t.actions?1:0); if(cells.length<k) return;
     const x0=cells[0].offsetLeft, edge=cells[k-1].offsetLeft+cells[k-1].offsetWidth;
-    tb.querySelectorAll("thead th, tbody td").forEach(c=>{ const l=c.offsetLeft, r=l+c.offsetWidth; if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
+    [...tb.querySelectorAll("thead th, tbody td")].map(c=>{ const l=c.offsetLeft; return [c,l,l+c.offsetWidth]; }).forEach(([c,l,r])=>{ if(r<=edge+1&&l>=x0-1){ c.classList.add("frz"); c.style.left=(l-x0)+"px"; if(Math.abs(r-edge)<=1) c.classList.add("frz-last"); } });
   }
   document.addEventListener("click",e=>{ const b=e.target.closest("[data-tbc]"); if(!b||!tblOf(b.dataset.tbc)) return; const h=b.dataset.tbc; UI.col[h]=!UI.col[h]; if(!UI.col[h]) delete UI.col[h]; saveUI(); render(); });
   document.addEventListener("change",e=>{ const g=e.target.closest("[data-tbg]"), f=e.target.closest("[data-tbf]");
@@ -2584,7 +2586,7 @@ function makeSummary(cfg){
       tBar(t); nBox(t,shown);
     });
     if(cfg.onRender) cfg.onRender(rows);
-    requestAnimationFrame(()=>tables.forEach(t=>{ try{ freeze(t); }catch(e){} }));
+    if(!frzQ){ frzQ=1; requestAnimationFrame(()=>{ frzQ=0; tables.forEach(t=>{ try{ freeze(t); }catch(e){} }); }); }
   }
   function put(r){ // add or replace by key (Room ID, Room ID + case, AHU tag); returns true when replaced
     const k=keyOf(r), i=k?rows.findIndex(x=>keyOf(x)===k):-1;
@@ -2639,7 +2641,7 @@ function makeSummary(cfg){
     rows[i]=r; persist(); render();
   }
   if(rows.length&&cfg.beforePersist){ cfg.beforePersist(rows); render(); }
-  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ persist(); render(); }, get rows(){ return rows; }};
+  return {render, sync, setActive, filterRecs:(h,list)=>applyF(h,list), keyOf, visCols:(h,cols,keepBelow)=>visC(h,cols,keepBelow), notesFor:(h,cols,list)=>notesOf({cols},list), get active(){ return active; }, put(r){ const x=put(r); persist(); render(); return x; }, persist(){ if(hold) return; persist(); render(); }, batch(f){ hold=true; try{ f(); } finally { hold=false; persist(); render(); } }, get rows(){ return rows; }};
 }
 
 /* Link dialog: pick rooms from the dew point tool's summary (all / by Room ID / by AC equipment) */
@@ -2863,6 +2865,7 @@ function collectUnit(R,kind){
     spOk:(()=>{ const a=spCover(R.roomT,R.roomRH); return a.n?(a.ok?"Yes":"No"):"= calc."; })(), type:$("ahuType").value.trim(), qty,
     coil:R.noCc?NA:R.dx?"DX":"CHW", qTotAll:r2(R.qTot+(R.pc?R.pc.q:0)+(R.dpc?R.dpc.q:0),1), qSensAll:r2(R.qSens+(R.pc?R.pc.qs:0)+(R.dpc?R.dpc.q:0),1),
     fanType:fanTypeTxt($("sfType").value,R.sfN,$("sfDrive").value),
+    supT:r2(R.S.t,2), qSel:R.noCc?NA:r2(R.byp?R.byp.qSel:R.qTot,2), coilSh:R.byp?r2(R.byp.sMax*100,0):100,
     supDbW:`${fmt(R.S.t)} / ${fmt(R.S.W*1000,2)}`, bypFlow:R.byp?Math.round(R.Q*(R.byp.bypSch??(1-R.byp.s))/10)*10:NA, bypPct:R.byp?r2((R.byp.bypSch??(1-R.byp.s))*100,0):NA, ccEat:R.noCc?NA:eat, ccLat:R.noCc?NA:lat, ccDp:R.noCc?NA:r2(tdewFromW(R.CO.W,p),1),
     pcEat:R.pc?`${fmt(R.pc.tin)} / ${fmt(wetbulb(R.pc.tin,R.pc.win,p))}`:NA, pcLat:R.pc?`${fmt(R.pc.tout)} / ${fmt(wetbulb(R.pc.tout,R.pc.wout,p))}`:NA, pcQs:R.pc?r2(R.pc.qs,1):NA,
     pcEwt:R.pc&&!R.pc.dx?r2(R.pc.ewt,1):NA, pcLwt:R.pc&&!R.pc.dx?r2(R.pc.lwt,1):NA, pcWpd:R.pc&&!R.pc.dx?`≤ ${fmt(n("pcWpd",60),0)}`:NA,
@@ -2995,6 +2998,14 @@ const schRecs=key=>rows=>{ const out=[]; let k=0; rows.forEach((r,i)=>{ const v=
 const relab=(cols,map)=>cols.map(c=>map[c.k]?Object.assign({},c,{h:map[c.k]}):c);
 const sysOf=r=>r.sys||(r.inputs&&r.inputs.sys)||"recirc";
 const setOf=r=>r.ffuSet||(r.inputs&&r.inputs.ffuSet)||"both";
+/* results of the imported AHU sheet next to the results here; nothing here is overwritten by the sheet */
+const XL_COLS=[{k:"no",h:"No.",w:5,fmt:"0"},{k:"id",h:"AHU TAG",w:14},...[["sT","SUPPLY AIR TEMP.","°C","0.0"],["cap","COOLING COIL, SELECTION","kW","0.0"],["rh","REHEAT COIL, SELECTION","kW","0.0"],["share","LARGEST COIL AIR SHARE","%","0"]].flatMap(([k,g,u,f])=>[{k:k+"A",g,h:"HERE",u,w:8,fmt:f},{k:k+"X",g,h:"EXCEL",u,w:8,fmt:f},{k:k+"D",g,h:"DIFFERENCE",w:10,c:1}]),{k:"ok",h:"CHECK",w:26}];
+function xlRecs(rows){ const X=xlDoc(); if(!X||!X.a) return []; const out=[];
+  rows.forEach((r,i)=>{ const x=X.a[r.id]; if(!x) return; const o={no:out.length+1,__i:i,id:r.id}, bad=[];
+    const put=(k,a,b,pct,nm,lim)=>{ o[k+"A"]=typeof a==="number"&&isFinite(a)?a:NA; o[k+"X"]=isFinite(b)?b:NA; if(o[k+"A"]===NA||o[k+"X"]===NA){ o[k+"D"]=NA; return; } const d=a-b; o[k+"D"]=pct?(b?`${d>=0?"+":"−"}${fmt(Math.abs(d/b*100),0)} %`:NA):`${d>=0?"+":"−"}${fmt(Math.abs(d),1)}`; if(pct?Math.abs(d)>Math.max(0.5,lim*Math.abs(b)):Math.abs(d)>lim) bad.push(nm); };
+    put("sT",r.supT,x.sT,0,"supply temperature",0.5); put("cap",r.qSel,x.cap,1,"cooling coil",0.1); put("rh",r.hwCap,x.rh,1,"reheat",0.1); put("share",r.coilSh,isFinite(x.share)?x.share*(x.share<=1.0001?100:1):NaN,0,"coil air share",10);
+    o.ok=bad.length?"⚠ "+bad.join(", "):"✓ within limits"; out.push(o); });
+  return out; }
 const TABLES=[
   {key:"sched", title:"Table 1 · Air handling unit schedule", sheet:"AHU schedule", cols:SCHED_COLS, actions:true,
     records:rows=>{ const out=[]; rows.forEach((r,i)=>{ if(sysOf(r)!=="ffu"&&sysOf(r)!=="fa") out.push(Object.assign({},r,{no:out.length+1,__i:i})); }); return out; }},
@@ -3023,8 +3034,10 @@ const TABLES=[
   {key:"ph", title:"Preheat coil schedule", sheet:"Preheat coil", cols:PH_COLS, records:schRecs("ph")},
   {key:"hum", title:"Humidifier schedule", sheet:"Humidifier", cols:HUM_COLS, records:schRecs("hum")},
   {key:"uv", title:"UV-C lamp schedule", sheet:"UV-C lamp", cols:UV_COLS, records:schRecs("uv")},
-  {key:"rf", title:"Return fan schedule", sheet:"Return fan", cols:RF_COLS, records:schRecs("rf")}
+  {key:"rf", title:"Return fan schedule", sheet:"Return fan", cols:RF_COLS, records:schRecs("rf")},
+  {key:"xl", title:"Check · this tool against the imported AHU sheet", sheet:"Check with Excel", cols:XL_COLS, records:xlRecs}
 ];
+const xlDoc=()=>{ try{ return JSON.parse(localStorage.getItem("hvac-ahu-xl-v1")||"null"); }catch(e){ return null; } };
 const EMPTYV=v=>v==null||v===""||v===NA||v==="No"||(typeof v==="number"&&!isFinite(v));
 let sumRef=null;
 const sumRows=()=>{ if(sumRef) return sumRef.rows; try{ const a=JSON.parse(localStorage.getItem(SHARED_KEYS.ahu)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
@@ -3074,7 +3087,7 @@ function exportTables(list,kind,file,sub,paper){
 }
 $("sumWrap").addEventListener("click",e=>{ const b=e.target.closest("[data-exp]"); if(!b) return;
   const t=TABLES[+b.dataset.t]; exportTables([t],b.dataset.exp,t.sheet.replace(/\s+/g,"-")); });
-const ALL_T=()=>[...TABLES.slice(0,3),BAL_T,...TABLES.slice(3)];
+const ALL_T=()=>[...TABLES.slice(0,3),BAL_T,...TABLES.slice(3).filter(t=>t.key!=="xl")];   // the Excel check is exported on its own
 $("sumXlsx").addEventListener("click",()=>exportTables(ALL_T(),"xlsx","AHU-schedules"));
 $("sumPdf").addEventListener("click",()=>exportTables(ALL_T(),"pdf","AHU-schedules"));
 $("blk-bal").addEventListener("click",e=>{ const b=e.target.closest("[data-balexp]"); if(b) exportTables([BAL_T],b.dataset.balexp,"Air-flow-balance"); });
@@ -3195,11 +3208,11 @@ function slStale(){ const cur=slRooms(), out=[], seen=new Set(); if(!cur.length|
 /* rooms linked to App 1 whose values in the linked file are now different */
 function dwStale(){ if(!DR||HVF.mode("dew")!=="file") return []; const dew=readShared("dew"), out=[], seen=new Set(), far=(a,b)=>Math.abs((a||0)-(b||0))>Math.max(0.02,0.005*Math.abs(b||0));
   const chk=(tag,inp)=>{ if(!tag||seen.has(tag)||!inp) return; seen.add(tag); let a=[]; try{ a=JSON.parse(inp.roomsData||"[]"); }catch(e){} if(!Array.isArray(a)) return;
-    const bad=a.filter(r=>r.case!=="App 9").filter(r=>{ const c=dew.find(x=>x.id===r.id&&(x.equip||"")===(r.case||"")); return !c||far(c.flow/100,r.flow/100)||(isFinite(r.qs)&&(far(c.qs,r.qs)||far(c.ql,r.ql))); }); if(bad.length) out.push(`${tag} (${bad.map(r=>r.id).join(", ")})`); };
+    const bad=a.filter(r=>r.case!=="App 9"&&!r.nc).filter(r=>{ const c=dew.find(x=>x.id===r.id&&(x.equip||"")===(r.case||"")); return !c||far(c.flow/100,r.flow/100)||(isFinite(r.qs)&&(far(c.qs,r.qs)||far(c.ql,r.ql))); }); if(bad.length) out.push(`${tag} (${bad.map(r=>r.id).join(", ")})`); };
   DR.list.forEach(d=>chk(d.id===DR.cur?$("ahuId").value.trim():dTag(d),d.id===DR.cur?getInputs():d.inputs)); SUMMARY.rows.forEach(r=>chk(r.id,r.inputs)); return out; }
 const slUsed=()=>!!DR&&[getInputs(),...DR.list.map(d=>d.inputs),...SUMMARY.rows.map(r=>r.inputs)].some(i=>i&&/"case":"App 9"/.test(i.roomsData||""));
 function slBar(){ const b=$("slBar"); if(!b) return; const no=!HVF.mode("sl"), ask=no&&slUsed(), L=no?[]:slStale(), U=L.filter(x=>x.dif), d=slDoc(), G=L.flatMap(x=>x.gone.map(g=>`${x.tag}: room ${g}`)), W=dwStale(); b.classList.toggle("hidden",!L.length&&!ask&&!W.length); if(b.classList.contains("hidden")) return;
-  b.innerHTML=`${ask?`<p style="margin:0 0 8px"><strong>AHUs here use rooms from App 9 without a linked file.</strong> Choose the saved App 9 project so its revision is known; the AHUs change only when you press Update afterwards.</p>${HVF.bar("sl")}`:""}${U.length?`<strong>The linked App 9 file has other room loads</strong> (${esc(HVF.label("sl"))}) for ${U.slice(0,6).map(x=>`${esc(x.tag)} (sensible ${fmt(x.a,2)} → ${fmt(x.b,2)} kW)`).join(", ")}${U.length>6?` and ${U.length-6} more`:""}. <button class="btn primary sm" type="button" id="slUpd">Update ${U.length} AHU${U.length>1?"s":""}</button>`:""}${G.length?` <span>Not found in that file: ${esc(G.slice(0,6).join("; "))} — link again.</span>`:""}${W.length?`<div><strong>The linked App 1 file has other values</strong> for ${esc(W.slice(0,6).join("; "))}${W.length>6?` and ${W.length-6} more`:""} — link these rooms again.</div>`:""}`; }
+  b.innerHTML=`${ask?`<p style="margin:0 0 8px"><strong>AHUs here use rooms from App 9 without a linked file.</strong> Choose the saved App 9 project so its revision is known; the AHUs change only when you press Update afterwards.</p>${HVF.bar("sl")}`:""}${U.length?`<strong>The linked App 9 file has other room loads</strong> (${esc(HVF.label("sl"))}) for ${U.slice(0,6).map(x=>`${esc(x.tag)} (sensible ${fmt(x.a,2)} → ${fmt(x.b,2)} kW)`).join(", ")}${U.length>6?` and ${U.length-6} more`:""}. <button class="btn primary sm" type="button" id="slUpd">Update ${U.length} AHU${U.length>1?"s":""}</button>`:""}${G.length?` <span>Not found in that file: ${esc(G.slice(0,6).join("; "))} — link again.</span>`:""}${W.length?`<div><strong>The linked App 1 file has other values</strong> for ${esc(W.slice(0,6).join("; "))}${W.length>6?` and ${W.length-6} more`:""} — link these rooms again${ahuDoc()?` or <button class="btn sm" type="button" data-mk>update the AHUs…</button>`:"."}</div>`:""}`; }
 function slUpdate(){ const L=slStale().filter(x=>x.dif); if(!L.length) return; dStore(); const back=DR.cur, cur=slRooms(); let k=0;
   L.forEach(x=>{ let d=DR.list.find(q=>dTag(q)===x.tag); if(!d){ const r=SUMMARY.rows.find(q=>q.id===x.tag); if(!r||!r.inputs) return; d={id:dId(),sumKey:SUMMARY.keyOf(r),inputs:r.inputs}; DR.list.push(d); }
     dGo(d); const old=roomsList(), hit=[], nw=old.map(r=>{ const c=r.case==="App 9"?cur.find(q=>q.id===r.id):null; if(!c) return r; hit.push(c); return Object.assign({},r,{name:c.name,lf:HVF.label("sl"),qs:c.qs,ql:c.ql,mw:c.mw,flow:r.qs>0&&isFinite(r.flow)?r.flow*c.qs/r.qs:c.flow}); });
@@ -3212,6 +3225,78 @@ document.addEventListener("click",e=>{ if(e.target&&e.target.id==="slUpd") slUpd
 window.addEventListener("storage",e=>{ if(e.key==="hvac-spaceload-v1"&&e.newValue) slBar(); });
 window.addEventListener("hvf",()=>{ const d=document.getElementById("linkDlg"); if(d&&d.open){ d.close(); d.remove(); $("linkBtn").click(); } if(DR) update(); });
 window.addEventListener("focus",()=>slBar());
+
+/* ---------- Create all AHUs: rooms and AHU sheet imported in the dew point tool (App 1) ---------- */
+function ahuDoc(){ try{ const d=JSON.parse(HVF.get("hvac-dewpoint-ahu-v1")||"null"); return d&&Array.isArray(d.rooms)&&d.rooms.some(r=>r.ahu)?d:null; }catch(e){ return null; } }
+/* the sheet gives the mixed air only: x·A + (1 − x)·B over several AHUs gives back the fresh air (A) and return air (B) */
+function mixFit(L,k){ let a=0,b=0,c=0,d=0,e=0,m=0; L.forEach(r=>{ const x=r.oa/r.q, y=r[k]; if(!isFinite(x)||!isFinite(y)) return; m++; a+=x*x; b+=x*(1-x); c+=(1-x)*(1-x); d+=x*y; e+=(1-x)*y; });
+  const D=a*c-b*b; if(m<2||Math.abs(D)<1e-6) return null; return {A:(d*c-e*b)/D,B:(a*e-b*d)/D}; }
+const mkS={src:"sheet"};
+function mkPlan(D,pre){ const dew=new Map(dewRooms().map(r=>[r.id,r])), m=new Map(); D.rooms.forEach(r=>{ if(r.ahu){ if(!m.has(r.ahu)) m.set(r.ahu,[]); m.get(r.ahu).push(r); } });
+  const s=(L,f)=>L.reduce((q,r)=>q+(+f(r)||0),0);
+  return [...m.entries()].map(([t,R])=>{ const x=(D.ahus||[]).find(q=>q.tag===t)||{}, L=R.map(r=>({r,c:dew.get(r.id)})), tag=pre+t, q=s(L,y=>y.c?y.c.flow:0);
+    const old=DR.list.find(d=>dTag(d)===tag), row=SUMMARY.rows.find(r=>r.id===tag), inp=old?(old.id===DR.cur?getInputs():old.inputs):row?row.inputs:null, chg=[];
+    const P={t,tag,x,L,q:isFinite(x.q)?x.q:q,qR:q,qs:s(L,y=>y.c?y.c.qs:y.r.qs),ql:s(L,y=>!y.c?y.r.ql:y.c?(isFinite(y.c.ql)?y.c.ql:(y.c.mw||0)*2501/3600):0),miss:L.filter(y=>!y.c&&!y.r.off).map(y=>y.r.id),old,row,inp};
+    P.useQs=mkS.src==="sheet"&&isFinite(x.qs)?x.qs:P.qs; P.useQl=mkS.src==="sheet"&&isFinite(x.ql)?x.ql:P.ql; P.full=isFinite(x.oa)&&x.oa>=0.999*P.q;
+    if(inp){ let a=[]; try{ a=JSON.parse(inp.roomsData||"[]"); }catch(e){} const N=Math.max(1,+inp.qty||1), was=a.map(r=>r.id), now=R.map(r=>r.id), add=now.filter(i=>!was.includes(i)), gone=was.filter(i=>!now.includes(i)), far=(p,q,d)=>Math.abs(p-q)>Math.max(d,0.005*Math.abs(q));
+      if(add.length) chg.push("+ "+add.join(", ")); if(gone.length) chg.push("− "+gone.join(", ")); const q0=(+inp.qSa||0)*N; if(far(P.q,q0,2)) chg.push(`${fmt(q0,0)} → ${fmt(P.q,0)} m³/h`);
+      if(far(P.useQs,+inp.roomQs||0,0.02)) chg.push(`sensible ${fmt(+inp.roomQs||0,2)} → ${fmt(P.useQs,2)} kW`); if(far(P.useQl,+inp.roomQl||0,0.02)) chg.push(`latent ${fmt(+inp.roomQl||0,2)} → ${fmt(P.useQl,2)} kW`);
+      const o0=inp.oaMode==="flow"?(+inp.oaVal||0)*N:q0*(+inp.oaVal||0)/100; if(isFinite(x.oa)&&!P.full&&far(x.oa,o0,2)) chg.push(`fresh air ${fmt(o0,0)} → ${fmt(x.oa,0)} m³/h`); }
+    P.chg=chg; return P; }); }
+async function openMake(){
+  if(!await HVF.need("dew")) return; const D=ahuDoc(); let dlg=document.getElementById("mkDlg"); if(dlg) dlg.remove();
+  dlg=document.createElement("dialog"); dlg.id="mkDlg"; dlg.className="dlg"; dlg.style.cssText="width:min(1240px,calc(100vw - 24px));max-width:none";
+  const p=pressure(n("alt",0)), A=D?D.ahus||[]:[], sheet=A.length>0, out=mixFit(A.filter(r=>!r.mau),"mixT"), outW=mixFit(A.filter(r=>!r.mau),"mixW"), mau=mixFit(A.filter(r=>r.mau),"mixT"), mauW=mixFit(A.filter(r=>r.mau),"mixW");
+  const rho=(()=>{ const L=A.map(r=>r.fw/(r.q/3600*1.006*r.fdt)).filter(v=>isFinite(v)&&v>0.9&&v<1.4); return L.length?r2(L.reduce((a,b)=>a+b,0)/L.length,3):NaN; })();
+  const oa0=$("oaSrc").value==="outdoor", dT=out?out.A:oa0?n("oaDb",35):35, dW=outW?outW.A:WfromWB(oa0?n("oaDb",35):35,oa0?n("oaWb",28):28,p)*1000, ret=(out||mau)?(out||mau).B:NaN, dr=D?dewRooms()[0]:null, rise=isFinite(ret)&&dr?Math.max(0,ret-dr.t):n("retRise",0.5);
+  const needMau=A.some(r=>r.mau), by=A.some(r=>isFinite(r.share)&&r.share<0.999), fld=(id,l,v,u,d)=>`<div class="field"><label for="${id}">${l}</label><div class="inp"><input id="${id}" type="number" step="any" value="${isFinite(v)?r2(v,d==null?2:d):""}"><span class="u">${u}</span></div></div>`;
+  let pre="AHU-"; try{ pre=localStorage.getItem("hvac-ahu-mkpre")||pre; }catch(e){}
+  dlg.innerHTML=`<form method="dialog" class="dlg-body" style="max-width:none"><h2>Create all AHUs</h2>${HVF.bar("dew")}
+    ${!D?`<p class="err">This dew point project does not say which AHU serves each room. In the <a href="../">dew point tool</a>, use Import rooms with an Excel file that has an AHU column (and, if you have it, a second sheet with one row per AHU), press Generate, save the project and choose that file above.</p>`:`
+    <p class="note">From ${esc(D.file||"the imported file")}: ${new Set(D.rooms.map(r=>r.ahu).filter(Boolean)).size} AHUs${sheet?" with their AHU sheet":"; no AHU sheet, so the fresh air stays at the default of this tool"}. One AHU per row is created with its rooms, loads, fresh air and air flow balance, and added to the summary. An AHU that exists already keeps its configuration; only its rooms, airflows and loads are updated.</p>
+    <h3>Common values <span class="note">— check them${out||mau?"; the outdoor, MAU and return air were worked back from the mixed air of the AHU sheet":""}</span></h3>
+    <div class="grid3">${fld("mkOT","Outdoor air DB",dT,"°C")}${fld("mkOW","Outdoor air humidity",dW,"g/kg",3)}${fld("mkRR","Return air temperature rise",rise,"K")}
+      ${needMau?fld("mkMT","Air leaving the MAU, DB",mau?mau.A:NaN,"°C")+fld("mkMW","Air leaving the MAU, humidity",mauW?mauW.A:NaN,"g/kg",3):""}
+      ${fld("mkRho","Air density (blank = standard air)",rho,"kg/m³",3)}${fld("mkE","CHW supply",D.chw?D.chw[0]:n("ewt",7.5),"°C")}${fld("mkL","CHW return",D.chw?D.chw[1]:n("lwt",15),"°C")}
+      <div class="field"><label for="mkPre">Tag = this text + the AHU of the file</label><div class="inp"><input id="mkPre" type="text" value="${esc(pre)}"></div></div>
+      <div class="field"><label for="mkBlk">Block – floor</label><div class="inp"><input id="mkBlk" type="text" value="${esc($("block").value)}"></div></div>
+      <div class="field"><label for="mkSys">System (not 100 % fresh air)</label><div class="inp"><select id="mkSys"><option value="recirc">Return air + outdoor air</option><option value="byp"${by?" selected":""}>Two-stage (coil by-pass)</option></select></div></div>
+      ${sheet?`<div class="field"><label for="mkSrc">Room loads</label><div class="inp"><select id="mkSrc"><option value="sheet"${mkS.src==="sheet"?" selected":""}>AHU sheet</option><option value="rooms"${mkS.src==="rooms"?" selected":""}>Sum of the rooms</option></select></div></div>`:""}</div>
+    <label class="cmp-opt"><input type="checkbox" id="mkAll"> <span>Also set the common values on AHUs that exist already</span></label>
+    <div class="tbl-wrap" style="max-height:380px"><table class="sum" id="mkTbl"></table></div><p class="note" id="mkGone"></p><p class="err hidden" id="mkErr"></p>`}
+    <div class="btns" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" value="cancel" type="submit">Close</button>${D?`<button class="btn primary" id="mkGo" type="button">Create</button>`:""}</div></form>`;
+  document.body.appendChild(dlg); const Q=s=>dlg.querySelector(s); let PL=[]; const off=new Set();
+  const draw=()=>{ PL=mkPlan(D,Q("#mkPre").value.trim()); const tw=(a,b,d)=>{ const has=isFinite(b), bad=has&&Math.abs(a-b)>Math.max(d?0.02:2,0.01*Math.abs(b)); return `<td class="r num"${bad?' style="background:var(--warn-bg);color:var(--warn);font-weight:600"':""}>${fmt(a,d)}${has?` / ${fmt(b,d)}`:""}</td>`; };
+    Q("#mkTbl").innerHTML=`<thead><tr><th></th><th>AHU tag</th><th>Class</th><th class="r">Rooms</th><th class="r">Airflow (m³/h)<br><small>rooms${sheet?" / sheet":""}</small></th><th class="r">Sensible (kW)<br><small>rooms${sheet?" / sheet":""}</small></th><th class="r">Latent (kW)<br><small>rooms${sheet?" / sheet":""}</small></th><th class="r">Fresh air (m³/h)</th><th>Fresh air from</th><th>System</th><th>Status</th></tr></thead><tbody>${PL.map((P,i)=>`<tr><td><input type="checkbox" data-mki="${i}"${off.has(P.t)?"":" checked"} aria-label="${esc(P.tag)}"></td><td>${esc(P.tag)}</td><td>${esc(P.x.cls||mkCls(P))}</td><td class="r num" title="${esc(P.L.map(y=>y.r.id).join(", "))}">${P.L.length}</td>${tw(P.qR,P.x.q,0)}${tw(P.qs,P.x.qs,2)}${tw(P.ql,P.x.ql,2)}<td class="r num">${isFinite(P.x.oa)?fmt(P.x.oa,0):"–"}</td><td>${P.x.mau?"MAU":"Outdoor"}</td><td>${P.full?"100 % fresh air":Q("#mkSys").value==="byp"?"By-pass":"Return + outdoor"}</td><td>${P.miss.length?`<span style="color:var(--bad)">No case for ${esc(P.miss.join(", "))}</span> `:""}${P.inp?(P.chg.length?`Update: ${esc(P.chg.join("; "))}`:"Exists, no change"):"New"}</td></tr>`).join("")}</tbody>`;
+    const tags=PL.map(P=>P.tag), g=xlDoc(), gone=g&&g.a?Object.keys(g.a).filter(t=>!tags.includes(t)&&SUMMARY.rows.some(r=>r.id===t)):[]; Q("#mkGone").textContent=gone.length?`Created from an earlier file and not in this one: ${gone.join(", ")}. They stay in the summary until you remove them.`:"";
+    const k=PL.filter(P=>!off.has(P.t)).length; Q("#mkGo").disabled=!k; Q("#mkGo").textContent=PL.some(P=>P.inp)?`Create / update ${k} AHU${k===1?"":"s"}`:`Create ${k} AHU${k===1?"":"s"}`; };
+  if(D){ draw();
+    dlg.addEventListener("change",e=>{ const t=e.target; if(t.dataset.mki!=null){ const P=PL[+t.dataset.mki]; if(t.checked) off.delete(P.t); else off.add(P.t); } if(t.id==="mkSrc") mkS.src=t.value; draw(); });
+    Q("#mkGo").addEventListener("click",()=>{ const v=id=>{ const e=Q("#"+id); return e?parseFloat(e.value):NaN; }, er=Q("#mkErr"), L=PL.filter(P=>!off.has(P.t));
+      const C={oT:v("mkOT"),oW:v("mkOW"),rr:v("mkRR"),mT:v("mkMT"),mW:v("mkMW"),rho:v("mkRho"),e:v("mkE"),l:v("mkL"),blk:Q("#mkBlk").value.trim(),sys:Q("#mkSys").value,all:Q("#mkAll").checked}; try{ localStorage.setItem("hvac-ahu-mkpre",Q("#mkPre").value.trim()); }catch(e){}
+      const bad=!isFinite(C.oT)||!isFinite(C.oW)?"Enter the outdoor air.":L.some(P=>P.x.mau)&&(!isFinite(C.mT)||!isFinite(C.mW))?"Enter the air leaving the MAU.":!isFinite(C.e)||!(C.l>C.e)?"Check the chilled water temperatures.":""; er.classList.toggle("hidden",!bad); er.textContent=bad; if(bad) return;
+      dlg.close(); const r=mkRun(L,C,D); showView("summary"); try{ history.replaceState(null,"","#summary"); }catch(e){} toast(`${r.made} AHU${r.made===1?"":"s"} created, ${r.upd} updated${r.err.length?` · not in the summary: ${r.err.join(", ")}`:""}`,!!r.err.length); }); }
+  dlg.showModal(); }
+const mkCls=P=>{ const c=P.L.map(y=>y.r.cls).filter(c=>c&&!/^n\/?a$/i.test(c)); return c.sort((a,b)=>c.filter(x=>x===b).length-c.filter(x=>x===a).length)[0]||""; };
+function mkRun(L,C,D){ const res={made:0,upd:0,err:[]}, X=xlDoc()||{a:{}}, B=balStore(), s0=v=>String(r2(v,2)); X.a=X.a||{}; X.file=D.file; if($("unitEdit").value==="mau") switchUnit("ahu"); dStore();
+  L.forEach(P=>{ const x=P.x, isNew=!P.inp, sys=P.full?"fa":C.sys, dewR=P.L.filter(y=>y.c).map(y=>y.c), N=isNew?1:Math.max(1,Math.round(+P.inp.qty||1)), lf=HVF.label("dew"), cls=x.cls||mkCls(P), I={};
+    if(isNew) Object.assign(I,defaults,sys==="byp"?BYP_DEF:{},{sys,sysCfg:"",unitEdit:"ahu",ahuData:"",mauData:"",mauAhus:"",faDest:"room",ahuId:P.tag,ahuType:sys==="byp"?"A2":sys==="fa"?"F1":"A1",block:C.blk,qty:"1",pumpTag:"",spT:"",spRH:"",tgtAuto:"auto",bypMode:"auto"}); else Object.assign(I,P.inp);
+    if(isNew||C.all){ const m=!!x.mau, T=m?C.mT:C.oT, W=(m?C.mW:C.oW)/1000, p=pressure(+I.alt||0); Object.assign(I,{oaSrc:m?"mau":"outdoor",oaDb:s0(T),oaWb:s0(wetbulb(T,W,p)),retRise:s0(C.rr),ewt:String(C.e),lwt:String(C.l)},C.rho>0?{airBasis:"rho",airRho:String(C.rho)}:{airBasis:"std"},isFinite(x.fdt)?{sfHeat:"set",sfDT:String(x.fdt)}:{}); }
+    if([...$("clean").options].some(o=>o.value===cls)) I.clean=cls;
+    if(dewR.length){ const c=dewR.reduce((a,b)=>b.td<a.td?b:a); I.roomT=s0(c.t); I.roomRH=s0(c.rh); if(isNew&&c.inputs&&isFinite(parseFloat(c.inputs.alt))) I.alt=String(parseFloat(c.inputs.alt)); I.ts=s0(Math.min(...dewR.map(r=>r.Ts).filter(isFinite))); }
+    I.rooms=P.L.map(y=>y.r.id).join(", "); I.roomsData=JSON.stringify(P.L.map(({r,c})=>c?{id:c.id,name:c.name||r.name||"",flow:c.flow,case:c.equip||"",qs:c.qs,ql:c.ql,mw:c.mw,lf}:{id:r.id,name:r.name||"",flow:0,case:"",nc:1,lf}));
+    I.roomQs=s0(P.useQs); I.roomQl=s0(P.useQl); I.qSa=String(Math.round(P.q/N)); if(isFinite(x.qsN)) I.rhQmin=s0(x.qsN/N); else { const q=dewR.reduce((a,r)=>a+(isFinite(r.qsMin)?r.qsMin:0),0); if(q>0) I.rhQmin=s0(q/N); }
+    if(isFinite(x.oa)&&!P.full){ I.oaMode="flow"; I.oaVal=String(Math.round(x.oa/N)); }
+    if(P.L.some(y=>y.r.ext!=null||y.r.leak!=null)) I.leak=sys==="fa"||I.sys==="fa"?"0":String(Math.max(0,Math.min(Math.floor(0.98*P.q/N),Math.round(P.L.reduce((a,y)=>a+(y.r.ext||0)+(y.r.leak||0),0)/N))));
+    const st=B[P.tag]||(B[P.tag]={}); st.rm=st.rm||{}; st.extra=st.extra||[];
+    P.L.forEach(({r})=>{ const e=st.rm["L:"+r.id]||(st.rm["L:"+r.id]={}); if(r.cls) e.cls=r.cls; if(r.dp!=null) e.dp=r.dp; if(r.ext!=null) e.ext=Math.round(r.ext); if(r.leak!=null){ e.lin=r.leak<0?Math.round(-r.leak):0; e.lout=r.leak>0?Math.round(r.leak):0; } });
+    let d=P.old; if(!d){ d={id:dId(),sumKey:P.row?SUMMARY.keyOf(P.row):null,inputs:I}; DR.list.push(d); } d.inputs=I; dGo(d);
+    if(["sT","cap","rh","share","cT"].some(k=>isFinite(x[k]))) X.a[P.tag]={sT:x.sT,cap:x.cap,rh:x.rh,share:x.share,cT:x.cT}; else delete X.a[P.tag];
+    const row=collectRow(); if(row.err) res.err.push(P.tag); else { SUMMARY.put(row); SUMMARY.setActive(SUMMARY.keyOf(row)); dMark(SUMMARY.keyOf(row)); isNew?res.made++:res.upd++; } dStore(); });
+  balSave(); try{ localStorage.setItem("hvac-ahu-xl-v1",JSON.stringify(X)); }catch(e){} SUMMARY.persist(); if(SUMMARY.render) SUMMARY.render(); balRender(SUMMARY.rows); return res; }
+$("mkBtn").addEventListener("click",openMake);
+document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("[data-mk]")) openMake(); });
+window.addEventListener("hvf",e=>{ const d=document.getElementById("mkDlg"); if(d&&d.open&&e.detail.src==="dew"){ d.close(); openMake(); } });
 
 /* ---------- Air flow balance per AHU (Table 3) ---------- */
 var BALS=null, BAL_OK=false;
