@@ -217,7 +217,7 @@ table.sum tr.grp-gap:hover td{background:var(--bg)}
 .im-paste:focus,.im-paste.drag{border-color:var(--accent);background:rgba(15,138,138,.05)}
 .im-side{display:grid;gap:6px;align-content:start}.im-side small{color:var(--muted);font-size:.75rem;line-height:1.35}
 .im-side label.btn{text-align:center;cursor:pointer}
-.im-map table,.im-rooms table{font-size:.8rem}.im-map{max-height:240px}.im-rooms{max-height:46vh}
+.im-map table,.im-rooms table{font-size:.8rem}.im-map{max-height:320px}.im-map select[data-f]{width:340px;max-width:100%}.im-map td small{color:var(--muted)}.im-ex{color:var(--muted);white-space:nowrap}.im-need td{background:var(--bad-bg)}.im-offm td:first-child{color:var(--muted)}#impDlg details{font-size:.85rem}#impDlg details summary{cursor:pointer;margin:4px 0}.im-rooms{max-height:46vh}
 .im-map select{font-size:.78rem;max-width:150px}.im-mapc.on{background:var(--ok-bg)}
 .im-rooms input{font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);width:100%;min-width:52px}
 .im-rooms td{padding:3px 4px}
@@ -473,6 +473,150 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
   </footer>
 </div>
 
+<script id="hvf">
+/* ---------- HVF · project files of the HVAC tools: Save dialog with revision, and links to the saved files of the other tools ----------
+   The same block is used in every tool. A link keeps a copy of the data of the chosen file, its name, revision and save time;
+   it changes only when the user chooses another file or presses Update. */
+window.HVF=(()=>{
+  const SRC={
+    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1"},
+    chw:{n:"App 2 · Chilled water temperature",app:"hvac-chw",ext:".chw.json",key:"hvac-chw-summary-v1"},
+    ahu:{n:"App 3 · AHU",app:"hvac-ahu",ext:".ahu.json",key:"hvac-ahu-summary-v1"},
+    fresh:{n:"App 8 · Fresh air",app:"hvac-fresh-air",ext:".fresh-air.json",key:"hvac-fresh-air-rooms-v1",key2:"hvac-fresh-air-v1"},
+    sl:{n:"App 9 · Space load",app:"hvac-spaceload",ext:".spaceload.json",key:"hvac-spaceload-v1"}};
+  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const when=s=>{ const d=new Date(s); return s&&!isNaN(d)?d.toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"date unknown"; };
+  const rv=r=>r!=null&&r!==""?"Rev "+r:"no revision";
+  const hash=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(16); };
+  const J=s=>{ try{ return JSON.parse(s); }catch(e){ return null; } };
+  const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; };
+  /* browser database: linked data and file handles (localStorage is too small for them) */
+  let db=null; const KV={
+    open:()=>new Promise((ok,no)=>{ const r=indexedDB.open("hvac-files",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>{ db=r.result; ok(); }; r.onerror=()=>no(r.error); }),
+    get:k=>new Promise(ok=>{ if(!db) return ok(); const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(); }),
+    put:(k,v)=>new Promise(ok=>{ if(!db) return ok(false); try{ const t=db.transaction("kv","readwrite"), s=t.objectStore("kv"); if(v==null) s.delete(k); else s.put(v,k); t.oncomplete=()=>ok(true); t.onerror=t.onabort=()=>ok(false); }catch(e){ ok(false); } })};
+  let APP="", LIST=[], L={}, H={}, NEWER={}, lastH=null, readyOk; const ready=new Promise(ok=>{ readyOk=ok; });
+  const emit=src=>{ paint(); window.dispatchEvent(new CustomEvent("hvf",{detail:{src}})); };
+
+  async function init(app,list){ APP=app; LIST=list||[]; const t=setTimeout(()=>readyOk(),2500);
+    try{ await KV.open(); lastH=await KV.get("last|"+APP)||null; for(const s of LIST){ const x=await KV.get(`link|${APP}|${s}`); if(x) L[s]=x; const h=await KV.get(`h|${APP}|${s}`); if(h) H[s]=h; } }catch(e){ console.error(e); }
+    clearTimeout(t); readyOk(); if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",head); else head();
+    window.addEventListener("focus",()=>{ paint(); LIST.forEach(s=>check(s,false)); }); }
+
+  /* ---- reading a file of another tool ---- */
+  function parse(src,txt,fname,mod){ const D=SRC[src], d=J(txt); if(!d) throw new Error("This file could not be read as a project file.");
+    const fi=d.fileInfo||{}, m={file:fname,mod:mod||0,name:d.name||fi.name||"",rev:d.rev!=null?d.rev:fi.rev,note:d.note||fi.note||"",saved:d.saved||fi.saved||d.savedAt||(mod?new Date(mod).toISOString():""),v:{},warn:""};
+    if(src==="fresh"&&d.schema==="hvac-fresh-air"){ const p=Object.assign({},d); delete p.fileInfo; delete p.published; m.name=m.name||d.title||""; if(m.rev==null) m.rev=d.revision;
+        m.v[D.key2]=JSON.stringify(p); if(d.published) m.v[D.key]=JSON.stringify(d.published); else m.warn="This file was saved by an earlier version: it has the rooms but not the design outdoor airflow. Open it in App 8 and press Save project."; }
+    else if(src==="sl"&&d.schema==="hvac-spaceload"){ m.name=m.name||(d.source||{}).project||""; m.v[D.key]=JSON.stringify(Object.assign(d,{fileInfo:undefined})); }
+    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; }
+    else { const o=Object.values(SRC).find(q=>q.app===(d.app||d.schema)); throw new Error(`${fname} is ${o?"a file of "+o.n:"not a file that this link can read"}. Choose a ${D.ext} file of ${D.n}.`); }
+    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; m.id=hash(JSON.stringify(m.v)); return m; }
+  const strip=r=>{ const x=Object.assign({},r); delete x.v; return x; };
+  async function setLink(src,rec,h){ if(rec) rec.at=new Date().toISOString(); if(rec) L[src]=rec; else delete L[src]; delete NEWER[src]; if(h) H[src]=h; else delete H[src];
+    const ok=await KV.put(`link|${APP}|${src}`,rec); await KV.put(`h|${APP}|${src}`,h||null); if(!ok&&rec&&rec.file) say("The browser database is not available: this link is lost when the page is closed."); emit(src); }
+  const pickIn=()=>new Promise(ok=>{ const i=document.createElement("input"); i.type="file"; i.accept=".json,application/json"; i.onchange=()=>ok({f:i.files[0]||null}); i.oncancel=()=>ok({f:null}); i.click(); });
+  async function pick(h0){ if(!window.showOpenFilePicker) return pickIn(); const o={id:"hvac-tools",types:[{description:"HVAC tools project",accept:{"application/json":[".json"]}}]}; if(h0) o.startIn=h0;
+    try{ const [h]=await window.showOpenFilePicker(o); return {h,f:await h.getFile()}; }catch(e){ if(e&&e.name==="AbortError") return {f:null}; return pickIn(); } }
+  async function choose(src){ const {f,h}=await pick(H[src]||lastH); if(!f) return false;
+    try{ const m=parse(src,await f.text(),f.name,f.lastModified); await setLink(src,m,h); say(`Linked ${f.name} · ${rv(m.rev)}`); if(m.warn) alert(m.warn); return true; }catch(e){ alert(e.message||e); return false; } }
+  /* has the linked file been saved again? (ask = the user pressed the button, so the browser may ask for permission) */
+  async function check(src,ask){ const r=L[src], h=H[src]; if(!r||!r.file) return; if(!h){ if(ask) choose(src); return; }
+    try{ let p=h.queryPermission?await h.queryPermission({mode:"read"}):"granted"; if(p!=="granted"&&ask) p=await h.requestPermission({mode:"read"}); if(p!=="granted"){ if(ask) say("The browser did not allow reading the file. Use Choose file."); return; }
+      const f=await h.getFile(); if(f.lastModified===r.mod){ if(ask) say(`${r.file} has not changed since it was linked`); return; }
+      if(NEWER[src]&&NEWER[src].mod===f.lastModified) return; const m=parse(src,await f.text(),f.name,f.lastModified);
+      if(m.id===r.id&&String(m.rev)===String(r.rev)){ r.mod=m.mod; r.saved=m.saved; await KV.put(`link|${APP}|${src}`,r); paint(); if(ask) say(`${r.file}: saved again, the linked data are the same`); return; }
+      NEWER[src]=m; paint(); if(ask) say(`${r.file} has newer data (${rv(m.rev)})`); }
+    catch(e){ if(ask) alert(e&&e.name==="NotFoundError"?`${r.file} is no longer in that folder. Choose the file again.`:(e&&e.message||e)); } }
+
+  /* ---- what the tools use ---- */
+  const srcOf=k=>Object.keys(SRC).find(s=>SRC[s].key===k||SRC[s].key2===k);
+  const mode=s=>!L[s]?"":L[s].file?"file":"live";
+  function get(k){ const s=srcOf(k); if(s&&LIST.includes(s)&&mode(s)==="file") return L[s].v[k]||null; return ls(k); }
+  /* the other tool has since saved the same project under another file name (its next revision) */
+  const later=s=>{ const r=L[s], m=r&&r.file?J(ls("hvac-filemeta|"+SRC[s].app)||"null"):null; return m&&m.file&&m.file!==r.file&&m.name===r.name&&new Date(m.saved)>new Date(r.saved)?m:null; }, isNew=s=>!!(NEWER[s]||later(s));
+  const label=s=>mode(s)==="file"?`${L[s].file} · ${rv(L[s].rev)} · saved ${when(L[s].saved)}`:"browser data, no file";
+  function barIn(s){ const r=L[s], m=mode(s), N=NEWER[s], T=N?null:later(s), b=(a,t,c,ti)=>`<button type="button" class="hvf-b${c?" "+c:""}" data-hvf="${a}" data-s="${s}"${ti?` title="${esc(ti)}"`:""}>${t}</button>`;
+    return `<div class="hvf-t"><b>${esc(SRC[s].n)}</b>${m==="file"?`<span class="hvf-f">${esc(r.file)}</span><span class="hvf-r">${esc(rv(r.rev))}</span><span>saved ${esc(when(r.saved))}${r.n?" · "+esc(r.n):""}${r.at?" · linked "+esc(when(r.at)):""}</span>${r.note?`<span>“${esc(r.note)}”</span>`:""}`:m==="live"?`<span class="hvf-w">Browser data — no file, no revision</span>`:`<span class="hvf-w">No file linked</span>`}</div>
+      ${N?`<div class="hvf-n">The file now has <b>${esc(rv(N.rev))}</b>, saved ${esc(when(N.saved))}${N.note?` — “${esc(N.note)}”`:""}. ${b("upd","Update to this version","pri")}</div>`:""}
+      ${T?`<div class="hvf-n">A later file of this project was saved: <b>${esc(T.file)}</b> · ${esc(rv(T.rev))} · ${esc(when(T.saved))}${T.note?` — “${esc(T.note)}”`:""}. Choose it below to use it.</div>`:""}
+      <div class="hvf-a">${b("pick",m==="file"?"Choose another file…":"Choose file…",m==="file"?"":"pri",`Pick a saved ${SRC[s].ext} project file`)}${m==="file"?b("chk","Check for a newer version"):""}${m==="live"?b("live","Read browser data again"):b("live","Use browser data","",`Take what ${SRC[s].n} holds in this browser now, without file or revision`)}</div>`; }
+  const bar=s=>`<div class="hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}" data-hvfbar="${s}">${barIn(s)}</div>`;
+  function paint(){ document.querySelectorAll("[data-hvfbar]").forEach(e=>{ const s=e.dataset.hvfbar; e.className=`hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}`; e.innerHTML=barIn(s); });
+    const b=document.getElementById("hvfBtn"); if(b){ const n=LIST.filter(s=>mode(s)==="file").length, w=LIST.some(isNew); b.textContent=`Linked files ${n}/${LIST.length}${w?" · newer version":""}`; b.classList.toggle("hvf-new",w); } }
+  let sayT=0; function say(t){ let e=document.getElementById("hvfSay"); if(!e){ e=document.createElement("div"); e.id="hvfSay"; e.setAttribute("role","status"); e.setAttribute("popover","manual"); document.body.appendChild(e); } e.textContent=t; try{ e.hidePopover(); }catch(_){} try{ e.showPopover(); }catch(_){} e.classList.add("on"); clearTimeout(sayT); sayT=setTimeout(()=>{ e.classList.remove("on"); try{ e.hidePopover(); }catch(_){} },3600); }
+  function dlg(html){ css(); const d=document.createElement("dialog"); d.className="hvf-d"; d.innerHTML=html; document.body.appendChild(d); d.addEventListener("close",()=>d.remove()); d.showModal(); return d; }
+  function panel(){ const d=dlg(`<h2>Linked files</h2><p>Data taken from the other tools comes from the saved project files below. It changes only when you choose another file or press Update.</p>${LIST.map(bar).join("")}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Close</button></div>`); d.querySelector("[data-x]").onclick=()=>d.close(); }
+  /* before a link or import: a source must have been chosen */
+  function need(s){ if(mode(s)) return Promise.resolve(true); return new Promise(ok=>{ const d=dlg(`<h2>Choose the file to link</h2><p>Choose the saved project of ${esc(SRC[s].n)}, so the revision used here is known.</p>${bar(s)}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button></div>`);
+      const f=e=>{ if(e.detail.src===s&&mode(s)){ d.close(); } }; window.addEventListener("hvf",f); d.querySelector("[data-x]").onclick=()=>d.close(); d.addEventListener("close",()=>{ window.removeEventListener("hvf",f); ok(!!mode(s)); }); }); }
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-hvf]"); if(!b) return; e.preventDefault(); const s=b.dataset.s, a=b.dataset.hvf;
+    if(a==="pick") choose(s); else if(a==="chk") check(s,true); else if(a==="live") setLink(s,{live:1}); else if(a==="upd"&&NEWER[s]) setLink(s,NEWER[s],H[s]); });
+
+  /* ---- Save dialog: name, revision, note, then the dialog of the computer to choose the folder ---- */
+  const MK=()=>"hvac-filemeta|"+APP, meta=()=>J(ls(MK())||"null")||{}, setMeta=m=>ls(MK(),m?JSON.stringify(m):null);
+  const safe=(s,d)=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,90)||d;
+  const nextRev=r=>{ r=String(r==null?"":r).trim(); if(r==="") return "0"; const m=r.match(/^(.*?)(\d+)$/); if(m) return m[1]+String(+m[2]+1).padStart(m[2].length,"0"); return /[A-Ya-y]$/.test(r)?r.slice(0,-1)+String.fromCharCode(r.charCodeAt(r.length-1)+1):r+"1"; };
+  function save(o){ // o:{def,ext,title,name,rev,build(info)->text,done(info)}
+    const M=meta(), rev0=o.rev!=null&&o.rev!==""?o.rev:M.rev!=null?M.rev:"0", name0=o.name||M.name||o.def;
+    const d=dlg(`<form><h2>Save project</h2><label>Project name<input name="n" value="${esc(name0)}" autocomplete="off"></label>
+      <div class="hvf-2"><label>Revision<span class="hvf-i"><input name="r" value="${esc(rev0)}" autocomplete="off"><button type="button" class="hvf-b" data-nx>Next revision</button></span></label><label>What changed (optional)<input name="t" value="" autocomplete="off"></label></div>
+      <p>File name: <b data-fn></b>${M.file?`<br>Last saved: ${esc(M.file)} · ${esc(rv(M.rev))} · ${esc(when(M.saved))}`:""}</p>
+      <div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button><button type="submit" class="hvf-b pri">Choose folder and save…</button></div></form>`), F=d.querySelector("form"), fn=()=>safe(F.n.value,o.def)+(F.r.value.trim()?"_Rev"+safe(F.r.value,""):"")+o.ext;
+    const up=()=>{ d.querySelector("[data-fn]").textContent=fn(); }; up(); F.addEventListener("input",up); d.querySelector("[data-nx]").onclick=()=>{ F.r.value=nextRev(F.r.value); up(); }; d.querySelector("[data-x]").onclick=()=>d.close(); F.n.focus();
+    F.addEventListener("submit",async e=>{ e.preventDefault(); const info={name:F.n.value.trim()||o.def,rev:F.r.value.trim(),note:F.t.value.trim(),saved:new Date().toISOString()};
+      const fin=(file,where)=>{ info.file=file; setMeta(info); d.close(); showName(); if(o.done) o.done(info); say(`Saved ${file}${where||""}`); };
+      if(window.showSaveFilePicker){ let h=null; const q={id:"hvac-tools",suggestedName:fn(),types:[{description:o.title+" project",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH;
+        try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; if(q.startIn){ delete q.startIn; try{ h=await window.showSaveFilePicker(q); }catch(y){ if(y&&y.name==="AbortError") return; } } }
+        if(h){ try{ const t=await o.build(info), w=await h.createWritable(); await w.write(t); await w.close(); lastH=h; KV.put("last|"+APP,h); fin(h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)+"\nIs it open in another program, or is the folder read-only?"); } return; } }
+      const url=URL.createObjectURL(new Blob([await o.build(info)],{type:"application/json"})), a=document.createElement("a"); a.href=url; a.download=fn(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); fin(fn()," to the download folder (this browser has no dialog to choose a folder; Chrome and Edge do)"); }); }
+  /* Open: returns {doc,name}; keeps the file name, revision and links that came with it */
+  async function open(){ const {f,h}=await pick(lastH); if(!f) return null; const doc=J(await f.text()); if(!doc){ alert("This file is not a project file (.json could not be read)."); return null; } return {doc,name:f.name,mod:f.lastModified,h}; }
+  async function opened(x){ const d=x.doc, i=d.fileInfo||d; setMeta({name:i.name||x.name.replace(/(\.[a-z-]+)?\.json$/i,"").replace(/_Rev[^_]*$/,""),rev:i.rev!=null?i.rev:"",note:i.note||"",saved:i.saved||(x.mod?new Date(x.mod).toISOString():""),file:x.name}); if(x.h){ lastH=x.h; await KV.put("last|"+APP,x.h); } showName();
+    for(const s of LIST){ const r=d.links&&d.links[s], same=r&&L[s]&&L[s].file===r.file&&L[s].id===r.id; if(!same){ await KV.put(`h|${APP}|${s}`,null); delete H[s]; } if(r) L[s]=r; else delete L[s]; await KV.put(`link|${APP}|${s}`,r||null); } }
+  async function cleared(){ setMeta(null); for(const s of LIST){ delete L[s]; await KV.put(`link|${APP}|${s}`,null); await KV.put(`h|${APP}|${s}`,null); } showName(); }
+  /* any other data file: only the dialog to choose the folder */
+  async function write(name,text,title){ if(window.showSaveFilePicker){ const q={id:"hvac-tools",suggestedName:name,types:[{description:title||"Data",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH; let h=null; try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; }
+      if(h){ try{ const w=await h.createWritable(); await w.write(text); await w.close(); say("Saved "+h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)); } return; } }
+    const u=URL.createObjectURL(new Blob([text],{type:"application/json"})), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+  const links=()=>{ const o={}; LIST.forEach(s=>{ if(L[s]) o[s]=L[s]; }); return o; };
+  function showName(){ const M=meta(); ["projName","hvfName"].forEach(id=>{ const e=document.getElementById(id); if(e){ e.textContent=M.file?`${M.file} · ${rv(M.rev)} · saved ${when(M.saved)}`:M.name?`Project: ${M.name}`:"Project: not saved yet"; e.title=M.file?e.textContent+(M.note?" — "+M.note:""):"Save project writes everything to a .json file"; } }); }
+  function head(){ css(); showName(); if(!LIST.length||document.getElementById("hvfBtn")) return; const a=document.getElementById("projSave"); if(!a) return; const b=document.createElement("button"); b.type="button"; b.id="hvfBtn"; b.className=a.className; b.title="Saved files of the other tools used here, with their revision"; b.onclick=panel; a.after(b); paint(); }
+
+  /* ---- New / Open / Save of the tools that keep their data under one prefix in this browser ---- */
+  function project(P){ const keys=()=>{ const k=[]; try{ for(let i=0;i<localStorage.length;i++){ const x=localStorage.key(i); if(x&&x.startsWith(P.prefix)) k.push(x); } }catch(e){} return k; }, $=id=>document.getElementById(id), PN=P.prefix+"project-name";
+    const ST=P.store||{read:()=>{ const d={}; keys().forEach(k=>{ d[k]=ls(k); }); return d; },clear:async()=>keys().forEach(k=>ls(k,null)),write:async d=>{ for(const k in d) localStorage.setItem(k,d[k]); }};
+    if(!ls(MK())&&ls(PN)) setMeta({name:ls(PN),rev:P.rev?P.rev():""});
+    const flush=async()=>{ try{ if(P.flush) await P.flush(); }catch(e){ console.error(e); } };
+    $("projSave").addEventListener("click",()=>{ save({def:P.def,ext:P.ext,title:P.title,name:P.name&&P.name()||ls(PN)||"",rev:P.rev?P.rev():null,
+      build:async i=>{ if(P.setRev) P.setRev(i.rev); ls(PN,i.name); await flush(); const data=ST.read(); data[PN]=i.name; if(P.extra) Object.assign(data,P.extra()); return JSON.stringify({app:P.app,format:1,name:i.name,rev:i.rev,note:i.note,saved:i.saved,links:LIST.length?links():undefined,data},null,1); },done:P.done}); });
+    $("projOpen").addEventListener("click",async()=>{ const x=await open(); if(!x) return; const doc=x.doc;
+      if(!doc.data||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+      if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+      if(!confirm(`Open project “${doc.name||x.name}”${doc.rev!=null&&doc.rev!==""?" Rev "+doc.rev:""}? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+      window.__projLoading=true;
+      try{ await ST.clear(); const d={}; Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") d[k]=doc.data[k]; }); await ST.write(d); if(doc.name) ls(PN,doc.name); await opened(x); }
+      catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+      location.reload(); });
+    $("projNew").addEventListener("click",async()=>{ if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+      window.__projLoading=true; try{ await ST.clear(); await cleared(); }catch(e){} location.reload(); });
+    showName(); }
+
+  function css(){ if(document.getElementById("hvfCss")) return; const s=document.createElement("style"); s.id="hvfCss"; s.textContent=`
+.hvf-d{border:1px solid var(--line,#d3dce3);border-radius:12px;padding:20px 22px;max-width:680px;width:calc(100% - 32px);background:var(--surface,#fff);color:var(--ink,#13212c);box-shadow:0 20px 60px rgba(0,0,0,.25);font-size:14px;line-height:1.45}
+.hvf-d::backdrop{background:rgba(10,20,30,.45)}.hvf-d h2{margin:0 0 8px;font-size:18px}.hvf-d p{margin:0 0 12px;color:var(--muted,#5a6a77);font-size:13px;overflow-wrap:anywhere}.hvf-d p b{color:var(--ink,#13212c)}
+.hvf-d form{display:block;margin:0}.hvf-d label{display:block;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--ink,#13212c)}.hvf-d label input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line,#c5d0d8);border-radius:7px;font:inherit;font-weight:400;background:var(--surface,#fff);color:inherit}
+.hvf-2{display:grid;grid-template-columns:260px 1fr;gap:12px}.hvf-i{display:flex;gap:6px;margin-top:4px}.hvf-d .hvf-i input{margin:0;min-width:0}@media(max-width:560px){.hvf-2{grid-template-columns:1fr;gap:0}}
+.hvf-b{appearance:none;border:1px solid var(--line,#c5d0d8);background:var(--surface,#fff);color:var(--ink,#13212c);font:inherit;font-weight:600;font-size:13px;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;height:auto;width:auto;margin:0}.hvf-b:hover{border-color:var(--accent,#1c5a85);color:var(--accent,#1c5a85)}.hvf-b.pri{background:var(--accent,#1c5a85);border-color:var(--accent,#1c5a85);color:var(--surface,#fff)}
+.hvf-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hvf-a.end{justify-content:flex-end;margin-top:14px}
+.hvf-bar{border:1px solid var(--line,#d3dce3);border-radius:9px;padding:10px 12px;margin:0 0 10px;font-size:13px;background:var(--surface,#fff);color:var(--ink,#13212c);text-align:left}.hvf-bar.none,.hvf-bar.live{background:var(--warn-bg,#fcefd8);border-color:transparent}.hvf-bar.new{border-color:var(--warn,#9a5c00)}
+.hvf-t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.hvf-f{font-weight:600;overflow-wrap:anywhere}.hvf-r{font-weight:700;color:var(--accent,#1c5a85)}.hvf-w{color:var(--warn,#9a5c00);font-weight:600}.hvf-n{margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--warn-bg,#fcefd8);color:var(--warn,#9a5c00)}
+.hvf-new{border-color:var(--warn,#9a5c00)!important;color:var(--warn,#9a5c00)!important}
+#hvfSay{position:fixed;inset:14px auto auto 50%;transform:translateX(-50%);margin:0;border:0;background:#13212c;color:#fff;padding:10px 16px;border-radius:9px;font:600 14px/1.4 system-ui,sans-serif;max-width:min(560px,90vw);opacity:0;pointer-events:none;z-index:9999}#hvfSay.on{opacity:1}`; document.head.appendChild(s); }
+  return {init,ready,get,write,mode,label,bar,need,panel,choose,save,open,opened,cleared,links,project,parse,showName,meta,rec:s=>L[s]||null,when,get list(){ return LIST; }};
+})();
+HVF.init("hvac-dewpoint",[]);
+</script>
 <script>
 (function(){
 "use strict";
@@ -1085,7 +1229,7 @@ function toast(msg,bad){
 
 /* Shared browser storage: all tools on this site read each other's summaries */
 const SHARED_KEYS={dew:"hvac-dewpoint-summary-v1", chw:"hvac-chw-summary-v1", ahu:"hvac-ahu-summary-v1"};
-function readShared(k){ try{ const v=JSON.parse(localStorage.getItem(SHARED_KEYS[k]||k)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function readShared(k){ try{ const v=JSON.parse(HVF.get(SHARED_KEYS[k]||k)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 
 function makeSummary(cfg){
   let rows=[];
@@ -1557,7 +1701,10 @@ const IMP={
     {k:"db",h:"Set point DB (°C)",req:1,txt:1,ph:"22 ± 2"},{k:"rh",h:"Set point RH (%)",req:1,txt:1,ph:"50 ± 5"},
     {k:"qs",h:"Sensible (kW)",req:1},{k:"ql",h:"Latent",req:1},{k:"qsMin",h:"Night min. sensible (kW)"},
     {k:"area",h:"Area (m²)",mode:"ach"},{k:"height",h:"Height (m)",mode:"ach"},
-    {k:"ach",h:"ACH (1/h)",mode:"ach",fb:1},{k:"flow",h:"Airflow (m³/h)",mode:"flow"},{k:"dt",h:"ΔT (K)",mode:"dt",fb:1}],
+    {k:"ach",h:"ACH (1/h)",mode:"ach",fb:1},{k:"flow",h:"Airflow (m³/h)",mode:"flow"},{k:"dt",h:"ΔT (K)",mode:"dt",fb:1},
+    /* opt: a column of the room list only when the file has it; virt: used to work out another field */
+    {k:"qt",h:"Total load (kW)",virt:1,note:"latent = total − sensible, when no latent column is chosen"},{k:"dbTol",h:"DB tolerance (± K)",virt:1},{k:"rhTol",h:"RH tolerance (± %)",virt:1},
+    {k:"rhc",h:"Coil leaving RH (%)",opt:1,fb:1},{k:"chws",h:"CHW supply (°C)",opt:1,fb:1},{k:"tp",h:"Ceiling void temp. (°C)",opt:1,fb:1},{k:"rhp",h:"Ceiling void RH (%)",opt:1,fb:1}],
   /* header keywords (lower case, without Vietnamese accents); the first field whose keyword fits wins */
   KW:[["qsMin",["night","min sensible","minimum sensible","ban dem","toi thieu"]],
       ["id",["room id","room no","room code","room number","room tag","ma phong","so phong","ky hieu","id","code","tag"]],
@@ -1570,7 +1717,7 @@ const IMP={
       ["ach",["ach","air change","boi so","ac/h","lan/h"]],["flow",["airflow","air flow","m3/h","m³/h","luu luong","cmh","l/s"]],
       ["dt",["delta t","δt","dt"]]],
   SKIP:["volume","the tich","location","vi tri","level","floor","grid","remark","ghi chu","note","class","cap sach"],
-  rows:[], src:"", tbl:null, map:[], unit:{}
+  rows:[], src:"", tbl:null, sel:{}, unit:{}
 };
 const imNorm=t=>String(t==null?"":t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().replace(/\s+/g," ").trim();
 /* number from a cell: "1,200" (thousands) or "1,5" (decimal comma); NaN if none */
@@ -1619,10 +1766,10 @@ async function imUnzip(buf){
 async function imXlsx(buf){
   const z=await imUnzip(buf), P=t=>new DOMParser().parseFromString(t,"application/xml");
   const ss=[]; const sst=await z.read("xl/sharedStrings.xml");
-  if(sst) [...P(sst).getElementsByTagName("si")].forEach(si=>ss.push([...si.getElementsByTagName("t")].map(t=>t.textContent).join("")));
+  if(sst) [...P(sst).getElementsByTagNameNS("*","si")].forEach(si=>ss.push([...si.getElementsByTagNameNS("*","t")].map(t=>t.textContent).join("")));
   const wb=P(await z.read("xl/workbook.xml")||"<x/>"), rel=P(await z.read("xl/_rels/workbook.xml.rels")||"<x/>");
-  const rid={}; [...rel.getElementsByTagName("Relationship")].forEach(r=>rid[r.getAttribute("Id")]=r.getAttribute("Target"));
-  const sheets=[...wb.getElementsByTagName("sheet")].map(s=>{ let t=rid[s.getAttribute("r:id")]||rid[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")]||"";
+  const rid={}; [...rel.getElementsByTagNameNS("*","Relationship")].forEach(r=>rid[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const sheets=[...wb.getElementsByTagNameNS("*","sheet")].map(s=>{ let t=rid[s.getAttribute("r:id")]||rid[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")]||"";
     t=t.replace(/^\/?xl\//,"").replace(/^\//,""); return {name:s.getAttribute("name"),path:"xl/"+t}; });
   if(!sheets.length) Object.keys(z.files).filter(f=>/^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort().forEach((f,i)=>sheets.push({name:"Sheet"+(i+1),path:f}));
   const col=ref=>{ let c=0; const m=ref.match(/^[A-Z]+/); if(!m) return 0; for(const ch of m[0]) c=c*26+ch.charCodeAt(0)-64; return c-1; };
@@ -1630,14 +1777,14 @@ async function imXlsx(buf){
   for(const sh of sheets){
     const x=await z.read(sh.path); if(!x) continue;
     const d=P(x), grid=[];
-    [...d.getElementsByTagName("row")].forEach(r=>{ const ri=parseInt(r.getAttribute("r"))-1; const row=grid[ri]||(grid[ri]=[]);
-      [...r.getElementsByTagName("c")].forEach(c=>{ const t=c.getAttribute("t"), v=c.getElementsByTagName("v")[0], ci=col(c.getAttribute("r")||"");
+    [...d.getElementsByTagNameNS("*","row")].forEach(r=>{ const ri=r.getAttribute("r")?parseInt(r.getAttribute("r"))-1:grid.length; let pc=-1; const row=grid[ri]||(grid[ri]=[]);
+      [...r.getElementsByTagNameNS("*","c")].forEach(c=>{ const t=c.getAttribute("t"), v=c.getElementsByTagNameNS("*","v")[0], ci=c.getAttribute("r")?col(c.getAttribute("r")):pc+1; pc=ci;
         let val=v?v.textContent:"";
-        if(t==="s") val=ss[+val]||""; else if(t==="inlineStr") val=[...c.getElementsByTagName("t")].map(q=>q.textContent).join(""); else if(t==="b") val=val==="1"?"TRUE":"FALSE";
+        if(t==="s") val=ss[+val]||""; else if(t==="inlineStr") val=[...c.getElementsByTagNameNS("*","t")].map(q=>q.textContent).join(""); else if(t==="b") val=val==="1"?"TRUE":"FALSE";
         else if(val!==""&&!t){ const f=parseFloat(val); if(isFinite(f)) val=String(Math.round(f*1e6)/1e6); }
         row[ci]=val; }); });
     /* merged header cells: copy the value into every cell of the merge (helps two-row headers) */
-    [...d.getElementsByTagName("mergeCell")].forEach(m=>{ const [a,b]=(m.getAttribute("ref")||"").split(":"); if(!a||!b) return;
+    [...d.getElementsByTagNameNS("*","mergeCell")].forEach(m=>{ const [a,b]=(m.getAttribute("ref")||"").split(":"); if(!a||!b) return;
       const r0=parseInt(a.replace(/^[A-Z]+/,""))-1, r1=parseInt(b.replace(/^[A-Z]+/,""))-1, c0=col(a), c1=col(b); if(r1-r0>3) return;
       const v=(grid[r0]||[])[c0]; if(v==null||v==="") return;
       for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){ const row=grid[r]||(grid[r]=[]); if(row[c]==null||row[c]==="") row[c]=v; } });
@@ -1767,7 +1914,7 @@ async function imOcr(img,status){
 
 /* ---- header → fields ---- */
 function imGuessField(h){ const t=imNorm(h); if(!t) return "";
-  if(/total|tong|grand/.test(t)&&!/sensible|latent|hien|an\b/.test(t)) return "";
+  if(/total|tong|grand/.test(t)&&!/sensible|latent|hien|an\b/.test(t)) return /load|tai|cooling|heat|kw|btu/.test(t)?"qt":"";
   /* every field's keywords are tried; the longest match wins, a tie goes to the match nearest the end
      (in a stacked header like "Room condition / Temperature (°C)" the last line is the specific one) */
   let best="", bl=0, bp=-1;
@@ -1779,7 +1926,7 @@ function imGuessField(h){ const t=imNorm(h); if(!t) return "";
   return best; }
 function imGuessUnit(k,h){ const t=imNorm(h);
   if(k==="ql"&&/kg\/h|kg\/ h|moisture|tai am|g\/h/.test(t)) return /(^|[^k])g\/h/.test(t)?"gh":"kgh";
-  if(k==="qs"||k==="ql"||k==="qsMin"){ if(/btu/.test(t)) return "btu"; if(/kw/.test(t)) return "kw"; if(/\(w\)|\bw\b|\[w\]|watt/.test(t)) return "w"; return "kw"; }
+  if(k==="qs"||k==="ql"||k==="qsMin"||k==="qt"){ if(/w\/m(2|²)/.test(t)) return "wm2"; if(/btu/.test(t)) return "btu"; if(/kw/.test(t)) return "kw"; if(/\(w\)|\bw\b|\[w\]|watt/.test(t)) return "w"; return "kw"; }
   if(k==="flow"&&/l\/s/.test(t)) return "ls";
   return ""; }
 /* pick the header row: the row (or pair of rows) whose cells name the most fields */
@@ -1791,26 +1938,33 @@ function imHeader(rows){
       const heads=r.map((c,j)=>((two?(up[j]||"")+" ":"")+(c||"")).trim());
       const f=new Set(heads.map(imGuessField).filter(Boolean)); const num=r.filter(c=>isFinite(imNum(c))&&!/[a-z]/i.test(String(c))).length;
       const score=f.size*2-num-(two?0.5:0);
-      if(f.size>=2&&score>best.score) best={i,score,heads}; }
+      if(f.size>=2&&score>best.score) best={i,score,heads,two}; }
   }
   return best;
 }
-function imSetTable(rows,src){
-  rows=(rows||[]).map(r=>(r||[]).map(c=>String(c==null?"":c).trim())).filter(r=>r.some(Boolean));
-  const H=imHeader(rows), w=Math.max(0,...rows.map(r=>r.length));
-  const heads=Array.from({length:w},(_,j)=>H.i>=0&&H.heads[j]?H.heads[j]:`Column ${j+1}`);
-  const used=new Set();
-  IMP.tbl={src,heads,data:rows.slice(H.i+1),all:rows,hi:H.i};
-  IMP.map=heads.map(h=>{ const k=H.i>=0?imGuessField(h):""; if(!k||used.has(k)) return ""; used.add(k); return k; });
-  IMP.unit={}; IMP.map.forEach((k,j)=>{ if(k) IMP.unit[j]=imGuessUnit(k,heads[j]); });
-  if(H.i<0&&w>=2){ /* no header: the first text column is the Room ID, the next text column the name */
-    const d=rows.slice(0,10); const isTxt=j=>d.filter(r=>r[j]&&!isFinite(imNum(r[j]))).length>=d.length/2;
-    if(isTxt(0)||d.every(r=>r[0])) IMP.map[0]="id"; if(w>1&&isTxt(1)) IMP.map[1]="name"; }
+const imCol=j=>{ let s=""; for(j++;j>0;j=Math.floor((j-1)/26)) s=String.fromCharCode(65+(j-1)%26)+s; return s; };
+const imIsUnits=r=>{ const c=(r||[]).filter(Boolean); return c.length>=2&&c.every(x=>x.length<=12&&!/^-?\d/.test(x))&&c.filter(x=>/°c|%|kw|^\(?w\)?$|btu|m2|m²|m3|m³|kg\/h|g\/h|l\/s|1\/h|^\(?[mk]\)?$/i.test(x)).length>=Math.max(2,c.length/2); };
+/* hdr = {from,n}: header rows set by the user (row numbers of the sheet); left out = found by its words */
+function imSetTable(rows,src,hdr){
+  const raw=(rows||[]).map((r,i)=>({n:i+1,r:Array.from(r||[],c=>String(c==null?"":c).trim())})).filter(x=>x.r.some(Boolean)); rows=raw.map(x=>x.r);
+  let a=-1,b=-1;
+  if(hdr){ if(hdr.n>0){ a=raw.findIndex(x=>x.n>=hdr.from); if(a>=0){ b=a; while(b+1<raw.length&&raw[b+1].n<hdr.from+hdr.n) b++; } } }
+  else { const H=imHeader(rows); if(H.i>=0){ b=H.i; a=H.two?b-1:b; if(imIsUnits(rows[b+1])) b++; } }
+  const w=Math.max(0,...rows.map(r=>r.length)), start=a>=0?b+1:hdr?Math.max(0,raw.findIndex(x=>x.n>=hdr.from)):0;
+  const heads=Array.from({length:w},(_,j)=>{ if(a<0) return ""; const p=[]; for(let i=a;i<=b;i++){ const t=rows[i][j]||""; if(t&&!p.includes(t)) p.push(t); } return p.join(" "); }), data=rows.slice(start);
+  const cols=heads.map((h,j)=>j).filter(j=>heads[j]||data.some(r=>r[j]));
+  IMP.tbl={src,heads,data,cols,h0:a>=0?raw[a].n:raw[start]?raw[start].n:1,hn:a>=0?raw[b].n-raw[a].n+1:0,found:a>=0,given:rows};
+  IMP.sel={}; IMP.unit={}; if(a>=0) heads.forEach((h,j)=>{ let k=imGuessField(h); if((k==="db"||k==="rh")&&IMP.sel[k]!=null&&/toleranc|dung sai/.test(imNorm(h))) k+="Tol"; if(k&&IMP.sel[k]==null) IMP.sel[k]=j; });
+  if(IMP.sel.ql!=null) delete IMP.sel.qt;
+  if(a<0&&w>=2){ /* no header: the first text column is the Room ID, the next text column the name */
+    const d=data.slice(0,10); const isTxt=j=>d.filter(r=>r[j]&&!isFinite(imNum(r[j]))).length>=d.length/2;
+    if(isTxt(0)||d.every(r=>r[0])) IMP.sel.id=0; if(isTxt(1)) IMP.sel.name=1; }
+  Object.keys(IMP.sel).forEach(k=>IMP.unit[k]=imGuessUnit(k,heads[IMP.sel[k]]));
 }
 /* table + mapping → room records (values as text, ready to edit) */
 function imRooms(latTo){
   const T=IMP.tbl; if(!T) return [];
-  const idx={}; IMP.map.forEach((k,j)=>{ if(k&&idx[k]==null) idx[k]=j; });
+  const idx=IMP.sel;
   const out=[];
   T.data.forEach(r=>{
     const g=k=>idx[k]!=null?String(r[idx[k]]||"").trim():"";
@@ -1818,11 +1972,11 @@ function imRooms(latTo){
     if(/^(total|tong|sum|grand)/i.test(imNorm(id))) return;
     const rec={on:true};
     IMP.F.forEach(f=>{ let v=g(f.k);
-      if(!f.txt&&v!==""){ let x=imNum(v); const u=IMP.unit[idx[f.k]];
-        if(isFinite(x)){ if(u==="w") x/=1000; else if(u==="btu") x*=0.00029307107;
+      if(!f.txt&&v!==""){ let x=imNum(v); const u=IMP.unit[f.k];
+        if(isFinite(x)){ if(u==="wm2") x*=imNum(g("area"))/1000; if(u==="w") x/=1000; else if(u==="btu") x*=0.00029307107;
           if(f.k==="ql"){ const kgh=u==="kgh"||u==="gh"; if(u==="gh") x/=1000; if(kgh&&latTo==="kw") x=x*2501/3600; else if(!kgh&&latTo==="kgh") x=x*3600/2501; }
           if(f.k==="flow"&&u==="ls") x*=3.6;
-          v=String(Math.round(x*1000)/1000); } else v=""; }
+          v=isFinite(x)?String(Math.round(x*1000)/1000):""; } else v=""; }
       rec[f.k]=v; });
     /* "22 ± 2 / 50 ± 5" in one cell */
     if(rec.db&&rec.db.includes("/")&&!rec.rh){ const [a,b]=rec.db.split("/"); rec.db=a.trim(); rec.rh=(b||"").trim(); }
@@ -1833,6 +1987,10 @@ function imRooms(latTo){
       else if((m=t.replace(/\s/g,"").match(/^(\d{2})[41](\d{1,2})$/))&&+t.replace(/\s/g,"")>mx) t=`${m[1]} ± ${m[2]}`;
       t=t.replace(/^[€«]\s*/,"< ");
       if(t!==v&&t.replace(/\s/g,"")!==v.replace(/\s/g,"")){ (rec._chk=rec._chk||{})[k]=v; rec[k]=t; } });
+    /* tolerance in its own column: 22 and 2 → 22 ± 2 */
+    [["db","dbTol"],["rh","rhTol"]].forEach(([k,q])=>{ const c=imNum(rec[k]), d=imNum(rec[q]); if(isFinite(c)&&isFinite(d)&&d&&!/[±–~]|\d\s*-\s*\d/.test(rec[k])) rec[k]=`${c} ± ${Math.abs(d)}`; });
+    /* no latent column but a total: latent = total − sensible, marked to check */
+    if(!rec.ql&&idx.ql==null){ const T0=imNum(rec.qt), s=imNum(rec.qs); if(isFinite(T0)&&isFinite(s)&&T0>=s){ rec.ql=String(Math.round((T0-s)*(latTo==="kw"?1:3600/2501)*1000)/1000); (rec._chk=rec._chk||{}).ql=`total ${rec.qt} − sensible ${rec.qs} kW`; } }
     out.push(rec); });
   return out;
 }
@@ -1850,7 +2008,7 @@ function openImport(){
     return `<div class="field"${mode?` data-gmode="${mode.dataset.mode}"`:""}><label for="i_${id}">${esc(lbl(id))}</label><div class="inp">${ctl}</div></div>`; };
   dlg.innerHTML=`<form method="dialog" class="dlg-body">
     <h2>Import rooms &amp; auto generate cases</h2>
-    <p class="note">1) Paste a room list (cells copied from Excel, text, or a screenshot), or open an Excel / CSV / PDF / image file. 2) Check the columns and each room — <span class="im-bad-t">red</span> cells are missing and must be filled (or untick the room); <span class="im-chk">yellow</span> cells were corrected from the image reading (e.g. “22+2” → 22 ± 2), check them. 3) Press Generate: each ticked room gets one case per corner of its set point band (plus the set point itself, if ticked), as “⚙ Auto generate cases” does for one room.</p>
+    <p class="note">1) Paste a room list (cells copied from Excel, text, or a screenshot), or open an Excel / CSV / PDF / image file. 2) For each data line choose the column of the file, then check each room — <span class="im-bad-t">red</span> cells are missing and must be filled (or untick the room); <span class="im-chk">yellow</span> cells were corrected from the image reading (e.g. “22+2” → 22 ± 2), check them. 3) Press Generate: each ticked room gets one case per corner of its set point band (plus the set point itself, if ticked), as “⚙ Auto generate cases” does for one room.</p>
     <div class="im-src">
       <div class="im-paste" id="im_paste" tabindex="0" contenteditable="true" data-ph="Click here and paste (Ctrl+V): Excel cells, text from a PDF, or a screenshot of a room schedule"></div>
       <div class="im-side">
@@ -1863,7 +2021,10 @@ function openImport(){
     <p class="note" id="im_status"></p>
     <div id="im_mapw" class="hidden">
       <h3>Columns found <span class="note" id="im_srcName"></span> <select id="im_sheet" class="hidden"></select></h3>
+      <p class="note">Every column of the file is in each list. Heading row <input id="im_h0" type="number" min="1" step="1" style="width:64px" aria-label="First heading row"> with <select id="im_hn" aria-label="Number of heading rows"><option value="0">no heading</option><option value="1">1 row</option><option value="2">2 rows</option><option value="3">3 rows</option><option value="4">4 rows</option></select> — change it when the headings below are wrong.</p>
       <div class="tbl-wrap im-map"><table class="sum" id="im_map"></table></div>
+      <p class="note" id="im_rest"></p>
+      <details><summary>Show the first rows of the file</summary><div class="tbl-wrap im-map"><table class="sum" id="im_prev"></table></div></details>
     </div>
     <div id="im_roomsw" class="hidden">
       <h3>Rooms <span class="note" id="im_cnt"></span></h3>
@@ -1888,7 +2049,7 @@ function openImport(){
   const status=(t,bad)=>{ I("status").textContent=t||""; I("status").classList.toggle("im-bad-t",!!bad); };
   let sheets=null;
   const flowMode=()=>C("flowMode").value;
-  const cols=()=>IMP.F.filter(f=>!f.mode||f.mode===flowMode()||(f.k==="area"||f.k==="height"));
+  const cols=()=>IMP.F.filter(f=>f.virt?false:f.opt?IMP.sel[f.k]!=null:!f.mode||f.mode===flowMode()||(f.k==="area"||f.k==="height"));
   const missing=r=>{ const fm=flowMode(), m=[];
     IMP.F.forEach(f=>{ const v=String(r[f.k]||"").trim();
       const need=f.req||(f.mode===fm&&!f.fb)||((f.k==="area"||f.k==="height")&&fm==="ach");
@@ -1899,17 +2060,22 @@ function openImport(){
     return m; };
   const exist=id=>SUMMARY.rows.filter(x=>(x.id||"")===id).length;
   const drawMap=()=>{ const T=IMP.tbl; if(!T){ I("mapw").classList.add("hidden"); return; }
-    I("mapw").classList.remove("hidden"); I("srcName").textContent=`— ${T.src}, ${T.data.length} data row${T.data.length===1?"":"s"}${T.hi>=0?`, header on row ${T.hi+1}`:", no header row found: set the columns"}`;
-    const opts=k=>`<option value="">— ignore —</option>`+IMP.F.map(f=>`<option value="${f.k}"${f.k===k?" selected":""}>${esc(f.h.replace(" (kW)",""))}</option>`).join("");
-    const uopt=(j,k)=>{ const u=IMP.unit[j]||"", L=k==="ql"?[["kw","kW"],["w","W"],["btu","BTU/h"],["kgh","kg/h"],["gh","g/h"]]:k==="qs"||k==="qsMin"?[["kw","kW"],["w","W"],["btu","BTU/h"]]:k==="flow"?[["","m³/h"],["ls","L/s"]]:null;
-      return L?`<select data-u="${j}">${L.map(([v,t])=>`<option value="${v}"${v===u?" selected":""}>${t}</option>`).join("")}</select>`:""; };
-    const prev=T.data.slice(0,3);
-    I("map").innerHTML=`<thead><tr>${T.heads.map(h=>`<th>${esc(h||"–")}</th>`).join("")}</tr><tr>${T.heads.map((h,j)=>`<th class="im-mapc${IMP.map[j]?" on":""}"><select data-m="${j}">${opts(IMP.map[j])}</select>${uopt(j,IMP.map[j])}</th>`).join("")}</tr></thead>
-      <tbody>${prev.map(r=>`<tr>${T.heads.map((h,j)=>`<td>${esc(r[j]||"")}</td>`).join("")}</tr>`).join("")}${T.data.length>3?`<tr><td colspan="${T.heads.length}" class="note">… ${T.data.length-3} more</td></tr>`:""}</tbody>`; };
+    I("mapw").classList.remove("hidden"); I("srcName").textContent=`— ${T.src}: ${T.cols.length} columns, ${T.data.length} data row${T.data.length===1?"":"s"}`;
+    const cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s, first=j=>(T.data.find(r=>r[j])||[])[j]||"", nm=j=>`${imCol(j)} · ${cut(T.heads[j]||"(no heading)",46)}`;
+    const U=[["kw","kW"],["w","W"],["wm2","W/m² (× area)"],["btu","BTU/h"]], uopt=k=>{ const L=k==="ql"?[...U,["kgh","kg/h"],["gh","g/h"]]:k==="qs"||k==="qsMin"||k==="qt"?U:k==="flow"?[["","m³/h"],["ls","L/s"]]:null, u=IMP.unit[k]||"";
+      return L?`<select data-u="${k}" aria-label="Unit">${L.map(([v,t])=>`<option value="${v}"${v===u?" selected":""}>${t}</option>`).join("")}</select>`:""; };
+    const fm=flowMode(), fmN=m=>{ const o=[...C("flowMode").options].find(o=>o.value===m); return o?o.textContent:m; }, used=j=>IMP.F.filter(f=>IMP.sel[f.k]===j).map(f=>f.h.replace(/ \(.*\)$/,""));
+    const line=f=>{ const j=IMP.sel[f.k], on=j!=null, byT=f.k==="ql"&&!on&&IMP.sel.qt!=null; return `<tr class="${on||byT?"":f.req?"im-need":"im-offm"}"><td>${esc(f.h.replace(" (kW)","").replace(" (m³/h)",""))}${f.req?" *":""}${f.note?`<br><small>${esc(f.note)}</small>`:""}${byT?`<br><small>worked out: total − sensible (check it)</small>`:""}${on&&f.mode&&f.mode!==fm&&f.k!=="area"&&f.k!=="height"?`<br><small>used when the airflow is set by “${esc(fmN(f.mode))}”</small>`:""}</td>
+      <td><select data-f="${f.k}" aria-label="Column for ${esc(f.h)}"><option value="">— not in the file —</option>${T.cols.map(q=>`<option value="${q}"${q===j?" selected":""}>${esc(nm(q))}${first(q)?" — "+esc(cut(first(q),18)):""}</option>`).join("")}</select></td><td>${on?uopt(f.k):""}</td><td class="im-ex">${on?esc(T.data.slice(0,3).map(r=>r[j]||"–").join(" · ")):""}</td></tr>`; };
+    const rest=T.cols.filter(j=>!used(j).length);
+    I("map").innerHTML=`<thead><tr><th>Data needed here</th><th>Column of the file</th><th>Unit</th><th>First values</th></tr></thead><tbody>${IMP.F.map(line).join("")}</tbody>`;
+    I("h0").value=T.h0; I("hn").value=String(Math.min(4,T.hn));
+    I("rest").textContent=rest.length?`Not used: ${rest.map(nm).join("; ")}`:"Every column of the file is used.";
+    I("prev").innerHTML=`<thead><tr>${T.cols.map(j=>`<th class="${used(j).length?"im-mapc on":""}">${imCol(j)}${used(j).length?`<br><small>→ ${esc(used(j).join(", "))}</small>`:""}</th>`).join("")}</tr><tr>${T.cols.map(j=>`<th>${esc(T.heads[j]||"–")}</th>`).join("")}</tr></thead><tbody>${T.data.slice(0,5).map(r=>`<tr>${T.cols.map(j=>`<td>${esc(r[j]||"")}</td>`).join("")}</tr>`).join("")}</tbody>`; };
   const drawRooms=()=>{ const show=IMP.rows.length>0||IMP.tbl; I("roomsw").classList.toggle("hidden",!show);
     dlg.querySelectorAll("[data-gmode]").forEach(e=>e.classList.toggle("hidden",!e.dataset.gmode.split(" ").includes(flowMode())));
     const cs=cols(), lat=I("lat").value==="kw"?"kW":"kg/h";
-    const fb=k=>k==="ach"||k==="dt"?C(k).value:"";
+    const fb=k=>["ach","dt","rhc","chws","tp","rhp"].includes(k)?C(k).value:"";
     I("rooms").innerHTML=`<thead><tr><th>✓</th>${cs.map(f=>`<th>${esc(f.k==="ql"?`Latent (${lat})`:f.h)}${f.req||(f.mode===flowMode()&&!f.fb)||((f.k==="area"||f.k==="height")&&flowMode()==="ach")?" *":""}</th>`).join("")}<th>Status</th><th></th></tr></thead>
       <tbody>${IMP.rows.map((r,i)=>{ const m=missing(r), ex=exist(String(r.id||"").trim());
         return `<tr class="${r.on?"":"im-off"}${m.length?" im-badrow":""}"><td><input type="checkbox" data-on="${i}"${r.on?" checked":""}></td>${cs.map(f=>`<td class="${m.includes(f.k)?"im-bad":r._chk&&r._chk[f.k]!=null?"im-chk":""}"${r._chk&&r._chk[f.k]!=null?` title="Read as “${esc(r._chk[f.k])}” – corrected, please check"`:""}><input data-r="${i}" data-k="${f.k}" value="${esc(r[f.k]||"")}" placeholder="${esc(fb(f.k)||f.ph||"")}" ${f.txt?"":'inputmode="decimal"'} size="${f.k==="name"?14:f.txt?8:6}"></td>`).join("")}
@@ -1919,8 +2085,8 @@ function openImport(){
     I("cnt").textContent=`— ${IMP.rows.length} room${IMP.rows.length===1?"":"s"}, ${on.length} ticked${bad.length?`, ${bad.length} ticked with missing data`:""}`;
     I("go").disabled=!on.length; I("go").textContent=on.length?`Generate ${on.length} room${on.length>1?"s":""}`:"Generate"; };
   const fromTable=()=>{ IMP.rows=imRooms(I("lat").value); drawMap(); drawRooms(); };
-  const load=(rows,src)=>{ imSetTable(rows,src); I("err").classList.add("hidden");
-    if(!IMP.tbl.data.length&&!IMP.tbl.heads.length){ status("Nothing readable was found.",true); return; }
+  let raw=null; const load=(rows,src,hdr)=>{ raw=rows; imSetTable(rows,src,hdr); I("err").classList.add("hidden");
+    if(!IMP.tbl.data.length&&!IMP.tbl.cols.length){ status("Nothing readable was found.",true); return; }
     status(""); fromTable(); };
   const useSheets=(list,src)=>{ sheets=list.filter(s=>s.rows.some(r=>r.some(c=>String(c).trim())));
     if(!sheets.length){ status("No data found in the file.",true); return; }
@@ -1954,10 +2120,12 @@ function openImport(){
   I("all").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=!missing(r).length); drawRooms(); });
   I("none").addEventListener("click",()=>{ IMP.rows.forEach(r=>r.on=false); drawRooms(); });
   dlg.addEventListener("change",e=>{ const t=e.target;
-    if(t.dataset.m!=null){ const j=+t.dataset.m, k=t.value; if(k) IMP.map.forEach((x,i)=>{ if(x===k&&i!==j) IMP.map[i]=""; }); IMP.map[j]=k; IMP.unit[j]=k?imGuessUnit(k,IMP.tbl.heads[j]):""; fromTable(); return; }
-    if(t.dataset.u!=null){ IMP.unit[+t.dataset.u]=t.value; fromTable(); return; }
+    if(t.dataset.f!=null){ const k=t.dataset.f; if(t.value==="") delete IMP.sel[k]; else { IMP.sel[k]=+t.value; IMP.unit[k]=imGuessUnit(k,IMP.tbl.heads[+t.value]); } fromTable(); return; }
+    if(t.dataset.u!=null){ IMP.unit[t.dataset.u]=t.value; fromTable(); return; }
+    if(t.id==="im_h0"||t.id==="im_hn"){ if(raw) load(raw,IMP.tbl.src,{from:Math.max(1,parseInt(I("h0").value)||1),n:+I("hn").value}); return; }
     if(t.dataset.on!=null){ IMP.rows[+t.dataset.on].on=t.checked; drawRooms(); return; }
     if(t.id==="im_lat"){ const to=t.value; IMP.rows.forEach(r=>{ const x=imNum(r.ql); if(isFinite(x)) r.ql=String(Math.round((to==="kw"?x*2501/3600:x*3600/2501)*1000)/1000); }); drawRooms(); return; }
+    if(t.id==="i_flowMode") drawMap();
     if(t.id==="i_flowMode"||t.id==="im_mode"||t.id==="i_ach"||t.id==="i_dt"){ drawRooms(); } });
   dlg.addEventListener("input",e=>{ const t=e.target; if(t.dataset.r==null) return;
     const r=IMP.rows[+t.dataset.r]; r[t.dataset.k]=t.value; if(r._chk){ delete r._chk[t.dataset.k]; const c0=t.closest("td"); c0.classList.remove("im-chk"); c0.removeAttribute("title"); }
@@ -1977,7 +2145,7 @@ function openImport(){
     let n=0, cases=0, fail=0; const errs=[];
     on.forEach(r=>{ const id=String(r.id).trim(), db=spBand(r.db), rh=spBand(r.rh);
       const common=Object.assign({},base,{qs:r.qs,ql:r.ql,qsMin:r.qsMin||"",area:r.area||"0",height:r.height||"0",flow:r.flow||"0"});
-      if(r.ach) common.ach=r.ach; if(r.dt) common.dt=r.dt;
+      ["ach","dt","rhc","chws","tp","rhp"].forEach(k=>{ if(r[k]) common[k]=r[k]; });
       const ex=SUMMARY.rows.filter(x=>(x.id||"")===id), start=mode==="append"?Math.max(0,...ex.map(x=>parseInt(x.equip)||0))+1:1;
       const o={id,name:String(r.name||"").trim(),db,rh,mode,start,ex:ex.length,combos:genCombos(db,rh,nom)};
       const res=generateCases(o,common,lat);
@@ -2095,40 +2263,7 @@ showView(currentView);
 buildSurfRows();
 update();
 window.__PROJ={prefix:"hvac-dewpoint-",app:"hvac-dewpoint",ext:".dewpoint.json",def:"dew-point-project",title:"dew point tool",what:"rooms, cases, summary, settings",flush:()=>save()};
-/* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
-(function(){
-  const P=window.__PROJ;
-  const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
-  const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
-  const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
-  const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
-  const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
-  document.getElementById("projSave").addEventListener("click",()=>{
-    flush();
-    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return;
-    const name=nm.trim()||P.def; try{ localStorage.setItem(P.prefix+"project-name",name); }catch(e){}
-    const data={}; keys().forEach(k=>{ data[k]=localStorage.getItem(k); });
-    const doc={app:P.app,format:1,name,saved:new Date().toISOString(),data};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:"application/json"}));
-    const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
-    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext}`);
-  });
-  const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
-  document.getElementById("projOpen").addEventListener("click",()=>fi.click());
-  fi.addEventListener("change",async()=>{ const f=fi.files[0]; fi.value=""; if(!f) return;
-    let doc; try{ doc=JSON.parse(await f.text()); }catch(e){ alert("This file is not a project file (.json could not be read)."); return; }
-    if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
-    if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
-    if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
-    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-    try{ Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") localStorage.setItem(k,doc.data[k]); }); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); }
-    catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
-    location.reload(); });
-  document.getElementById("projNew").addEventListener("click",()=>{
-    if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
-    window.__projLoading=true; keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); });
-  show();
-})();
+HVF.project(window.__PROJ);   // New / Open project / Save project, see HVF above
 })();
 </script>
 </body>
