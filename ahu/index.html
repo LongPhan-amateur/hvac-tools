@@ -622,6 +622,150 @@ table.sum td.frz-last,table.sum th.frz-last{box-shadow:inset -2px 0 0 #9fb3c2}
     <span>Your inputs are saved in your browser.</span>
   </footer>
 </div>
+<script id="hvf">
+/* ---------- HVF · project files of the HVAC tools: Save dialog with revision, and links to the saved files of the other tools ----------
+   The same block is used in every tool. A link keeps a copy of the data of the chosen file, its name, revision and save time;
+   it changes only when the user chooses another file or presses Update. */
+window.HVF=(()=>{
+  const SRC={
+    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1"},
+    chw:{n:"App 2 · Chilled water temperature",app:"hvac-chw",ext:".chw.json",key:"hvac-chw-summary-v1"},
+    ahu:{n:"App 3 · AHU",app:"hvac-ahu",ext:".ahu.json",key:"hvac-ahu-summary-v1"},
+    fresh:{n:"App 8 · Fresh air",app:"hvac-fresh-air",ext:".fresh-air.json",key:"hvac-fresh-air-rooms-v1",key2:"hvac-fresh-air-v1"},
+    sl:{n:"App 9 · Space load",app:"hvac-spaceload",ext:".spaceload.json",key:"hvac-spaceload-v1"}};
+  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const when=s=>{ const d=new Date(s); return s&&!isNaN(d)?d.toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"date unknown"; };
+  const rv=r=>r!=null&&r!==""?"Rev "+r:"no revision";
+  const hash=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(16); };
+  const J=s=>{ try{ return JSON.parse(s); }catch(e){ return null; } };
+  const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; };
+  /* browser database: linked data and file handles (localStorage is too small for them) */
+  let db=null; const KV={
+    open:()=>new Promise((ok,no)=>{ const r=indexedDB.open("hvac-files",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>{ db=r.result; ok(); }; r.onerror=()=>no(r.error); }),
+    get:k=>new Promise(ok=>{ if(!db) return ok(); const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(); }),
+    put:(k,v)=>new Promise(ok=>{ if(!db) return ok(false); try{ const t=db.transaction("kv","readwrite"), s=t.objectStore("kv"); if(v==null) s.delete(k); else s.put(v,k); t.oncomplete=()=>ok(true); t.onerror=t.onabort=()=>ok(false); }catch(e){ ok(false); } })};
+  let APP="", LIST=[], L={}, H={}, NEWER={}, lastH=null, readyOk; const ready=new Promise(ok=>{ readyOk=ok; });
+  const emit=src=>{ paint(); window.dispatchEvent(new CustomEvent("hvf",{detail:{src}})); };
+
+  async function init(app,list){ APP=app; LIST=list||[]; const t=setTimeout(()=>readyOk(),2500);
+    try{ await KV.open(); lastH=await KV.get("last|"+APP)||null; for(const s of LIST){ const x=await KV.get(`link|${APP}|${s}`); if(x) L[s]=x; const h=await KV.get(`h|${APP}|${s}`); if(h) H[s]=h; } }catch(e){ console.error(e); }
+    clearTimeout(t); readyOk(); if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",head); else head();
+    window.addEventListener("focus",()=>{ paint(); LIST.forEach(s=>check(s,false)); }); }
+
+  /* ---- reading a file of another tool ---- */
+  function parse(src,txt,fname,mod){ const D=SRC[src], d=J(txt); if(!d) throw new Error("This file could not be read as a project file.");
+    const fi=d.fileInfo||{}, m={file:fname,mod:mod||0,name:d.name||fi.name||"",rev:d.rev!=null?d.rev:fi.rev,note:d.note||fi.note||"",saved:d.saved||fi.saved||d.savedAt||(mod?new Date(mod).toISOString():""),v:{},warn:""};
+    if(src==="fresh"&&d.schema==="hvac-fresh-air"){ const p=Object.assign({},d); delete p.fileInfo; delete p.published; m.name=m.name||d.title||""; if(m.rev==null) m.rev=d.revision;
+        m.v[D.key2]=JSON.stringify(p); if(d.published) m.v[D.key]=JSON.stringify(d.published); else m.warn="This file was saved by an earlier version: it has the rooms but not the design outdoor airflow. Open it in App 8 and press Save project."; }
+    else if(src==="sl"&&d.schema==="hvac-spaceload"){ m.name=m.name||(d.source||{}).project||""; m.v[D.key]=JSON.stringify(Object.assign(d,{fileInfo:undefined})); }
+    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; }
+    else { const o=Object.values(SRC).find(q=>q.app===(d.app||d.schema)); throw new Error(`${fname} is ${o?"a file of "+o.n:"not a file that this link can read"}. Choose a ${D.ext} file of ${D.n}.`); }
+    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; m.id=hash(JSON.stringify(m.v)); return m; }
+  const strip=r=>{ const x=Object.assign({},r); delete x.v; return x; };
+  async function setLink(src,rec,h){ if(rec) rec.at=new Date().toISOString(); if(rec) L[src]=rec; else delete L[src]; delete NEWER[src]; if(h) H[src]=h; else delete H[src];
+    const ok=await KV.put(`link|${APP}|${src}`,rec); await KV.put(`h|${APP}|${src}`,h||null); if(!ok&&rec&&rec.file) say("The browser database is not available: this link is lost when the page is closed."); emit(src); }
+  const pickIn=()=>new Promise(ok=>{ const i=document.createElement("input"); i.type="file"; i.accept=".json,application/json"; i.onchange=()=>ok({f:i.files[0]||null}); i.oncancel=()=>ok({f:null}); i.click(); });
+  async function pick(h0){ if(!window.showOpenFilePicker) return pickIn(); const o={id:"hvac-tools",types:[{description:"HVAC tools project",accept:{"application/json":[".json"]}}]}; if(h0) o.startIn=h0;
+    try{ const [h]=await window.showOpenFilePicker(o); return {h,f:await h.getFile()}; }catch(e){ if(e&&e.name==="AbortError") return {f:null}; return pickIn(); } }
+  async function choose(src){ const {f,h}=await pick(H[src]||lastH); if(!f) return false;
+    try{ const m=parse(src,await f.text(),f.name,f.lastModified); await setLink(src,m,h); say(`Linked ${f.name} · ${rv(m.rev)}`); if(m.warn) alert(m.warn); return true; }catch(e){ alert(e.message||e); return false; } }
+  /* has the linked file been saved again? (ask = the user pressed the button, so the browser may ask for permission) */
+  async function check(src,ask){ const r=L[src], h=H[src]; if(!r||!r.file) return; if(!h){ if(ask) choose(src); return; }
+    try{ let p=h.queryPermission?await h.queryPermission({mode:"read"}):"granted"; if(p!=="granted"&&ask) p=await h.requestPermission({mode:"read"}); if(p!=="granted"){ if(ask) say("The browser did not allow reading the file. Use Choose file."); return; }
+      const f=await h.getFile(); if(f.lastModified===r.mod){ if(ask) say(`${r.file} has not changed since it was linked`); return; }
+      if(NEWER[src]&&NEWER[src].mod===f.lastModified) return; const m=parse(src,await f.text(),f.name,f.lastModified);
+      if(m.id===r.id&&String(m.rev)===String(r.rev)){ r.mod=m.mod; r.saved=m.saved; await KV.put(`link|${APP}|${src}`,r); paint(); if(ask) say(`${r.file}: saved again, the linked data are the same`); return; }
+      NEWER[src]=m; paint(); if(ask) say(`${r.file} has newer data (${rv(m.rev)})`); }
+    catch(e){ if(ask) alert(e&&e.name==="NotFoundError"?`${r.file} is no longer in that folder. Choose the file again.`:(e&&e.message||e)); } }
+
+  /* ---- what the tools use ---- */
+  const srcOf=k=>Object.keys(SRC).find(s=>SRC[s].key===k||SRC[s].key2===k);
+  const mode=s=>!L[s]?"":L[s].file?"file":"live";
+  function get(k){ const s=srcOf(k); if(s&&LIST.includes(s)&&mode(s)==="file") return L[s].v[k]||null; return ls(k); }
+  /* the other tool has since saved the same project under another file name (its next revision) */
+  const later=s=>{ const r=L[s], m=r&&r.file?J(ls("hvac-filemeta|"+SRC[s].app)||"null"):null; return m&&m.file&&m.file!==r.file&&m.name===r.name&&new Date(m.saved)>new Date(r.saved)?m:null; }, isNew=s=>!!(NEWER[s]||later(s));
+  const label=s=>mode(s)==="file"?`${L[s].file} · ${rv(L[s].rev)} · saved ${when(L[s].saved)}`:"browser data, no file";
+  function barIn(s){ const r=L[s], m=mode(s), N=NEWER[s], T=N?null:later(s), b=(a,t,c,ti)=>`<button type="button" class="hvf-b${c?" "+c:""}" data-hvf="${a}" data-s="${s}"${ti?` title="${esc(ti)}"`:""}>${t}</button>`;
+    return `<div class="hvf-t"><b>${esc(SRC[s].n)}</b>${m==="file"?`<span class="hvf-f">${esc(r.file)}</span><span class="hvf-r">${esc(rv(r.rev))}</span><span>saved ${esc(when(r.saved))}${r.n?" · "+esc(r.n):""}${r.at?" · linked "+esc(when(r.at)):""}</span>${r.note?`<span>“${esc(r.note)}”</span>`:""}`:m==="live"?`<span class="hvf-w">Browser data — no file, no revision</span>`:`<span class="hvf-w">No file linked</span>`}</div>
+      ${N?`<div class="hvf-n">The file now has <b>${esc(rv(N.rev))}</b>, saved ${esc(when(N.saved))}${N.note?` — “${esc(N.note)}”`:""}. ${b("upd","Update to this version","pri")}</div>`:""}
+      ${T?`<div class="hvf-n">A later file of this project was saved: <b>${esc(T.file)}</b> · ${esc(rv(T.rev))} · ${esc(when(T.saved))}${T.note?` — “${esc(T.note)}”`:""}. Choose it below to use it.</div>`:""}
+      <div class="hvf-a">${b("pick",m==="file"?"Choose another file…":"Choose file…",m==="file"?"":"pri",`Pick a saved ${SRC[s].ext} project file`)}${m==="file"?b("chk","Check for a newer version"):""}${m==="live"?b("live","Read browser data again"):b("live","Use browser data","",`Take what ${SRC[s].n} holds in this browser now, without file or revision`)}</div>`; }
+  const bar=s=>`<div class="hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}" data-hvfbar="${s}">${barIn(s)}</div>`;
+  function paint(){ document.querySelectorAll("[data-hvfbar]").forEach(e=>{ const s=e.dataset.hvfbar; e.className=`hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}`; e.innerHTML=barIn(s); });
+    const b=document.getElementById("hvfBtn"); if(b){ const n=LIST.filter(s=>mode(s)==="file").length, w=LIST.some(isNew); b.textContent=`Linked files ${n}/${LIST.length}${w?" · newer version":""}`; b.classList.toggle("hvf-new",w); } }
+  let sayT=0; function say(t){ let e=document.getElementById("hvfSay"); if(!e){ e=document.createElement("div"); e.id="hvfSay"; e.setAttribute("role","status"); e.setAttribute("popover","manual"); document.body.appendChild(e); } e.textContent=t; try{ e.hidePopover(); }catch(_){} try{ e.showPopover(); }catch(_){} e.classList.add("on"); clearTimeout(sayT); sayT=setTimeout(()=>{ e.classList.remove("on"); try{ e.hidePopover(); }catch(_){} },3600); }
+  function dlg(html){ css(); const d=document.createElement("dialog"); d.className="hvf-d"; d.innerHTML=html; document.body.appendChild(d); d.addEventListener("close",()=>d.remove()); d.showModal(); return d; }
+  function panel(){ const d=dlg(`<h2>Linked files</h2><p>Data taken from the other tools comes from the saved project files below. It changes only when you choose another file or press Update.</p>${LIST.map(bar).join("")}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Close</button></div>`); d.querySelector("[data-x]").onclick=()=>d.close(); }
+  /* before a link or import: a source must have been chosen */
+  function need(s){ if(mode(s)) return Promise.resolve(true); return new Promise(ok=>{ const d=dlg(`<h2>Choose the file to link</h2><p>Choose the saved project of ${esc(SRC[s].n)}, so the revision used here is known.</p>${bar(s)}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button></div>`);
+      const f=e=>{ if(e.detail.src===s&&mode(s)){ d.close(); } }; window.addEventListener("hvf",f); d.querySelector("[data-x]").onclick=()=>d.close(); d.addEventListener("close",()=>{ window.removeEventListener("hvf",f); ok(!!mode(s)); }); }); }
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-hvf]"); if(!b) return; e.preventDefault(); const s=b.dataset.s, a=b.dataset.hvf;
+    if(a==="pick") choose(s); else if(a==="chk") check(s,true); else if(a==="live") setLink(s,{live:1}); else if(a==="upd"&&NEWER[s]) setLink(s,NEWER[s],H[s]); });
+
+  /* ---- Save dialog: name, revision, note, then the dialog of the computer to choose the folder ---- */
+  const MK=()=>"hvac-filemeta|"+APP, meta=()=>J(ls(MK())||"null")||{}, setMeta=m=>ls(MK(),m?JSON.stringify(m):null);
+  const safe=(s,d)=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,90)||d;
+  const nextRev=r=>{ r=String(r==null?"":r).trim(); if(r==="") return "0"; const m=r.match(/^(.*?)(\d+)$/); if(m) return m[1]+String(+m[2]+1).padStart(m[2].length,"0"); return /[A-Ya-y]$/.test(r)?r.slice(0,-1)+String.fromCharCode(r.charCodeAt(r.length-1)+1):r+"1"; };
+  function save(o){ // o:{def,ext,title,name,rev,build(info)->text,done(info)}
+    const M=meta(), rev0=o.rev!=null&&o.rev!==""?o.rev:M.rev!=null?M.rev:"0", name0=o.name||M.name||o.def;
+    const d=dlg(`<form><h2>Save project</h2><label>Project name<input name="n" value="${esc(name0)}" autocomplete="off"></label>
+      <div class="hvf-2"><label>Revision<span class="hvf-i"><input name="r" value="${esc(rev0)}" autocomplete="off"><button type="button" class="hvf-b" data-nx>Next revision</button></span></label><label>What changed (optional)<input name="t" value="" autocomplete="off"></label></div>
+      <p>File name: <b data-fn></b>${M.file?`<br>Last saved: ${esc(M.file)} · ${esc(rv(M.rev))} · ${esc(when(M.saved))}`:""}</p>
+      <div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button><button type="submit" class="hvf-b pri">Choose folder and save…</button></div></form>`), F=d.querySelector("form"), fn=()=>safe(F.n.value,o.def)+(F.r.value.trim()?"_Rev"+safe(F.r.value,""):"")+o.ext;
+    const up=()=>{ d.querySelector("[data-fn]").textContent=fn(); }; up(); F.addEventListener("input",up); d.querySelector("[data-nx]").onclick=()=>{ F.r.value=nextRev(F.r.value); up(); }; d.querySelector("[data-x]").onclick=()=>d.close(); F.n.focus();
+    F.addEventListener("submit",async e=>{ e.preventDefault(); const info={name:F.n.value.trim()||o.def,rev:F.r.value.trim(),note:F.t.value.trim(),saved:new Date().toISOString()};
+      const fin=(file,where)=>{ info.file=file; setMeta(info); d.close(); showName(); if(o.done) o.done(info); say(`Saved ${file}${where||""}`); };
+      if(window.showSaveFilePicker){ let h=null; const q={id:"hvac-tools",suggestedName:fn(),types:[{description:o.title+" project",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH;
+        try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; if(q.startIn){ delete q.startIn; try{ h=await window.showSaveFilePicker(q); }catch(y){ if(y&&y.name==="AbortError") return; } } }
+        if(h){ try{ const t=await o.build(info), w=await h.createWritable(); await w.write(t); await w.close(); lastH=h; KV.put("last|"+APP,h); fin(h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)+"\nIs it open in another program, or is the folder read-only?"); } return; } }
+      const url=URL.createObjectURL(new Blob([await o.build(info)],{type:"application/json"})), a=document.createElement("a"); a.href=url; a.download=fn(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); fin(fn()," to the download folder (this browser has no dialog to choose a folder; Chrome and Edge do)"); }); }
+  /* Open: returns {doc,name}; keeps the file name, revision and links that came with it */
+  async function open(){ const {f,h}=await pick(lastH); if(!f) return null; const doc=J(await f.text()); if(!doc){ alert("This file is not a project file (.json could not be read)."); return null; } return {doc,name:f.name,mod:f.lastModified,h}; }
+  async function opened(x){ const d=x.doc, i=d.fileInfo||d; setMeta({name:i.name||x.name.replace(/(\.[a-z-]+)?\.json$/i,"").replace(/_Rev[^_]*$/,""),rev:i.rev!=null?i.rev:"",note:i.note||"",saved:i.saved||(x.mod?new Date(x.mod).toISOString():""),file:x.name}); if(x.h){ lastH=x.h; await KV.put("last|"+APP,x.h); } showName();
+    for(const s of LIST){ const r=d.links&&d.links[s], same=r&&L[s]&&L[s].file===r.file&&L[s].id===r.id; if(!same){ await KV.put(`h|${APP}|${s}`,null); delete H[s]; } if(r) L[s]=r; else delete L[s]; await KV.put(`link|${APP}|${s}`,r||null); } }
+  async function cleared(){ setMeta(null); for(const s of LIST){ delete L[s]; await KV.put(`link|${APP}|${s}`,null); await KV.put(`h|${APP}|${s}`,null); } showName(); }
+  /* any other data file: only the dialog to choose the folder */
+  async function write(name,text,title){ if(window.showSaveFilePicker){ const q={id:"hvac-tools",suggestedName:name,types:[{description:title||"Data",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH; let h=null; try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; }
+      if(h){ try{ const w=await h.createWritable(); await w.write(text); await w.close(); say("Saved "+h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)); } return; } }
+    const u=URL.createObjectURL(new Blob([text],{type:"application/json"})), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+  const links=()=>{ const o={}; LIST.forEach(s=>{ if(L[s]) o[s]=L[s]; }); return o; };
+  function showName(){ const M=meta(); ["projName","hvfName"].forEach(id=>{ const e=document.getElementById(id); if(e){ e.textContent=M.file?`${M.file} · ${rv(M.rev)} · saved ${when(M.saved)}`:M.name?`Project: ${M.name}`:"Project: not saved yet"; e.title=M.file?e.textContent+(M.note?" — "+M.note:""):"Save project writes everything to a .json file"; } }); }
+  function head(){ css(); showName(); if(!LIST.length||document.getElementById("hvfBtn")) return; const a=document.getElementById("projSave"); if(!a) return; const b=document.createElement("button"); b.type="button"; b.id="hvfBtn"; b.className=a.className; b.title="Saved files of the other tools used here, with their revision"; b.onclick=panel; a.after(b); paint(); }
+
+  /* ---- New / Open / Save of the tools that keep their data under one prefix in this browser ---- */
+  function project(P){ const keys=()=>{ const k=[]; try{ for(let i=0;i<localStorage.length;i++){ const x=localStorage.key(i); if(x&&x.startsWith(P.prefix)) k.push(x); } }catch(e){} return k; }, $=id=>document.getElementById(id), PN=P.prefix+"project-name";
+    const ST=P.store||{read:()=>{ const d={}; keys().forEach(k=>{ d[k]=ls(k); }); return d; },clear:async()=>keys().forEach(k=>ls(k,null)),write:async d=>{ for(const k in d) localStorage.setItem(k,d[k]); }};
+    if(!ls(MK())&&ls(PN)) setMeta({name:ls(PN),rev:P.rev?P.rev():""});
+    const flush=async()=>{ try{ if(P.flush) await P.flush(); }catch(e){ console.error(e); } };
+    $("projSave").addEventListener("click",()=>{ save({def:P.def,ext:P.ext,title:P.title,name:P.name&&P.name()||ls(PN)||"",rev:P.rev?P.rev():null,
+      build:async i=>{ if(P.setRev) P.setRev(i.rev); ls(PN,i.name); await flush(); const data=ST.read(); data[PN]=i.name; if(P.extra) Object.assign(data,P.extra()); return JSON.stringify({app:P.app,format:1,name:i.name,rev:i.rev,note:i.note,saved:i.saved,links:LIST.length?links():undefined,data},null,1); },done:P.done}); });
+    $("projOpen").addEventListener("click",async()=>{ const x=await open(); if(!x) return; const doc=x.doc;
+      if(!doc.data||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+      if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+      if(!confirm(`Open project “${doc.name||x.name}”${doc.rev!=null&&doc.rev!==""?" Rev "+doc.rev:""}? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+      window.__projLoading=true;
+      try{ await ST.clear(); const d={}; Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") d[k]=doc.data[k]; }); await ST.write(d); if(doc.name) ls(PN,doc.name); await opened(x); }
+      catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+      location.reload(); });
+    $("projNew").addEventListener("click",async()=>{ if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+      window.__projLoading=true; try{ await ST.clear(); await cleared(); }catch(e){} location.reload(); });
+    showName(); }
+
+  function css(){ if(document.getElementById("hvfCss")) return; const s=document.createElement("style"); s.id="hvfCss"; s.textContent=`
+.hvf-d{border:1px solid var(--line,#d3dce3);border-radius:12px;padding:20px 22px;max-width:680px;width:calc(100% - 32px);background:var(--surface,#fff);color:var(--ink,#13212c);box-shadow:0 20px 60px rgba(0,0,0,.25);font-size:14px;line-height:1.45}
+.hvf-d::backdrop{background:rgba(10,20,30,.45)}.hvf-d h2{margin:0 0 8px;font-size:18px}.hvf-d p{margin:0 0 12px;color:var(--muted,#5a6a77);font-size:13px;overflow-wrap:anywhere}.hvf-d p b{color:var(--ink,#13212c)}
+.hvf-d form{display:block;margin:0}.hvf-d label{display:block;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--ink,#13212c)}.hvf-d label input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line,#c5d0d8);border-radius:7px;font:inherit;font-weight:400;background:var(--surface,#fff);color:inherit}
+.hvf-2{display:grid;grid-template-columns:260px 1fr;gap:12px}.hvf-i{display:flex;gap:6px;margin-top:4px}.hvf-d .hvf-i input{margin:0;min-width:0}@media(max-width:560px){.hvf-2{grid-template-columns:1fr;gap:0}}
+.hvf-b{appearance:none;border:1px solid var(--line,#c5d0d8);background:var(--surface,#fff);color:var(--ink,#13212c);font:inherit;font-weight:600;font-size:13px;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;height:auto;width:auto;margin:0}.hvf-b:hover{border-color:var(--accent,#1c5a85);color:var(--accent,#1c5a85)}.hvf-b.pri{background:var(--accent,#1c5a85);border-color:var(--accent,#1c5a85);color:var(--surface,#fff)}
+.hvf-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hvf-a.end{justify-content:flex-end;margin-top:14px}
+.hvf-bar{border:1px solid var(--line,#d3dce3);border-radius:9px;padding:10px 12px;margin:0 0 10px;font-size:13px;background:var(--surface,#fff);color:var(--ink,#13212c);text-align:left}.hvf-bar.none,.hvf-bar.live{background:var(--warn-bg,#fcefd8);border-color:transparent}.hvf-bar.new{border-color:var(--warn,#9a5c00)}
+.hvf-t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.hvf-f{font-weight:600;overflow-wrap:anywhere}.hvf-r{font-weight:700;color:var(--accent,#1c5a85)}.hvf-w{color:var(--warn,#9a5c00);font-weight:600}.hvf-n{margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--warn-bg,#fcefd8);color:var(--warn,#9a5c00)}
+.hvf-new{border-color:var(--warn,#9a5c00)!important;color:var(--warn,#9a5c00)!important}
+#hvfSay{position:fixed;inset:14px auto auto 50%;transform:translateX(-50%);margin:0;border:0;background:#13212c;color:#fff;padding:10px 16px;border-radius:9px;font:600 14px/1.4 system-ui,sans-serif;max-width:min(560px,90vw);opacity:0;pointer-events:none;z-index:9999}#hvfSay.on{opacity:1}`; document.head.appendChild(s); }
+  return {init,ready,get,write,mode,label,bar,need,panel,choose,save,open,opened,cleared,links,project,parse,showName,meta,rec:s=>L[s]||null,when,get list(){ return LIST; }};
+})();
+HVF.init("hvac-ahu",["sl", "dew", "chw"]);
+</script>
 <script>
 (function(){
 "use strict";
@@ -1623,7 +1767,7 @@ function render(){
     $("qNote").innerHTML=faA?"MAU serving AHUs: room loads are not used (the air targets are entered by hand).":L?(typed?`Typed values are used. The ${L.n} linked room${L.n>1?"s":""} add up to ${fmt(L.qs,2)} kW sensible, ${fmt(L.ql,2)} kW latent (clear the fields to use them).`:`Σ of ${L.n} linked room${L.n>1?"s":""} (dew point tool): ${fmt(L.qs,2)} kW sensible, ${fmt(L.ql,2)} kW latent${qty>1?`; each of the ${qty} units takes 1/${qty}`:""}.`)
       :typed?(qty>1?`Total for the ${qty} units; each takes 1/${qty}.`:"Room loads of this AHU; the air targets (tab 1) follow them when set to “Calculated”."):"Enter the room loads (or link rooms) to calculate the supply and coil targets automatically."; }
   const rl=roomsList(); $("linkedNote").classList.toggle("hidden",!rl.length);
-  if(rl.length) $("linkedNote").textContent=`Linked: ${rl.map(r=>`${r.id} (${fmt(r.flow,0)} m³/h)`).join(", ")}`;
+  if(rl.length) { const lf=[...new Set(rl.map(r=>r.lf).filter(Boolean))]; $("linkedNote").textContent=`Linked: ${rl.map(r=>`${r.id} (${fmt(r.flow,0)} m³/h)`).join(", ")}${lf.length?" — from "+lf.join("; "):""}`; }
   const A=calcAll(), R=A.R; last=R; lastMau=A.RM&&!A.RM.err?A.RM:null;
   { const at=!R.err&&!editMau?R.autoT:null;
     ["ccT","ccTd","ts"].forEach(id=>{ const e=$(id), v=at?at[id==="ts"?"ts":id]:null; if(at&&isFinite(v)){ const t=String(Math.round(v*100)/100); if(e.value!==t) e.value=t; }
@@ -2296,7 +2440,7 @@ function toast(msg,bad){
 
 /* Shared browser storage: all tools on this site read each other's summaries */
 const SHARED_KEYS={dew:"hvac-dewpoint-summary-v1", chw:"hvac-chw-summary-v1", ahu:"hvac-ahu-summary-v1"};
-function readShared(k){ try{ const v=JSON.parse(localStorage.getItem(SHARED_KEYS[k]||k)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function readShared(k){ try{ const v=JSON.parse(HVF.get(SHARED_KEYS[k]||k)||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 
 function makeSummary(cfg){
   let rows=[];
@@ -2947,7 +3091,7 @@ function applyGroup(gp,chwRows){
   const min=k=>Math.min(...rs.map(r=>r[k]).filter(v=>isFinite(v)));
   const set=(id,v)=>{ if(v!=null&&v!==""&&!(typeof v==="number"&&!isFinite(v))) $(id).value=typeof v==="number"?r2(v,2):v; };
   set("ahuId",gp.tag); set("rooms",rs.map(r=>r.id).join(", "));
-  $("roomsData").value=JSON.stringify(rs.map(r=>({id:r.id,name:r.name||"",flow:r.flow,case:r.equip||"",qs:r.qs,ql:r.ql,mw:r.mw})));
+  $("roomsData").value=JSON.stringify(rs.map(r=>({id:r.id,name:r.name||"",flow:r.flow,case:r.equip||"",qs:r.qs,ql:r.ql,mw:r.mw,lf:HVF.label(r.src==="App 9"?"sl":"dew")})));
   set("qSa",rs.reduce((a,r)=>a+(isFinite(r.flow)?r.flow:0),0));
   set("roomT",crit.t); set("roomRH",crit.rh);
   if(crit.inputs&&crit.inputs.alt!=null) set("alt",parseFloat(crit.inputs.alt));
@@ -2977,23 +3121,24 @@ function dewCases(){
 }
 /* rooms from the space load tool (App 9): peak sensible / latent of each room, supply at room DB − ΔT */
 const LKSRC_KEY="hvac-ahu-linksrc", LKDT_KEY="hvac-ahu-link-dt";
-function slDoc(){ try{ const d=JSON.parse(localStorage.getItem("hvac-spaceload-v1")||"null"); return d&&Array.isArray(d.rooms)?d:null; }catch(e){ return null; } }
-function linkSrc(){ let v=null; try{ v=localStorage.getItem(LKSRC_KEY); }catch(e){} if(v==="sl"||v==="dew") return v; return readShared("dew").length||!slDoc()?"dew":"sl"; }
+function slDoc(){ try{ const d=JSON.parse(HVF.get("hvac-spaceload-v1")||"null"); return d&&Array.isArray(d.rooms)?d:null; }catch(e){ return null; } }
+function linkSrc(){ let v=null; try{ v=localStorage.getItem(LKSRC_KEY); }catch(e){} if(v==="sl"||v==="dew") return v; if(HVF.mode("sl")!==HVF.mode("dew")) return HVF.mode("sl")==="file"||!HVF.mode("dew")?"sl":"dew"; return readShared("dew").length||!slDoc()?"dew":"sl"; }
 function linkDT(){ let v=NaN; try{ v=parseFloat(localStorage.getItem(LKDT_KEY)); }catch(e){} return isFinite(v)&&v>=3&&v<=20?v:10; }
 function slRooms(){ const d=slDoc(); if(!d) return []; const dT=linkDT();
   const dp=(t,rh)=>{ const a=17.62,b=243.12,g=Math.log(Math.max(1,rh)/100)+a*t/(b+t); return b*g/(a-g); };
   return d.rooms.map(r=>{ const pk=r.peak||{}, qs=(+pk.sensible||+r.sensible||0)/1000, ql=(+pk.latent||+r.latent||Math.max(0,(+pk.total||0)-(+pk.sensible||0)))/1000, t=+r.Tset||24, rh=+r.RHset||55;
     return {id:String(r.id||""),name:r.name||"",equip:"App 9",rec:true,src:"App 9",t,rh,td:dp(t,rh),qs,ql,mw:ql*3600/2501,qsMin:0,Ts:t-dT,Tc:t-dT,flow:qs*1000/(1.23*dT)*3.6,oaLs:r.oa&&+r.oa.ls||0,level:r.level||""}; }).filter(r=>r.qs>0); }
 $("linkBtn").addEventListener("click",()=>{
-  const SRC=linkSrc(), slD=slDoc(), rooms=SRC==="sl"?slRooms():dewRooms(), chwRows=readShared("chw"), CASES=SRC==="sl"?new Map(rooms.map(r=>[r.id||"—",[r]])):dewCases(), pick=rooms.map(r=>r);
+  const SRC=linkSrc(), noF=!HVF.mode(SRC), slD=noF&&SRC==="sl"?null:slDoc(), rooms=noF?[]:SRC==="sl"?slRooms():dewRooms(), chwRows=HVF.mode("chw")?readShared("chw"):[], CASES=SRC==="sl"?new Map(rooms.map(r=>[r.id||"—",[r]])):dewCases(), pick=rooms.map(r=>r);
   let dlg=document.getElementById("linkDlg"); if(dlg) dlg.remove();
   dlg=document.createElement("dialog"); dlg.id="linkDlg"; dlg.className="dlg";
   const cur=$("ahuId").value.trim();
   dlg.innerHTML=`<form method="dialog" class="dlg-body" style="max-width:760px">
     <h2>Link rooms</h2>
-    <div class="grid3" style="margin:0 0 8px"><div class="field"><label for="lkSrc">Source</label><div class="inp"><select id="lkSrc"><option value="dew"${SRC==="dew"?" selected":""}>Dew point &amp; supply air tool (App 1)</option><option value="sl"${SRC==="sl"?" selected":""}>Space load (App 9)${slD?` · ${slD.rooms.length} rooms`:" · nothing published"}</option></select></div></div>
+    <div class="grid3" style="margin:0 0 8px"><div class="field"><label for="lkSrc">Source</label><div class="inp"><select id="lkSrc"><option value="dew"${SRC==="dew"?" selected":""}>Dew point &amp; supply air tool (App 1)</option><option value="sl"${SRC==="sl"?" selected":""}>Space load (App 9)</option></select></div></div>
       ${SRC==="sl"?`<div class="field"><label for="lkDT">Supply air ΔT below the room (App 9 rooms)</label><div class="inp"><input id="lkDT" type="number" min="3" max="20" step="0.5" value="${linkDT()}"><span class="u">K</span></div></div>`:""}</div>
-    ${SRC==="sl"?`<p class="note">Rooms from the space load tool${slD&&slD.source&&slD.source.project?` (${esc(slD.source.project)})`:""}${slD&&slD.savedAt?`, published ${esc(new Date(slD.savedAt).toLocaleString())}${slD.project&&slD.project.loadBasis?` · ${esc(slD.project.loadBasis)}`:""}`:""}: room set point, peak sensible and latent loads (the air targets are then calculated from them). Airflow = q<sub>s</sub> ÷ (1.23 × ΔT); change ΔT above or the airflow afterwards. Tick one room and enter the number of AHUs to split it, or tick several rooms for one AHU.</p>`:`<p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>`}
+    ${HVF.bar(SRC)}${SRC==="dew"?HVF.bar("chw"):""}
+    ${noF?"":SRC==="sl"?`<p class="note">Rooms from the space load tool${slD&&slD.source&&slD.source.project?` (${esc(slD.source.project)})`:""}${slD&&slD.savedAt?`, loads of ${esc(new Date(slD.savedAt).toLocaleString())}${slD.project&&slD.project.loadBasis?` · ${esc(slD.project.loadBasis)}`:""}`:""}: room set point, peak sensible and latent loads (the air targets are then calculated from them). Airflow = q<sub>s</sub> ÷ (1.23 × ΔT); change ΔT above or the airflow afterwards. Tick one room and enter the number of AHUs to split it, or tick several rooms for one AHU.</p>`:`<p class="note">Each room brings its <strong>recommended case</strong> (✓) or the case you pick in the Case column (room condition, supply airflow, coil leaving and supply temperatures)${chwRows.length?" and the required chilled water temperature from the chilled water tool":""}. Tick <strong>one room</strong> and enter the number of AHUs to split its airflow, or tick <strong>several rooms</strong> to serve them with one AHU (airflows add up). The coil and supply targets come from the most demanding room.</p>`}
     ${rooms.length?`<div class="tbl-wrap" style="max-height:300px"><table class="sum"><thead><tr><th></th><th>Room ID</th><th>Room name</th><th>Case</th>${SRC==="sl"?'<th class="r">Sensible (kW)</th><th class="r">Latent (kW)</th>':""}<th class="r">Airflow (m³/h)</th><th class="r">Room</th><th class="r">Supply / coil (°C)</th></tr></thead><tbody>
       ${rooms.map((r,i)=>`<tr><td><input type="checkbox" data-lk="${i}" aria-label="Select ${esc(r.id||"")}"></td><td>${esc(r.id||"—")}</td><td>${esc(r.name||"")}</td><td class="ctr">${(()=>{ const cs=CASES.get(r.id||"—")||[r]; return cs.length>1
           ?`<select data-case="${i}" aria-label="Case of ${esc(r.id||"")}" style="min-width:150px">${cs.map((c,j)=>`<option value="${j}"${c===r?" selected":""}>${esc(c.equip||"–")}${c.rec?" ✓":""} · ${fmt(c.t)}/${fmt(c.rh,0)}${c.result==="Fail"?" · Fail":""}</option>`).join("")}</select>`
@@ -3004,7 +3149,7 @@ $("linkBtn").addEventListener("click",()=>{
       <div class="field"><label for="lkN">Number of AHUs (equal split)</label><div class="inp"><input id="lkN" type="number" min="1" step="1" value="1"><span class="u">sets</span></div></div>
       <div class="field"><label>Airflow per AHU</label><div class="inp"><input id="lkQ" type="text" readonly tabindex="-1" style="font-family:var(--font-num)"><span class="u">m³/h</span></div></div>
     </div><p class="note" id="lkSum"></p>`
-    :SRC==="sl"?`<p class="err">No rooms from the space load tool. Open the <a href="../space-load/">space load tool (App 9)</a> in this browser; it publishes its rooms automatically.</p>`:`<p class="err">No rooms found. Open the <a href="../#supply">dew point &amp; supply air tool</a>, add each room (and its cases) to the summary first, or switch the source to the space load tool (App 9). Both tools must be opened in the same browser.</p>`}
+    :noF?`<p class="note">Choose the saved project file above; its rooms are then listed here. The chilled water file is optional.</p>`:SRC==="sl"?`<p class="err">No rooms with a sensible load in this file. Check it in the <a href="../space-load/">space load tool (App 9)</a>.</p>`:`<p class="err">No rooms found. Open the <a href="../#supply">dew point &amp; supply air tool</a>, add each room (and its cases) to the summary first, save the project and choose that file above, or switch the source to the space load tool (App 9).</p>`}
     <div class="btns" style="justify-content:flex-end;margin-top:14px">
       <button class="btn ghost" value="cancel" type="submit">Cancel</button>
       ${rooms.length?`<button class="btn primary" id="lkGo" type="button" disabled>Link &amp; fill</button>`:""}
@@ -3047,11 +3192,17 @@ function slStale(){ const cur=slRooms(), out=[], seen=new Set(); if(!cur.length|
   const chk=(tag,inp)=>{ if(!tag||seen.has(tag)||!inp) return; seen.add(tag); let a=[]; try{ a=JSON.parse(inp.roomsData||"[]"); }catch(e){} if(!Array.isArray(a)) return; const L=a.filter(r=>r.case==="App 9"); if(!L.length) return;
     const x=L.map(r=>({r,n:cur.find(c=>c.id===r.id)})), dif=x.filter(y=>y.n&&(far(y.n.qs,y.r.qs)||far(y.n.ql,y.r.ql))), gone=x.filter(y=>!y.n).map(y=>y.r.id); if(dif.length||gone.length) out.push({tag,dif:dif.length,gone,a:L.reduce((q,r)=>q+(r.qs||0),0),b:x.reduce((q,y)=>q+((y.n||y.r).qs||0),0)}); };
   DR.list.forEach(d=>chk(d.id===DR.cur?$("ahuId").value.trim():dTag(d),d.id===DR.cur?getInputs():d.inputs)); SUMMARY.rows.forEach(r=>chk(r.id,r.inputs)); return out; }
-function slBar(){ const b=$("slBar"); if(!b) return; const L=slStale(), U=L.filter(x=>x.dif), d=slDoc(), G=L.flatMap(x=>x.gone.map(g=>`${x.tag}: room ${g}`)); b.classList.toggle("hidden",!L.length); if(!L.length) return;
-  b.innerHTML=`${U.length?`<strong>App 9 has newer room loads</strong> (${esc(new Date(d.savedAt).toLocaleString())}) for ${U.slice(0,6).map(x=>`${esc(x.tag)} (sensible ${fmt(x.a,2)} → ${fmt(x.b,2)} kW)`).join(", ")}${U.length>6?` and ${U.length-6} more`:""}. <button class="btn primary sm" type="button" id="slUpd">Update ${U.length} AHU${U.length>1?"s":""}</button>`:""}${G.length?` <span>Not found in App 9 any more: ${esc(G.slice(0,6).join("; "))} — link again.</span>`:""}`; }
+/* rooms linked to App 1 whose values in the linked file are now different */
+function dwStale(){ if(!DR||HVF.mode("dew")!=="file") return []; const dew=readShared("dew"), out=[], seen=new Set(), far=(a,b)=>Math.abs((a||0)-(b||0))>Math.max(0.02,0.005*Math.abs(b||0));
+  const chk=(tag,inp)=>{ if(!tag||seen.has(tag)||!inp) return; seen.add(tag); let a=[]; try{ a=JSON.parse(inp.roomsData||"[]"); }catch(e){} if(!Array.isArray(a)) return;
+    const bad=a.filter(r=>r.case!=="App 9").filter(r=>{ const c=dew.find(x=>x.id===r.id&&(x.equip||"")===(r.case||"")); return !c||far(c.flow/100,r.flow/100)||(isFinite(r.qs)&&(far(c.qs,r.qs)||far(c.ql,r.ql))); }); if(bad.length) out.push(`${tag} (${bad.map(r=>r.id).join(", ")})`); };
+  DR.list.forEach(d=>chk(d.id===DR.cur?$("ahuId").value.trim():dTag(d),d.id===DR.cur?getInputs():d.inputs)); SUMMARY.rows.forEach(r=>chk(r.id,r.inputs)); return out; }
+const slUsed=()=>!!DR&&[getInputs(),...DR.list.map(d=>d.inputs),...SUMMARY.rows.map(r=>r.inputs)].some(i=>i&&/"case":"App 9"/.test(i.roomsData||""));
+function slBar(){ const b=$("slBar"); if(!b) return; const no=!HVF.mode("sl"), ask=no&&slUsed(), L=no?[]:slStale(), U=L.filter(x=>x.dif), d=slDoc(), G=L.flatMap(x=>x.gone.map(g=>`${x.tag}: room ${g}`)), W=dwStale(); b.classList.toggle("hidden",!L.length&&!ask&&!W.length); if(b.classList.contains("hidden")) return;
+  b.innerHTML=`${ask?`<p style="margin:0 0 8px"><strong>AHUs here use rooms from App 9 without a linked file.</strong> Choose the saved App 9 project so its revision is known; the AHUs change only when you press Update afterwards.</p>${HVF.bar("sl")}`:""}${U.length?`<strong>The linked App 9 file has other room loads</strong> (${esc(HVF.label("sl"))}) for ${U.slice(0,6).map(x=>`${esc(x.tag)} (sensible ${fmt(x.a,2)} → ${fmt(x.b,2)} kW)`).join(", ")}${U.length>6?` and ${U.length-6} more`:""}. <button class="btn primary sm" type="button" id="slUpd">Update ${U.length} AHU${U.length>1?"s":""}</button>`:""}${G.length?` <span>Not found in that file: ${esc(G.slice(0,6).join("; "))} — link again.</span>`:""}${W.length?`<div><strong>The linked App 1 file has other values</strong> for ${esc(W.slice(0,6).join("; "))}${W.length>6?` and ${W.length-6} more`:""} — link these rooms again.</div>`:""}`; }
 function slUpdate(){ const L=slStale().filter(x=>x.dif); if(!L.length) return; dStore(); const back=DR.cur, cur=slRooms(); let k=0;
   L.forEach(x=>{ let d=DR.list.find(q=>dTag(q)===x.tag); if(!d){ const r=SUMMARY.rows.find(q=>q.id===x.tag); if(!r||!r.inputs) return; d={id:dId(),sumKey:SUMMARY.keyOf(r),inputs:r.inputs}; DR.list.push(d); }
-    dGo(d); const old=roomsList(), hit=[], nw=old.map(r=>{ const c=r.case==="App 9"?cur.find(q=>q.id===r.id):null; if(!c) return r; hit.push(c); return Object.assign({},r,{name:c.name,qs:c.qs,ql:c.ql,mw:c.mw,flow:r.qs>0&&isFinite(r.flow)?r.flow*c.qs/r.qs:c.flow}); });
+    dGo(d); const old=roomsList(), hit=[], nw=old.map(r=>{ const c=r.case==="App 9"?cur.find(q=>q.id===r.id):null; if(!c) return r; hit.push(c); return Object.assign({},r,{name:c.name,lf:HVF.label("sl"),qs:c.qs,ql:c.ql,mw:c.mw,flow:r.qs>0&&isFinite(r.flow)?r.flow*c.qs/r.qs:c.flow}); });
     const sum=(a,f)=>a.reduce((q,r)=>q+(isFinite(r[f])?r[f]:0),0), N=Math.max(1,Math.round(n("qty",1))), q=parseFloat($("qSa").value)||0, t0=sum(old,"flow")/N;
     $("roomsData").value=JSON.stringify(nw); $("roomQs").value=String(r2(sum(nw,"qs"),2)); $("roomQl").value=String(r2(sum(nw,"ql"),2)); if(Math.abs(q-t0)<=0.01*t0+1) $("qSa").value=String(Math.round(sum(nw,"flow")/N));   // an airflow typed by hand is kept
     if(hit.length===nw.length){ const c=hit.reduce((a,b)=>b.td<a.td?b:a); $("roomT").value=String(r2(c.t,2)); $("roomRH").value=String(r2(c.rh,2)); }
@@ -3059,6 +3210,7 @@ function slUpdate(){ const L=slStale().filter(x=>x.dif); if(!L.length) return; d
   const b=DR.list.find(q=>q.id===back); if(b) dGo(b); slBar(); toast(`${k} AHU${k>1?"s":""} updated from App 9`); }
 document.addEventListener("click",e=>{ if(e.target&&e.target.id==="slUpd") slUpdate(); });
 window.addEventListener("storage",e=>{ if(e.key==="hvac-spaceload-v1"&&e.newValue) slBar(); });
+window.addEventListener("hvf",()=>{ const d=document.getElementById("linkDlg"); if(d&&d.open){ d.close(); d.remove(); $("linkBtn").click(); } if(DR) update(); });
 window.addEventListener("focus",()=>slBar());
 
 /* ---------- Air flow balance per AHU (Table 3) ---------- */
@@ -3319,50 +3471,11 @@ document.addEventListener("input",e=>{ if(e.target.id==="qSa"&&faAhusOn()&&$("fa
 document.addEventListener("input",e=>{ if(e.target.closest("[data-save]")||e.target.matches("[data-save]")) update(); });
 document.addEventListener("change",e=>{ if(e.target.matches("[data-save]")) update(); });
 $("resetBtn").addEventListener("click",()=>{ setInputs(defaults); update(); });
-load(); dInit();
+HVF.ready.then(()=>{ load(); dInit();
 const h=location.hash.slice(1); if(VIEWS.includes(h)) view=h;
-showView(view); update(); setTimeout(()=>{ try{ hourBackfill(); hourBox(); slBar(); }catch(e){ console.error(e); } },50);
+showView(view); update(); setTimeout(()=>{ try{ hourBackfill(); hourBox(); slBar(); }catch(e){ console.error(e); } },50); });
 window.__PROJ={prefix:"hvac-ahu-",app:"hvac-ahu",ext:".ahu.json",def:"ahu-project",title:"AHU tool",what:"working AHUs, summary schedules, air flow balance, settings",flush:()=>{ save(); dStore(); }};
-/* ---------- Project file: New / Open project / Save project (every setting and table of this tool in this browser) ---------- */
-(function(){
-  const P=window.__PROJ;
-  const keys=()=>{ const ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(P.prefix)) ks.push(k); } }catch(e){} return ks; };
-  const ST=P.store||{read:()=>{ const d={}; keys().forEach(k=>{ d[k]=localStorage.getItem(k); }); return d; },clear:async()=>keys().forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} }),write:async d=>{ for(const k in d) localStorage.setItem(k,d[k]); }};
-  const nameOf=()=>{ try{ return localStorage.getItem(P.prefix+"project-name")||""; }catch(e){ return ""; } };
-  const show=()=>{ const el=document.getElementById("projName"); if(el){ const nm=nameOf(); el.textContent=nm?"Project: "+nm:"Project: not saved yet"; el.title=nm?"Project name (Save project to download it again)":"Save project downloads everything as a .json file"; } };
-  const safe=s=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80)||P.def;
-  const flush=()=>{ try{ if(typeof P.flush==="function") P.flush(); }catch(e){} };
-  document.getElementById("projSave").addEventListener("click",async()=>{
-    flush();
-    const FK=P.prefix+"project-file", lastFile=()=>{ try{ return localStorage.getItem(FK)||""; }catch(e){ return ""; } }, setName=n=>{ try{ localStorage.setItem(P.prefix+"project-name",n); }catch(e){} }, text=n=>{ setName(n); const data=ST.read(); data[P.prefix+"project-name"]=n; return JSON.stringify({app:P.app,format:1,name:n,saved:new Date().toISOString(),data},null,1); };
-    // dialog of the computer: choose the folder; picking an existing file overwrites it
-    if(window.showSaveFilePicker){ let h=null;
-      try{ h=await window.showSaveFilePicker({id:P.app.slice(0,32),suggestedName:lastFile()||safe(nameOf()||P.def)+P.ext,types:[{description:P.title+" project",accept:{"application/json":[".json"]}}]}); }
-      catch(e){ if(e&&e.name==="AbortError") return; h=null; }
-      if(h){ try{ const n=h.name.toLowerCase().endsWith(P.ext)?h.name.slice(0,-P.ext.length):h.name.replace(/\.json$/i,""), w=await h.createWritable(); await w.write(text(n)); await w.close(); try{ localStorage.setItem(FK,h.name); }catch(e){} show(); toast(`Saved ${h.name}`); }
-        catch(e){ alert("The file could not be written: "+(e&&e.message||e)+"\nIs it open in another program, or is the folder read-only?"); } return; } }
-    // browsers without that dialog: normal download
-    const nm=prompt("Project name (also the file name):",nameOf()||P.def); if(nm==null) return; const name=nm.trim()||P.def;
-    const url=URL.createObjectURL(new Blob([text(name)],{type:"application/json"}));
-    const a=document.createElement("a"); a.href=url; a.download=safe(name)+P.ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
-    show(); if(typeof toast==="function") toast(`Saved ${safe(name)}${P.ext} to the download folder`);
-  });
-  const fi=document.createElement("input"); fi.type="file"; fi.accept=".json,application/json"; fi.hidden=true; document.body.appendChild(fi);
-  document.getElementById("projOpen").addEventListener("click",()=>fi.click());
-  fi.addEventListener("change",async()=>{ const f=fi.files[0]; fi.value=""; if(!f) return;
-    let doc; try{ doc=JSON.parse(await f.text()); }catch(e){ alert("This file is not a project file (.json could not be read)."); return; }
-    if(!doc||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
-    if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
-    if(!confirm(`Open project “${doc.name||f.name}”? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
-    window.__projLoading=true;
-    try{ await ST.clear(); const d={}; Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") d[k]=doc.data[k]; }); await ST.write(d); if(doc.name) localStorage.setItem(P.prefix+"project-name",doc.name); localStorage.setItem(P.prefix+"project-file",f.name); }
-    catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
-    location.reload(); });
-  document.getElementById("projNew").addEventListener("click",async()=>{
-    if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
-    window.__projLoading=true; try{ await ST.clear(); }catch(e){} location.reload(); });
-  show();
-})();
+HVF.project(window.__PROJ);   // New / Open project / Save project, see HVF above
 })();
 
 </script>
