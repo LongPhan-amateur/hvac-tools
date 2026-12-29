@@ -1043,17 +1043,21 @@ function sampleState(){
 
 /* the project, DXF and backgrounds live in the browser database (IndexedDB, hundreds of MB); localStorage (5 MB for all apps of this site) only carries the loads for the other apps and a small copy */
 const KV={m:new Map(),db:null,
-  async open(){ try{ this.db=await new Promise((ok,no)=>{ const r=indexedDB.open("hvac-spaceload",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); });
-      await new Promise((ok,no)=>{ const c=this.db.transaction("kv").objectStore("kv").openCursor(); c.onsuccess=()=>{ const x=c.result; if(x){ this.m.set(x.key,x.value); x.continue(); } else ok(); }; c.onerror=()=>no(c.error); }); }catch(e){ console.error(e); this.db=null; }
-    // files of earlier versions kept in localStorage move over
-    const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&(k.startsWith(PREFIX+"bg-")||k.startsWith(PREFIX+"dxf-"))) ks.push(k); }
-    for(const k of ks){ if(!this.db){ this.m.set(k,localStorage.getItem(k)); continue; } try{ if(!this.m.has(k)) await this.set(k,localStorage.getItem(k)); localStorage.removeItem(k); }catch(e){} } },
-  tx(f){ return new Promise((ok,no)=>{ const t=this.db.transaction("kv","readwrite"); f(t.objectStore("kv")); t.oncomplete=()=>ok(); t.onerror=t.onabort=()=>no(t.error); }); },
+  /* the database is read into d.m; when it does not answer within "wait" ms the tool starts without it and takes it over later (KV.late) */
+  async read(){ const d={m:new Map(),db:null}; d.db=await new Promise((ok,no)=>{ const r=indexedDB.open("hvac-spaceload",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); });
+    await new Promise((ok,no)=>{ const c=d.db.transaction("kv").objectStore("kv").openCursor(); c.onsuccess=()=>{ const x=c.result; if(x){ d.m.set(x.key,x.value); x.continue(); } else ok(); }; c.onerror=()=>no(c.error); }); return d; },
+  late:null, down:"",
+  async open(wait){ const job=this.read().catch(e=>{ console.error(e); return {err:e}; }), r=await Promise.race([job,new Promise(ok=>setTimeout(ok,wait,null))]);
+    if(!r){ this.down="wait"; this.late=job; return; } if(r.err){ this.down="off"; return; } this.db=r.db; r.m.forEach((v,k)=>this.m.set(k,v)); await this.move(); },
+  async move(){ // files of earlier versions kept in localStorage move over
+    let ks=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&(k.startsWith(PREFIX+"bg-")||k.startsWith(PREFIX+"dxf-"))) ks.push(k); } }catch(e){ ks=[]; }
+    for(const k of ks){ try{ if(!this.m.has(k)) await this.set(k,localStorage.getItem(k)); localStorage.removeItem(k); }catch(e){} } },
+  tx(f){ return new Promise((ok,no)=>{ setTimeout(()=>no(new Error("The browser database did not answer")),15000); const t=this.db.transaction("kv","readwrite"); f(t.objectStore("kv")); t.oncomplete=()=>ok(); t.onerror=t.onabort=()=>no(t.error); }); },
   get(k){ return this.m.has(k)?this.m.get(k):null; },
   async set(k,v){ this.m.set(k,v); if(this.db) return this.tx(s=>s.put(v,k)); localStorage.setItem(k,v); },
   async del(k){ this.m.delete(k); if(this.db) return this.tx(s=>s.delete(k)); localStorage.removeItem(k); },
-  async clear(){ this.m.clear(); if(this.db) await this.tx(s=>s.clear()); const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(PREFIX)) ks.push(k); } ks.forEach(k=>localStorage.removeItem(k)); } };
-let S=null, HAD=false;
+  async clear(){ this.m.clear(); if(this.db) await this.tx(s=>s.clear()); try{ const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(PREFIX)) ks.push(k); } ks.forEach(k=>localStorage.removeItem(k)); }catch(e){} } };
+let S=null, HAD=false, BOOTED=false, EDITED=false;
 function load(){ const p=x=>{ try{ const o=JSON.parse(x); return o&&o.rooms?o:null; }catch(e){ return null; } }; let ls=null; try{ ls=localStorage.getItem(SKEY); }catch(e){}
   S=[p(KV.get(SKEY)),p(ls)].filter(Boolean).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0))[0]||null; HAD=!!S;
   if(!S||!S.rooms){ S=sampleState(); }
@@ -1066,7 +1070,7 @@ function upkeep(){ if(!S.lib.v5){ S.lib.v5=1; [["T-D50","D1"],["T-G6","G1",0.82]
   const W=S.weather||(S.weather={}), ov=W.override; if(!W.peak){ W.peak={on:""}; if(ov&&ov.on){ Object.assign(W.peak,{on:"1",db:ov.db,wb:ov.wb,dr:ov.dr,wbr:ov.wbr,month:ov.scope==="one"?ov.month:""}); setTimeout(()=>toast("The former “User override” is now the separate Peak design condition (tab 1)"),400); } if(ov) ov.on=""; } }
 let saveT=null;
 function save(){ clearTimeout(saveT); saveT=setTimeout(saveNow,250); }
-function saveNow(){ clearTimeout(saveT); saveT=null; if(window.__projLoading||!S) return Promise.resolve(); S.savedAt=Date.now(); const j=JSON.stringify(S); let ls=false;
+function saveNow(){ clearTimeout(saveT); saveT=null; if(window.__projLoading||!S) return Promise.resolve(); if(!BOOTED) return Promise.resolve(); EDITED=true; if(KV.down&&!HAD) return Promise.resolve(); S.savedAt=Date.now(); const j=JSON.stringify(S); let ls=false;
   try{ publish(); }catch(e){ console.error(e); }
   try{ if(j.length<1.2e6){ localStorage.setItem(SKEY,j); ls=true; } else localStorage.removeItem(SKEY); }catch(e){ try{ localStorage.removeItem(SKEY); }catch(_){} }
   return KV.set(SKEY,j).catch(e=>{ console.error(e); if(!ls) toast("This browser cannot keep the project — press Save project now."); }); }
@@ -2633,7 +2637,7 @@ ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
 window.__PROJ={prefix:"hvac-spaceload-",app:"hvac-spaceload",ext:".spaceload.json",def:"space-load-project",
   title:"Space Load tool",what:"weather, templates, rooms, equipment, library",flush:()=>saveNow(),rev:()=>S.meta.rev,setRev:v=>{ S.meta.rev=v; renderAside(); },name:()=>HVF.meta().name||S.meta.project,
   extra:()=>{ publish(); return {"hvac-spaceload-v1":JSON.stringify(PUBDOC)}; },   // the room loads, for the tools that link this file
-  store:{read:()=>Object.fromEntries(KV.m),clear:()=>KV.clear(),write:async d=>{ for(const k in d) if(k===SKEY||k.startsWith(PREFIX+"bg-")||k.startsWith(PREFIX+"dxf-")) await KV.set(k,d[k]); }}};
+  store:{read:()=>Object.fromEntries(KV.m),clear:()=>KV.clear(),write:async d=>{ for(const k in d) if(k===SKEY||k.startsWith(PREFIX+"bg-")||k.startsWith(PREFIX+"dxf-")) { let v=d[k]; if(k===SKEY&&!KV.db) try{ v=JSON.stringify(Object.assign(JSON.parse(v),{savedAt:Date.now()})); }catch(e){} await KV.set(k,v); } }}};
 
 HVF.project(window.__PROJ);   // New / Open project / Save project, see HVF above
 
@@ -2644,7 +2648,22 @@ function renderAside(){
   <p class="hint">Room loads only. Systems, outdoor air at the coil and plants are App 10 (AC System) and App 3 (AHU).</p>`;
 }
 window.addEventListener("hvf",()=>{ if(!S) return; dirty(); save(); renderTab(); });
-(async()=>{ await KV.open(); await HVF.ready; load(); upkeep(); S.ui.lvWin=0; if(!S.ui.lvl&&S.levels[0]) S.ui.lvl=S.levels[0].id; renderAside(); renderTab(); if(HAD) saveNow(); })();
+function bootFail(e){ console.error(e); const m=String(e&&e.message||e), at=String(e&&e.stack||"").split("\n").slice(1,3).join(" ").trim();
+  $("view").innerHTML=`<h2>This tool could not show the project</h2><p>The project data in this browser were not changed. Save them to a file first, then start again.</p><p class="hint">Error: ${esc(m)} ${esc(at)}</p>
+    <div class="rowbar"><button class="btn" id="bfSave">Save the data to a file</button><button class="btn" id="bfTab">Open the first tab</button><button class="btn" id="bfAgain">Reload</button></div>`;
+  $("bfSave").onclick=()=>HVF.write("space-load-rescue.spaceload.json",JSON.stringify({app:"hvac-spaceload",format:1,name:S&&S.meta&&S.meta.project||"",data:Object.assign(Object.fromEntries(KV.m),S?{[SKEY]:JSON.stringify(S)}:{})},null,1),"Project data");
+  $("bfAgain").onclick=()=>location.reload(); $("bfTab").onclick=()=>{ try{ S.ui.tab="weather"; renderAside(); renderTab(); BOOTED=true; }catch(x){ bootFail(x); } }; }
+function dbNote(){ let n=$("dbNote"); if(!KV.down){ if(n) n.remove(); return; } if(!n){ n=document.createElement("div"); n.id="dbNote"; n.style.cssText="background:var(--warn-bg,#fcefd8);color:var(--warn,#9a5c00);border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:14px"; $("tabs").before(n); }
+  n.innerHTML=(KV.down==="ready"?"The saved project can be read now. Reload to show it; changes made since this page was opened are not kept.":
+    (KV.down==="wait"?"The browser database is not answering yet. Close the other tabs of this tool, then reload.":"The browser database is not available (private window, blocked site data or a full disk).")+
+    (HAD?" The last small copy of the project is shown.":" Sample data are shown and are not saved in this browser: your saved project is not touched."))+` Use “Open project” / “Save project” to work with files. <button class="btn sm" type="button" id="dbRe">Reload</button>`; $("dbRe").onclick=()=>location.reload(); }
+function bootShow(){ load(); upkeep(); S.ui.lvWin=0; if(!S.ui.lvl&&S.levels[0]) S.ui.lvl=S.levels[0].id; renderAside(); dbNote(); renderTab(); }
+(async()=>{ $("view").innerHTML='<p class="hint">Reading the project from the browser database…</p>';
+  try{ await KV.open(4000); await HVF.ready; bootShow(); BOOTED=true; if(HAD&&!KV.down) saveNow(); }catch(e){ bootFail(e); }
+  if(!KV.late) return; const r=await KV.late; if(r.err){ KV.down="off"; dbNote(); return; }
+  try{ if(EDITED&&!HAD&&r.m.has(SKEY)){ KV.down="ready"; dbNote(); return; }   // the sample was edited meanwhile: the user decides
+    const had=HAD&&EDITED; KV.db=r.db; r.m.forEach((v,k)=>{ if(!had||k!==SKEY) KV.m.set(k,v); }); KV.down=""; await KV.move();
+    if(had){ dbNote(); saveNow(); renderTab(); } else { dirty(); BOOTED=false; bootShow(); BOOTED=true; } }catch(e){ bootFail(e); } })();
 document.addEventListener("change",e=>{ if(e.target.dataset&&e.target.dataset.b&&e.target.dataset.b.startsWith("meta.")) renderTab(); });
 
 const tt=$("toTop"); const ttUpd=()=>{ const sc=window.scrollY>300||[...document.querySelectorAll(".panel,.tb")].some(e=>e.scrollTop>300); tt.classList.toggle("on",sc); };
