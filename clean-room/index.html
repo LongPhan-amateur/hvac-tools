@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean Room Dust &amp; Air Change Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: shared "room conditions" sidebar + tabbed results area */
+  --bg:#edf1f4;
+  --surface:#ffffff;
+  --ink:#13212c;
+  --muted:#5a6a77;
+  --line:#d3dce3;
+  --accent:#1c5a85;
+  --accent-soft:#e2edf5;
+  --ok:#1d7548; --ok-bg:#e2f3e9;
+  --warn:#9a5c00; --warn-bg:#fcefd8;
+  --bad:#b0281f; --bad-bg:#fbe4e1;
+  --c-room:#1c5a85; --c-supply:#0f8a8a; --c-coil:#6a4bb5; --c-plenum:#b5651d; --c-shr:#c0392b;
+  --grid:#e3e9ee; --grid-strong:#c4cfd8;
+  --font-display:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f161c; --surface:#17212a; --ink:#e4ecf2; --muted:#93a4b2; --line:#2a3946;
+    --accent:#6cb3e3; --accent-soft:#1c3142;
+    --ok:#5cc98f; --ok-bg:#143326; --warn:#f0b452; --warn-bg:#3a2a10; --bad:#f2817a; --bad-bg:#3d1a18;
+    --c-room:#6cb3e3; --c-supply:#4fd1c5; --c-coil:#b49cf0; --c-plenum:#e8a25e; --c-shr:#ff8a7a;
+    --grid:#22303b; --grid-strong:#36485a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f161c; --surface:#17212a; --ink:#e4ecf2; --muted:#93a4b2; --line:#2a3946;
+  --accent:#6cb3e3; --accent-soft:#1c3142;
+  --ok:#5cc98f; --ok-bg:#143326; --warn:#f0b452; --warn-bg:#3a2a10; --bad:#f2817a; --bad-bg:#3d1a18;
+  --c-room:#6cb3e3; --c-supply:#4fd1c5; --c-coil:#b49cf0; --c-plenum:#e8a25e; --c-shr:#ff8a7a;
+  --grid:#22303b; --grid-strong:#36485a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+h1{font-size:1.55rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:600}
+h3{font-size:.95rem;font-weight:600}
+
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:18px}
+header.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.eyebrow{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.lede{color:var(--muted);margin:.25rem 0 0;max-width:62ch}
+
+.layout{display:grid;grid-template-columns:290px 1fr;gap:18px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+aside.panel{position:sticky;top:12px;display:grid;gap:14px}
+@media (max-width:900px){aside.panel{position:static}}
+/* the right panel scrolls on its own (vertical and horizontal bars), the page never gets wider than the window */
+.layout{grid-template-columns:290px minmax(0,1fr)}
+.layout>main.panel{min-width:0}
+.view{grid-template-columns:minmax(0,1fr)}
+.view>*{min-width:0}
+@media (min-width:901px){
+  .layout>main.panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+  aside.panel{max-height:calc(100vh - 24px);overflow:auto}
+}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.layout>.panel{scrollbar-width:auto;scrollbar-color:#9fb3c2 transparent}
+.layout>.panel::-webkit-scrollbar,.tbl-wrap::-webkit-scrollbar{width:12px;height:12px}
+.layout>.panel::-webkit-scrollbar-thumb,.tbl-wrap::-webkit-scrollbar-thumb{background:#9fb3c2;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+.layout>.panel::-webkit-scrollbar-thumb:hover,.tbl-wrap::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}
+/* summary tables: their own scroll box with the header row kept in view */
+#view-summary .tbl-wrap{max-height:calc(100vh - 230px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+#view-summary table.sum thead{position:sticky;top:0;z-index:3}
+#view-summary table.sum thead th{background:var(--surface);box-shadow:inset 0 -1px 0 var(--line)}
+@media print{.layout>main.panel,aside.panel,#view-summary .tbl-wrap{max-height:none!important;overflow:visible!important;position:static!important;border:0}}
+
+
+.field{display:grid;gap:4px}
+.field label{font-size:.82rem;color:var(--muted);font-weight:500}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+.inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-family:var(--font-num);padding:7px 9px}
+.inp select{font-family:var(--font-body)}
+.inp .u{padding:0 9px;color:var(--muted);font-size:.8rem;white-space:nowrap}
+.inp .pickw{position:relative;flex:none;width:30px;align-self:stretch;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--line);color:var(--muted);font-size:.8rem;cursor:pointer}
+.inp .pickw:hover{color:var(--accent)}
+.inp .pickw.off{opacity:.4;cursor:default}
+.inp .pickw select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:520px){.grid3{grid-template-columns:1fr 1fr}}
+
+.props{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.88rem;border-top:1px solid var(--line);padding-top:12px}
+.props dt{color:var(--muted)}
+.props dd{margin:0;text-align:right}
+.props dd.big{font-size:1.05rem;font-weight:600;color:var(--accent)}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:9px 14px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.view{display:none;gap:16px}
+.view.on{display:grid}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--surface)}
+.tile .k{font-size:.78rem;color:var(--muted)}
+.tile .v{font-family:var(--font-num);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:.75rem;color:var(--muted);font-weight:400;margin-left:3px}
+.tile.key{border-color:var(--accent);background:var(--accent-soft)}
+
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.76rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+td.num{white-space:nowrap}
+td input{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;padding:5px 7px}
+td input[type=number]{font-family:var(--font-num);max-width:90px}
+
+.fbtn{border:0;background:none;cursor:pointer;font:inherit;font-size:.7rem;line-height:1;color:var(--muted);padding:2px 3px;margin-left:3px;border-radius:4px;vertical-align:middle}
+.fbtn:hover{background:var(--line)}.fbtn.on{color:#fff;background:var(--accent)}
+.fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;margin:0 0 6px;padding:5px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn)}
+.fbar.hidden{display:none}.fbar button{font-size:.78rem;padding:2px 8px}
+.fpop{position:fixed;z-index:1000;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:10px;width:250px;font-size:.84rem}
+.fpop input[type=search]{width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:6px}
+.fpop .fl{max-height:240px;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0;margin:4px 0}
+.fpop label{display:flex;gap:6px;align-items:center;padding:2px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fpop label small{margin-left:auto;color:var(--muted)}
+.fpop .fb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+@media print{.fbtn,.fbar,.fpop{display:none!important}}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.76rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+
+.checks{display:grid;gap:8px}
+.check{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:8px;border-left:4px solid var(--line);background:var(--bg)}
+.check.ok{border-left-color:var(--ok)}
+.check.warn{border-left-color:var(--warn)}
+.check.bad{border-left-color:var(--bad)}
+.check p{margin:2px 0 0;color:var(--muted);font-size:.86rem}
+.check strong{font-weight:600}
+
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;font-size:.85rem;padding:7px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.btn.primary:hover{opacity:.9;color:var(--surface)}
+.btn.ghost{border-color:transparent;color:var(--muted);padding:4px 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+.seg{display:inline-flex;justify-self:start;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.82rem;font-weight:600;padding:5px 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+
+.note{font-size:.84rem;color:var(--muted);margin:0}
+.err{background:var(--bad-bg);color:var(--bad);padding:10px 12px;border-radius:8px;font-weight:500}
+.hidden{display:none!important}
+
+.chart-wrap{overflow-x:auto}
+svg.chart{display:block;width:100%;min-width:620px;height:auto}
+svg.chart text{font-family:var(--font-body);fill:var(--muted);font-size:11px}
+svg.chart .lbl{fill:var(--ink);font-weight:600;font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.84rem}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+.method{max-width:72ch;display:grid;gap:12px}
+.method p,.method li{font-size:.92rem}
+.method code,.eq{font-family:var(--font-num);font-size:.86rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.eq{display:block;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+.method ul{margin:0;padding-left:1.2rem;display:grid;gap:4px}
+footer{font-size:.8rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between}
+.inp input[type=text]{font-family:var(--font-body)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled:hover{border-color:var(--line);color:var(--ink)}
+.badge{display:inline-block;min-width:1.5em;padding:0 6px;margin-left:5px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:.74rem;text-align:center;font-family:var(--font-num)}
+table.sum th,table.sum td{white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 15px;border-radius:8px;font-size:.88rem;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+.toast.bad{background:var(--bad);color:#fff}
+.field.full{grid-column:1/-1}
+.dlg{border:1px solid var(--line);border-radius:12px;padding:0;max-width:580px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.dlg::backdrop{background:rgba(10,20,30,.45)}
+.dlg-body{padding:20px 22px;display:grid;gap:10px}
+.dlg-body h2{margin:0}
+.scope{border:0;padding:0;margin:4px 0 0;display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:.92rem}
+.opt input{accent-color:var(--accent)}
+.opt small{color:var(--muted)}
+.opt select{grid-column:2;font:inherit;font-size:.88rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.sr{position:absolute;left:-9999px}
+td.ctr{text-align:center}
+tr.units th{font-weight:400;font-style:italic;color:var(--accent);text-transform:none}
+th.grp{text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+/* ---------- pipe volume app ---------- */
+.wrap{max-width:1500px}
+.layout{grid-template-columns:270px minmax(0,1fr)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.kpi .k{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kpi .v{font-family:var(--font-num);font-size:1.25rem;font-weight:600}
+.kpi .s{font-size:.78rem;color:var(--muted)}
+.kpi.main{background:var(--accent-soft);border-color:var(--accent)}
+.kpi.main .v{color:var(--accent)}
+.side-tot{display:grid;gap:6px;margin-top:6px}
+.side-tot div{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
+.side-tot b{font-family:var(--font-num)}
+.side-tot .big{border-top:1px solid var(--line);padding-top:6px;font-size:1rem}
+.side-tot .big b{color:var(--accent)}
+table.ed td{padding:3px 4px}
+table.ed th{padding:6px 4px;white-space:nowrap}
+table.ed td input,table.ed td select{width:100%;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ink);font:inherit;font-size:.86rem;padding:4px 5px}
+table.ed td input:hover,table.ed td select:hover{border-color:var(--line)}
+table.ed td input:focus,table.ed td select:focus{outline:0;border-color:var(--accent);background:var(--surface)}
+table.ed td input[type=number]{font-family:var(--font-num);text-align:right;max-width:none}
+table.ed td input.ov{background:var(--warn-bg);color:var(--warn);font-weight:600}
+table.ed td input.miss{background:var(--bad-bg)}
+table.ed td.calc{font-family:var(--font-num);text-align:right;white-space:nowrap;padding-right:8px}
+table.ed tr:hover td{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+table.ed tr.sel td{background:var(--accent-soft)}
+table.ed tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+table.ed{table-layout:fixed;min-width:1420px}
+#tEquip{min-width:1150px}
+table.ed .w-no{width:38px}table.ed .w-grp{width:170px}table.ed .w-desc{width:230px}table.ed .w-mat{width:135px}table.ed .w-dn{width:135px}table.ed .w-id{width:86px}table.ed .w-n{width:96px}table.ed .w-q{width:62px}table.ed .w-note{width:180px}table.ed .w-c{width:92px}table.ed .w-chk{width:84px}table.ed .w-tag{width:130px}table.ed .w-src{width:150px}table.ed .w-inc{width:70px}
+table.ed th{white-space:normal;line-height:1.2;vertical-align:bottom}
+table.ed td.no{color:var(--muted);font-family:var(--font-num);text-align:center;font-size:.8rem}
+.tbl-wrap.ed{max-height:calc(100vh - 290px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tbl-wrap.ed thead th{position:sticky;top:0;background:var(--surface);z-index:2;box-shadow:0 1px 0 var(--line)}
+.tbl-wrap.ed tfoot td{position:sticky;bottom:0;background:var(--surface);z-index:2}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.toolbar .sp{flex:1}
+.legendx{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin:8px 0 0}
+.legendx i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:150px 1fr 110px;gap:8px;align-items:center;font-size:.85rem}
+.bar .t{height:14px;border-radius:4px;background:var(--accent)}
+.bar .t.eq{background:var(--c-coil)}
+.bar span:last-child{font-family:var(--font-num);text-align:right}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:1100px){.cols2{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;align-content:start}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.grid4{grid-template-columns:1fr 1fr}}
+.res td:first-child{color:var(--muted)}
+.res td.v{font-family:var(--font-num);text-align:right;white-space:nowrap}
+.res tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+tr.gov td{background:var(--accent-soft)}
+.chk{display:flex;gap:6px;align-items:center;font-size:.86rem}
+.dlg.wide{max-width:900px}
+.imp-tbl{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.imp-tbl table{font-size:.8rem}
+.imp-tbl td,.imp-tbl th{padding:4px 6px;white-space:nowrap}
+textarea.paste{width:100%;min-height:120px;font-family:var(--font-num);font-size:.8rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
+.tag{display:inline-block;font-size:.72rem;padding:1px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.pbody h1{font-size:1.2rem}
+#printReport{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm 11mm 14mm}
+  html,body{background:#fff!important}
+  body>*:not(#printReport){display:none!important}
+  #printReport{display:block!important;color:#111;font:8.6pt/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.rp h1{font-size:14pt;margin:0 0 2px;font-weight:700}
+.rp h2{font-size:10.5pt;margin:12px 0 5px;font-weight:700;border-bottom:1.5px solid #1c5a85;padding-bottom:2px;color:#1c5a85}
+.rp .sub{color:#555;margin:0 0 8px}
+.rp table{width:100%;border-collapse:collapse;margin:0}
+.rp th,.rp td{border:0.6pt solid #b9c2ca;padding:2.5px 5px;vertical-align:top}
+.rp th{background:#e8eef3;font-weight:700;text-align:left;text-transform:none;letter-spacing:0;font-size:8pt;color:#222;white-space:nowrap}
+.rp td{font-size:8.4pt;color:#111}
+.rp .nw{white-space:nowrap}
+.rp .two>div>table{height:100%}
+.rp td.n,.rp th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp td.c,.rp th.c{text-align:center}
+.rp tr.tot td{font-weight:700;background:#f3f6f8}
+.rp tr.big td{font-weight:700;background:#dce9f3;font-size:9.5pt}
+.rp tr.gov td{background:#eaf3fa;font-weight:700}
+.rp thead{display:table-header-group}
+.rp tr{break-inside:avoid}
+.rp .keep{break-inside:avoid}
+.rp .pb{break-before:page}
+.rp .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.rp .meta td:first-child{color:#444;width:32%;white-space:nowrap}.rp .kv td:first-child{color:#333}
+.rp .warn{color:#9a5b00}.rp .bad{color:#b02a2a}.rp .okc{color:#2c7a3f}
+.rp .foot{margin-top:10px;color:#666;font-size:7.5pt}
+.rp .ov{background:#fff2cc}
+.rp ul{margin:0;padding-left:14px}
+.print-head{display:none;margin-bottom:8px}
+.pf-imp{border:0;background:none;cursor:pointer;padding:0 2px;font-size:.85rem}
+/* ---------- clean room app ---------- */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23}}
+.wrap{max-width:1640px}
+table.ed{min-width:0}table.ed.rooms{width:1630px}table.ed.dust{width:1142px}table.ed.srcs{width:1264px}table.ed.lib{table-layout:auto;max-width:820px}table.ed.chain{table-layout:auto;min-width:900px}
+table.ed th{text-transform:none;letter-spacing:0;font-size:.78rem}
+.tbl-wrap.ed{max-height:calc(100vh - 260px)}
+table.ed td input.own{font-weight:700}
+table.ed td input[type=checkbox]{width:auto;accent-color:var(--accent)}
+table.ed td input,table.ed td select{border-color:var(--line)}
+table.ed tr.off td{opacity:.5}table.ed tr.off td:first-child,table.ed tr.off td:last-child{opacity:1}
+td.b,td.calc.b{font-weight:600}.nw{white-space:nowrap}td.nw .btn{padding:3px 6px}
+.inl{display:flex;gap:4px;align-items:center;margin:1px 0}.inl .u{font-size:.76rem;color:var(--muted);white-space:nowrap}.inl .btn{padding:2px 6px}
+.empty{padding:18px!important;color:var(--muted);text-align:center}
+table.chain tr.sec td{background:var(--accent-soft);font-weight:700;padding:6px 8px}
+table.chain tr.tot td{border-top:2px solid var(--line);font-weight:700}
+table.chain td:first-child{padding-left:8px}
+.sysc{margin-bottom:4px}
+table.sum{width:100%}table.sum th{text-transform:none;letter-spacing:0;font-size:.78rem;vertical-align:bottom;white-space:normal;line-height:1.25}
+table.sum td,table.sum th{border:1px solid var(--line)}
+table.sum .n{text-align:right;font-variant-numeric:tabular-nums}table.sum td.n{font-family:var(--font-num);font-size:.83rem}
+table.sum .c{text-align:center}table.sum .badc{color:var(--bad);font-weight:700}table.sum tr.tot td{font-weight:700;background:var(--bg)}table.sum tr.big td{background:var(--accent-soft)}
+.mut{color:var(--muted)}
+section>h2{margin-bottom:8px}section>h3{margin-bottom:8px}
+.cols2.wide{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}@media(max-width:1250px){.cols2.wide{grid-template-columns:minmax(0,1fr)}}
+.chk select{border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;padding:6px 8px}
+svg.chart .g{stroke:var(--grid)}svg.chart .lim{stroke:var(--bad);stroke-width:1.5}svg.chart .now{stroke:var(--muted);stroke-dasharray:4 4}svg.chart .cx{stroke:var(--ink)}
+.chart-wrap{position:relative}.ctip{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:.8rem;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap}
+.sizes{display:grid;grid-template-columns:repeat(3,auto);gap:4px 10px;justify-content:start}
+#side{display:grid;gap:5px}#side>div{display:flex;justify-content:space-between;gap:6px;align-items:center}#side button{border:0;background:none;color:var(--accent);font:inherit;font-size:.85rem;text-align:left;cursor:pointer;padding:0;overflow-wrap:anywhere}
+#view{min-width:0}
+#printReport .check{display:block;border:.6pt solid #b9c2ca;padding:4px 6px;margin:5px 0;background:#fff;border-radius:0}#printReport .check>span{display:none}#printReport .check p{color:#111;font-size:8.4pt;margin:1px 0 0}
+#printReport .pill{padding:0;background:none;color:#111}#printReport .badc{color:#b02a2a}
+#printReport table.sum th,#printReport table.sum td{font-family:Arial,Helvetica,sans-serif;white-space:normal;font-size:8pt}
+@media print{@page{size:A4 landscape;margin:11mm}}
+a.btn{text-decoration:none}aside .btns:first-child{flex-wrap:nowrap;gap:6px}aside .btns:first-child .btn{padding:7px 9px;white-space:nowrap}
+.cols2 table.sum td:first-child{white-space:normal}
+@media print{#printReport{padding-right:2px}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.layout>main.panel{max-height:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">HVAC tools · Clean room</div>
+      <h1>Clean room dust &amp; air change check</h1>
+      <p class="lede">Dust released in the room, supply air filters and the present air change rate → particle concentration against the ISO 14644-1 class limit.</p>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <a class="btn" href="../">← Dew point tool</a>
+      <a class="btn" href="../ahu/">AHU tool</a>
+      <a class="btn" href="../bod/">BOD tool</a>
+      <a class="btn" href="../space-load/">Space load</a>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="panel" aria-label="Project">
+      <div class="btns">
+        <button class="btn" id="bNew" type="button">New</button>
+        <button class="btn" id="bOpen" type="button">Open</button>
+        <button class="btn primary" id="bSave" type="button">Save project</button>
+      </div>
+      <p class="note" id="hvfName" style="overflow-wrap:anywhere"></p>
+      <div class="field"><label for="mP">Project</label><div class="inp"><input id="mP" data-m="meta.project" type="text" autocomplete="off"></div></div>
+      <div class="field"><label for="mS">Subject</label><div class="inp"><input id="mS" data-m="meta.subject" type="text" autocomplete="off"></div></div>
+      <div class="grid2">
+        <div class="field"><label for="mB">Prepared by</label><div class="inp"><input id="mB" data-m="meta.by" type="text" autocomplete="off"></div></div>
+        <div class="field"><label for="mD">Date</label><div class="inp"><input id="mD" data-m="meta.date" type="text" autocomplete="off"></div></div>
+      </div>
+      <h2>Check settings</h2>
+      <div class="field"><label>Particle sizes to check, µm</label><div class="sizes" role="group" aria-label="Particle sizes to check">
+        <label class="chk"><input type="checkbox" data-size="0.1">0.1</label><label class="chk"><input type="checkbox" data-size="0.2">0.2</label><label class="chk"><input type="checkbox" data-size="0.3">0.3</label><label class="chk"><input type="checkbox" data-size="0.5">0.5</label><label class="chk"><input type="checkbox" data-size="1">1</label><label class="chk"><input type="checkbox" data-size="5">5</label></div></div>
+      <div class="field"><label for="sE">Class limits</label><div class="inp"><select id="sE" data-m="set.ed"><option value="2015">ISO 14644-1:2015</option><option value="1999">ISO 14644-1:1999</option></select></div></div>
+      <div class="grid2">
+        <div class="field"><label for="sP">Target, % of limit</label><div class="inp"><input id="sP" data-m="set.pct" type="number" step="any" min="1" max="100"></div></div>
+        <div class="field"><label for="sB">Size slope b</label><div class="inp"><input id="sB" data-m="set.b" type="number" step="any"></div></div>
+      </div>
+      <div class="field"><label for="sU">Show concentrations in</label><div class="inp"><select id="sU" data-m="set.unit"><option value="m3">particles/m³</option><option value="ft3">particles/ft³</option></select></div></div>
+      <label class="chk"><input type="checkbox" data-m="set.settle">Include dust settling on the floor</label>
+      <h2>Rooms</h2>
+      <div id="side"></div>
+      <div class="btns"><button class="btn ghost" id="bSample" type="button">Load sample data</button></div>
+    </aside>
+    <main class="panel">
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button class="tab" role="tab" data-view="rooms" aria-selected="true">1 · Rooms &amp; air change<span class="badge" id="cRooms">0</span></button>
+        <button class="tab" role="tab" data-view="dust" aria-selected="false">2 · Coal dust<span class="badge" id="cDust">0</span></button>
+        <button class="tab" role="tab" data-view="src" aria-selected="false">3 · People &amp; other<span class="badge" id="cSrc">0</span></button>
+        <button class="tab" role="tab" data-view="filt" aria-selected="false">4 · Supply air filters</button>
+        <button class="tab" role="tab" data-view="sum" aria-selected="false">5 · Summary</button>
+        <button class="tab" role="tab" data-view="room" aria-selected="false">6 · Room detail</button>
+        <button class="tab" role="tab" data-view="data" aria-selected="false">Data</button>
+        <button class="tab" role="tab" data-view="method" aria-selected="false">Method</button>
+      </nav>
+      <div id="view" style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)"></div>
+    </main>
+  </div>
+</div>
+<div id="printReport"></div>
+<div class="toast" id="toast" role="status"></div>
+<dialog class="dlg" id="dlg"><form method="dialog" class="dlg-body" id="dlgBody"></form></dialog>
+<script id="hvf">
+/* ---------- HVF · project files of the HVAC tools: Save dialog with revision, and links to the saved files of the other tools ----------
+   The same block is used in every tool. A link keeps a copy of the data of the chosen file, its name, revision and save time;
+   it changes only when the user chooses another file or presses Update. */
+window.HVF=(()=>{
+  const SRC={
+    dew:{n:"App 1 · Dew point & supply air",app:"hvac-dewpoint",ext:".dewpoint.json",key:"hvac-dewpoint-summary-v1"},
+    chw:{n:"App 2 · Chilled water temperature",app:"hvac-chw",ext:".chw.json",key:"hvac-chw-summary-v1"},
+    ahu:{n:"App 3 · AHU",app:"hvac-ahu",ext:".ahu.json",key:"hvac-ahu-summary-v1"},
+    fresh:{n:"App 8 · Fresh air",app:"hvac-fresh-air",ext:".fresh-air.json",key:"hvac-fresh-air-rooms-v1",key2:"hvac-fresh-air-v1"},
+    sl:{n:"App 9 · Space load",app:"hvac-spaceload",ext:".spaceload.json",key:"hvac-spaceload-v1"}};
+  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const when=s=>{ const d=new Date(s); return s&&!isNaN(d)?d.toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"date unknown"; };
+  const rv=r=>r!=null&&r!==""?"Rev "+r:"no revision";
+  const hash=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(16); };
+  const J=s=>{ try{ return JSON.parse(s); }catch(e){ return null; } };
+  const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; };
+  /* browser database: linked data and file handles (localStorage is too small for them) */
+  let db=null; const KV={
+    open:()=>new Promise((ok,no)=>{ const r=indexedDB.open("hvac-files",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>{ db=r.result; ok(); }; r.onerror=()=>no(r.error); }),
+    get:k=>new Promise(ok=>{ if(!db) return ok(); const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(); }),
+    put:(k,v)=>new Promise(ok=>{ if(!db) return ok(false); try{ const t=db.transaction("kv","readwrite"), s=t.objectStore("kv"); if(v==null) s.delete(k); else s.put(v,k); t.oncomplete=()=>ok(true); t.onerror=t.onabort=()=>ok(false); }catch(e){ ok(false); } })};
+  let APP="", LIST=[], L={}, H={}, NEWER={}, lastH=null, readyOk; const ready=new Promise(ok=>{ readyOk=ok; });
+  const emit=src=>{ paint(); window.dispatchEvent(new CustomEvent("hvf",{detail:{src}})); };
+
+  async function init(app,list){ APP=app; LIST=list||[]; const t=setTimeout(()=>readyOk(),2500);
+    try{ await KV.open(); lastH=await KV.get("last|"+APP)||null; for(const s of LIST){ const x=await KV.get(`link|${APP}|${s}`); if(x) L[s]=x; const h=await KV.get(`h|${APP}|${s}`); if(h) H[s]=h; } }catch(e){ console.error(e); }
+    clearTimeout(t); readyOk(); if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",head); else head();
+    window.addEventListener("focus",()=>{ paint(); LIST.forEach(s=>check(s,false)); }); }
+
+  /* ---- reading a file of another tool ---- */
+  function parse(src,txt,fname,mod){ const D=SRC[src], d=J(txt); if(!d) throw new Error("This file could not be read as a project file.");
+    const fi=d.fileInfo||{}, m={file:fname,mod:mod||0,name:d.name||fi.name||"",rev:d.rev!=null?d.rev:fi.rev,note:d.note||fi.note||"",saved:d.saved||fi.saved||d.savedAt||(mod?new Date(mod).toISOString():""),v:{},warn:""};
+    if(src==="fresh"&&d.schema==="hvac-fresh-air"){ const p=Object.assign({},d); delete p.fileInfo; delete p.published; m.name=m.name||d.title||""; if(m.rev==null) m.rev=d.revision;
+        m.v[D.key2]=JSON.stringify(p); if(d.published) m.v[D.key]=JSON.stringify(d.published); else m.warn="This file was saved by an earlier version: it has the rooms but not the design outdoor airflow. Open it in App 8 and press Save project."; }
+    else if(src==="sl"&&d.schema==="hvac-spaceload"){ m.name=m.name||(d.source||{}).project||""; m.v[D.key]=JSON.stringify(Object.assign(d,{fileInfo:undefined})); }
+    else if(d.app===D.app&&d.data){ const x=d.data[D.key]; if(!x) throw new Error(src==="sl"?"This App 9 file was saved by an earlier version and does not hold the room loads. Open it in App 9 and press Save project, or use “Export loads (.json)”.":`${fname} has no saved rows. Add the results to the summary in ${D.n}, then save the project.`); m.v[D.key]=x; }
+    else { const o=Object.values(SRC).find(q=>q.app===(d.app||d.schema)); throw new Error(`${fname} is ${o?"a file of "+o.n:"not a file that this link can read"}. Choose a ${D.ext} file of ${D.n}.`); }
+    const V=J(m.v[D.key]||"null"), P=J(m.v[D.key2]||"null"); m.n=Array.isArray(V)?`${V.length} row${V.length===1?"":"s"}`:V&&V.rooms?`${V.rooms.length} rooms`:P&&P.rooms?`${P.rooms.length} rooms`:""; m.id=hash(JSON.stringify(m.v)); return m; }
+  const strip=r=>{ const x=Object.assign({},r); delete x.v; return x; };
+  async function setLink(src,rec,h){ if(rec) rec.at=new Date().toISOString(); if(rec) L[src]=rec; else delete L[src]; delete NEWER[src]; if(h) H[src]=h; else delete H[src];
+    const ok=await KV.put(`link|${APP}|${src}`,rec); await KV.put(`h|${APP}|${src}`,h||null); if(!ok&&rec&&rec.file) say("The browser database is not available: this link is lost when the page is closed."); emit(src); }
+  const pickIn=()=>new Promise(ok=>{ const i=document.createElement("input"); i.type="file"; i.accept=".json,application/json"; i.onchange=()=>ok({f:i.files[0]||null}); i.oncancel=()=>ok({f:null}); i.click(); });
+  async function pick(h0){ if(!window.showOpenFilePicker) return pickIn(); const o={id:"hvac-tools",types:[{description:"HVAC tools project",accept:{"application/json":[".json"]}}]}; if(h0) o.startIn=h0;
+    try{ const [h]=await window.showOpenFilePicker(o); return {h,f:await h.getFile()}; }catch(e){ if(e&&e.name==="AbortError") return {f:null}; return pickIn(); } }
+  async function choose(src){ const {f,h}=await pick(H[src]||lastH); if(!f) return false;
+    try{ const m=parse(src,await f.text(),f.name,f.lastModified); await setLink(src,m,h); say(`Linked ${f.name} · ${rv(m.rev)}`); if(m.warn) alert(m.warn); return true; }catch(e){ alert(e.message||e); return false; } }
+  /* has the linked file been saved again? (ask = the user pressed the button, so the browser may ask for permission) */
+  async function check(src,ask){ const r=L[src], h=H[src]; if(!r||!r.file) return; if(!h){ if(ask) choose(src); return; }
+    try{ let p=h.queryPermission?await h.queryPermission({mode:"read"}):"granted"; if(p!=="granted"&&ask) p=await h.requestPermission({mode:"read"}); if(p!=="granted"){ if(ask) say("The browser did not allow reading the file. Use Choose file."); return; }
+      const f=await h.getFile(); if(f.lastModified===r.mod){ if(ask) say(`${r.file} has not changed since it was linked`); return; }
+      if(NEWER[src]&&NEWER[src].mod===f.lastModified) return; const m=parse(src,await f.text(),f.name,f.lastModified);
+      if(m.id===r.id&&String(m.rev)===String(r.rev)){ r.mod=m.mod; r.saved=m.saved; await KV.put(`link|${APP}|${src}`,r); paint(); if(ask) say(`${r.file}: saved again, the linked data are the same`); return; }
+      NEWER[src]=m; paint(); if(ask) say(`${r.file} has newer data (${rv(m.rev)})`); }
+    catch(e){ if(ask) alert(e&&e.name==="NotFoundError"?`${r.file} is no longer in that folder. Choose the file again.`:(e&&e.message||e)); } }
+
+  /* ---- what the tools use ---- */
+  const srcOf=k=>Object.keys(SRC).find(s=>SRC[s].key===k||SRC[s].key2===k);
+  const mode=s=>!L[s]?"":L[s].file?"file":"live";
+  function get(k){ const s=srcOf(k); if(s&&LIST.includes(s)&&mode(s)==="file") return L[s].v[k]||null; return ls(k); }
+  /* the other tool has since saved the same project under another file name (its next revision) */
+  const later=s=>{ const r=L[s], m=r&&r.file?J(ls("hvac-filemeta|"+SRC[s].app)||"null"):null; return m&&m.file&&m.file!==r.file&&m.name===r.name&&new Date(m.saved)>new Date(r.saved)?m:null; }, isNew=s=>!!(NEWER[s]||later(s));
+  const label=s=>mode(s)==="file"?`${L[s].file} · ${rv(L[s].rev)} · saved ${when(L[s].saved)}`:"browser data, no file";
+  function barIn(s){ const r=L[s], m=mode(s), N=NEWER[s], T=N?null:later(s), b=(a,t,c,ti)=>`<button type="button" class="hvf-b${c?" "+c:""}" data-hvf="${a}" data-s="${s}"${ti?` title="${esc(ti)}"`:""}>${t}</button>`;
+    return `<div class="hvf-t"><b>${esc(SRC[s].n)}</b>${m==="file"?`<span class="hvf-f">${esc(r.file)}</span><span class="hvf-r">${esc(rv(r.rev))}</span><span>saved ${esc(when(r.saved))}${r.n?" · "+esc(r.n):""}${r.at?" · linked "+esc(when(r.at)):""}</span>${r.note?`<span>“${esc(r.note)}”</span>`:""}`:m==="live"?`<span class="hvf-w">Browser data — no file, no revision</span>`:`<span class="hvf-w">No file linked</span>`}</div>
+      ${N?`<div class="hvf-n">The file now has <b>${esc(rv(N.rev))}</b>, saved ${esc(when(N.saved))}${N.note?` — “${esc(N.note)}”`:""}. ${b("upd","Update to this version","pri")}</div>`:""}
+      ${T?`<div class="hvf-n">A later file of this project was saved: <b>${esc(T.file)}</b> · ${esc(rv(T.rev))} · ${esc(when(T.saved))}${T.note?` — “${esc(T.note)}”`:""}. Choose it below to use it.</div>`:""}
+      <div class="hvf-a">${b("pick",m==="file"?"Choose another file…":"Choose file…",m==="file"?"":"pri",`Pick a saved ${SRC[s].ext} project file`)}${m==="file"?b("chk","Check for a newer version"):""}${m==="live"?b("live","Read browser data again"):b("live","Use browser data","",`Take what ${SRC[s].n} holds in this browser now, without file or revision`)}</div>`; }
+  const bar=s=>`<div class="hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}" data-hvfbar="${s}">${barIn(s)}</div>`;
+  function paint(){ document.querySelectorAll("[data-hvfbar]").forEach(e=>{ const s=e.dataset.hvfbar; e.className=`hvf-bar ${mode(s)||"none"}${isNew(s)?" new":""}`; e.innerHTML=barIn(s); });
+    const b=document.getElementById("hvfBtn"); if(b){ const n=LIST.filter(s=>mode(s)==="file").length, w=LIST.some(isNew); b.textContent=`Linked files ${n}/${LIST.length}${w?" · newer version":""}`; b.classList.toggle("hvf-new",w); } }
+  let sayT=0; function say(t){ let e=document.getElementById("hvfSay"); if(!e){ e=document.createElement("div"); e.id="hvfSay"; e.setAttribute("role","status"); e.setAttribute("popover","manual"); document.body.appendChild(e); } e.textContent=t; try{ e.hidePopover(); }catch(_){} try{ e.showPopover(); }catch(_){} e.classList.add("on"); clearTimeout(sayT); sayT=setTimeout(()=>{ e.classList.remove("on"); try{ e.hidePopover(); }catch(_){} },3600); }
+  function dlg(html){ css(); const d=document.createElement("dialog"); d.className="hvf-d"; d.innerHTML=html; document.body.appendChild(d); d.addEventListener("close",()=>d.remove()); d.showModal(); return d; }
+  function panel(){ const d=dlg(`<h2>Linked files</h2><p>Data taken from the other tools comes from the saved project files below. It changes only when you choose another file or press Update.</p>${LIST.map(bar).join("")}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Close</button></div>`); d.querySelector("[data-x]").onclick=()=>d.close(); }
+  /* before a link or import: a source must have been chosen */
+  function need(s){ if(mode(s)) return Promise.resolve(true); return new Promise(ok=>{ const d=dlg(`<h2>Choose the file to link</h2><p>Choose the saved project of ${esc(SRC[s].n)}, so the revision used here is known.</p>${bar(s)}<div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button></div>`);
+      const f=e=>{ if(e.detail.src===s&&mode(s)){ d.close(); } }; window.addEventListener("hvf",f); d.querySelector("[data-x]").onclick=()=>d.close(); d.addEventListener("close",()=>{ window.removeEventListener("hvf",f); ok(!!mode(s)); }); }); }
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-hvf]"); if(!b) return; e.preventDefault(); const s=b.dataset.s, a=b.dataset.hvf;
+    if(a==="pick") choose(s); else if(a==="chk") check(s,true); else if(a==="live") setLink(s,{live:1}); else if(a==="upd"&&NEWER[s]) setLink(s,NEWER[s],H[s]); });
+
+  /* ---- Save dialog: name, revision, note, then the dialog of the computer to choose the folder ---- */
+  const MK=()=>"hvac-filemeta|"+APP, meta=()=>J(ls(MK())||"null")||{}, setMeta=m=>ls(MK(),m?JSON.stringify(m):null);
+  const safe=(s,d)=>String(s||"").replace(/[\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,90)||d;
+  const nextRev=r=>{ r=String(r==null?"":r).trim(); if(r==="") return "0"; const m=r.match(/^(.*?)(\d+)$/); if(m) return m[1]+String(+m[2]+1).padStart(m[2].length,"0"); return /[A-Ya-y]$/.test(r)?r.slice(0,-1)+String.fromCharCode(r.charCodeAt(r.length-1)+1):r+"1"; };
+  function save(o){ // o:{def,ext,title,name,rev,build(info)->text,done(info)}
+    const M=meta(), rev0=o.rev!=null&&o.rev!==""?o.rev:M.rev!=null?M.rev:"0", name0=o.name||M.name||o.def;
+    const d=dlg(`<form><h2>Save project</h2><label>Project name<input name="n" value="${esc(name0)}" autocomplete="off"></label>
+      <div class="hvf-2"><label>Revision<span class="hvf-i"><input name="r" value="${esc(rev0)}" autocomplete="off"><button type="button" class="hvf-b" data-nx>Next revision</button></span></label><label>What changed (optional)<input name="t" value="" autocomplete="off"></label></div>
+      <p>File name: <b data-fn></b>${M.file?`<br>Last saved: ${esc(M.file)} · ${esc(rv(M.rev))} · ${esc(when(M.saved))}`:""}</p>
+      <div class="hvf-a end"><button type="button" class="hvf-b" data-x>Cancel</button><button type="submit" class="hvf-b pri">Choose folder and save…</button></div></form>`), F=d.querySelector("form"), fn=()=>safe(F.n.value,o.def)+(F.r.value.trim()?"_Rev"+safe(F.r.value,""):"")+o.ext;
+    const up=()=>{ d.querySelector("[data-fn]").textContent=fn(); }; up(); F.addEventListener("input",up); d.querySelector("[data-nx]").onclick=()=>{ F.r.value=nextRev(F.r.value); up(); }; d.querySelector("[data-x]").onclick=()=>d.close(); F.n.focus();
+    F.addEventListener("submit",async e=>{ e.preventDefault(); const info={name:F.n.value.trim()||o.def,rev:F.r.value.trim(),note:F.t.value.trim(),saved:new Date().toISOString()};
+      const fin=(file,where)=>{ info.file=file; setMeta(info); d.close(); showName(); if(o.done) o.done(info); say(`Saved ${file}${where||""}`); };
+      if(window.showSaveFilePicker){ let h=null; const q={id:"hvac-tools",suggestedName:fn(),types:[{description:o.title+" project",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH;
+        try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; if(q.startIn){ delete q.startIn; try{ h=await window.showSaveFilePicker(q); }catch(y){ if(y&&y.name==="AbortError") return; } } }
+        if(h){ try{ const t=await o.build(info), w=await h.createWritable(); await w.write(t); await w.close(); lastH=h; KV.put("last|"+APP,h); fin(h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)+"\nIs it open in another program, or is the folder read-only?"); } return; } }
+      const url=URL.createObjectURL(new Blob([await o.build(info)],{type:"application/json"})), a=document.createElement("a"); a.href=url; a.download=fn(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); fin(fn()," to the download folder (this browser has no dialog to choose a folder; Chrome and Edge do)"); }); }
+  /* Open: returns {doc,name}; keeps the file name, revision and links that came with it */
+  async function open(){ const {f,h}=await pick(lastH); if(!f) return null; const doc=J(await f.text()); if(!doc){ alert("This file is not a project file (.json could not be read)."); return null; } return {doc,name:f.name,mod:f.lastModified,h}; }
+  async function opened(x){ const d=x.doc, i=d.fileInfo||d; setMeta({name:i.name||x.name.replace(/(\.[a-z-]+)?\.json$/i,"").replace(/_Rev[^_]*$/,""),rev:i.rev!=null?i.rev:"",note:i.note||"",saved:i.saved||(x.mod?new Date(x.mod).toISOString():""),file:x.name}); if(x.h){ lastH=x.h; await KV.put("last|"+APP,x.h); } showName();
+    for(const s of LIST){ const r=d.links&&d.links[s], same=r&&L[s]&&L[s].file===r.file&&L[s].id===r.id; if(!same){ await KV.put(`h|${APP}|${s}`,null); delete H[s]; } if(r) L[s]=r; else delete L[s]; await KV.put(`link|${APP}|${s}`,r||null); } }
+  async function cleared(){ setMeta(null); for(const s of LIST){ delete L[s]; await KV.put(`link|${APP}|${s}`,null); await KV.put(`h|${APP}|${s}`,null); } showName(); }
+  /* any other data file: only the dialog to choose the folder */
+  async function write(name,text,title){ if(window.showSaveFilePicker){ const q={id:"hvac-tools",suggestedName:name,types:[{description:title||"Data",accept:{"application/json":[".json"]}}]}; if(lastH) q.startIn=lastH; let h=null; try{ h=await window.showSaveFilePicker(q); }catch(x){ if(x&&x.name==="AbortError") return; }
+      if(h){ try{ const w=await h.createWritable(); await w.write(text); await w.close(); say("Saved "+h.name); }catch(x){ alert("The file could not be written: "+(x&&x.message||x)); } return; } }
+    const u=URL.createObjectURL(new Blob([text],{type:"application/json"})), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+  const links=()=>{ const o={}; LIST.forEach(s=>{ if(L[s]) o[s]=L[s]; }); return o; };
+  function showName(){ const M=meta(); ["projName","hvfName"].forEach(id=>{ const e=document.getElementById(id); if(e){ e.textContent=M.file?`${M.file} · ${rv(M.rev)} · saved ${when(M.saved)}`:M.name?`Project: ${M.name}`:"Project: not saved yet"; e.title=M.file?e.textContent+(M.note?" — "+M.note:""):"Save project writes everything to a .json file"; } }); }
+  function head(){ css(); showName(); if(!LIST.length||document.getElementById("hvfBtn")) return; const a=document.getElementById("projSave"); if(!a) return; const b=document.createElement("button"); b.type="button"; b.id="hvfBtn"; b.className=a.className; b.title="Saved files of the other tools used here, with their revision"; b.onclick=panel; a.after(b); paint(); }
+
+  /* ---- New / Open / Save of the tools that keep their data under one prefix in this browser ---- */
+  function project(P){ const keys=()=>{ const k=[]; try{ for(let i=0;i<localStorage.length;i++){ const x=localStorage.key(i); if(x&&x.startsWith(P.prefix)) k.push(x); } }catch(e){} return k; }, $=id=>document.getElementById(id), PN=P.prefix+"project-name";
+    const ST=P.store||{read:()=>{ const d={}; keys().forEach(k=>{ d[k]=ls(k); }); return d; },clear:async()=>keys().forEach(k=>ls(k,null)),write:async d=>{ for(const k in d) localStorage.setItem(k,d[k]); }};
+    if(!ls(MK())&&ls(PN)) setMeta({name:ls(PN),rev:P.rev?P.rev():""});
+    const flush=async()=>{ try{ if(P.flush) await P.flush(); }catch(e){ console.error(e); } };
+    $("projSave").addEventListener("click",()=>{ save({def:P.def,ext:P.ext,title:P.title,name:P.name&&P.name()||ls(PN)||"",rev:P.rev?P.rev():null,
+      build:async i=>{ if(P.setRev) P.setRev(i.rev); ls(PN,i.name); await flush(); const data=ST.read(); data[PN]=i.name; if(P.extra) Object.assign(data,P.extra()); return JSON.stringify({app:P.app,format:1,name:i.name,rev:i.rev,note:i.note,saved:i.saved,links:LIST.length?links():undefined,data},null,1); },done:P.done}); });
+    $("projOpen").addEventListener("click",async()=>{ const x=await open(); if(!x) return; const doc=x.doc;
+      if(!doc.data||typeof doc.data!=="object"){ alert("This file is not a project file of these tools."); return; }
+      if(doc.app!==P.app&&!confirm(`This file was saved by another tool (“${doc.app||"unknown"}”), not the ${P.title}. Open it anyway?`)) return;
+      if(!confirm(`Open project “${doc.name||x.name}”${doc.rev!=null&&doc.rev!==""?" Rev "+doc.rev:""}? The ${P.title} data in this browser is replaced (save the current project first if needed).`)) return;
+      window.__projLoading=true;
+      try{ await ST.clear(); const d={}; Object.keys(doc.data).forEach(k=>{ if(k.startsWith(P.prefix)&&typeof doc.data[k]==="string") d[k]=doc.data[k]; }); await ST.write(d); if(doc.name) ls(PN,doc.name); await opened(x); }
+      catch(e){ alert("The browser storage is full: the project could not be opened completely."); }
+      location.reload(); });
+    $("projNew").addEventListener("click",async()=>{ if(!confirm(`Start a new project? All ${P.title} data in this browser (${P.what}) is cleared. Save the current project first if you need it.`)) return;
+      window.__projLoading=true; try{ await ST.clear(); await cleared(); }catch(e){} location.reload(); });
+    showName(); }
+
+  function css(){ if(document.getElementById("hvfCss")) return; const s=document.createElement("style"); s.id="hvfCss"; s.textContent=`
+.hvf-d{border:1px solid var(--line,#d3dce3);border-radius:12px;padding:20px 22px;max-width:680px;width:calc(100% - 32px);background:var(--surface,#fff);color:var(--ink,#13212c);box-shadow:0 20px 60px rgba(0,0,0,.25);font-size:14px;line-height:1.45}
+.hvf-d::backdrop{background:rgba(10,20,30,.45)}.hvf-d h2{margin:0 0 8px;font-size:18px}.hvf-d p{margin:0 0 12px;color:var(--muted,#5a6a77);font-size:13px;overflow-wrap:anywhere}.hvf-d p b{color:var(--ink,#13212c)}
+.hvf-d form{display:block;margin:0}.hvf-d label{display:block;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--ink,#13212c)}.hvf-d label input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;border:1px solid var(--line,#c5d0d8);border-radius:7px;font:inherit;font-weight:400;background:var(--surface,#fff);color:inherit}
+.hvf-2{display:grid;grid-template-columns:260px 1fr;gap:12px}.hvf-i{display:flex;gap:6px;margin-top:4px}.hvf-d .hvf-i input{margin:0;min-width:0}@media(max-width:560px){.hvf-2{grid-template-columns:1fr;gap:0}}
+.hvf-b{appearance:none;border:1px solid var(--line,#c5d0d8);background:var(--surface,#fff);color:var(--ink,#13212c);font:inherit;font-weight:600;font-size:13px;padding:6px 11px;border-radius:7px;cursor:pointer;white-space:nowrap;height:auto;width:auto;margin:0}.hvf-b:hover{border-color:var(--accent,#1c5a85);color:var(--accent,#1c5a85)}.hvf-b.pri{background:var(--accent,#1c5a85);border-color:var(--accent,#1c5a85);color:var(--surface,#fff)}
+.hvf-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hvf-a.end{justify-content:flex-end;margin-top:14px}
+.hvf-bar{border:1px solid var(--line,#d3dce3);border-radius:9px;padding:10px 12px;margin:0 0 10px;font-size:13px;background:var(--surface,#fff);color:var(--ink,#13212c);text-align:left}.hvf-bar.none,.hvf-bar.live{background:var(--warn-bg,#fcefd8);border-color:transparent}.hvf-bar.new{border-color:var(--warn,#9a5c00)}
+.hvf-t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.hvf-f{font-weight:600;overflow-wrap:anywhere}.hvf-r{font-weight:700;color:var(--accent,#1c5a85)}.hvf-w{color:var(--warn,#9a5c00);font-weight:600}.hvf-n{margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--warn-bg,#fcefd8);color:var(--warn,#9a5c00)}
+.hvf-new{border-color:var(--warn,#9a5c00)!important;color:var(--warn,#9a5c00)!important}
+#hvfSay{position:fixed;inset:14px auto auto 50%;transform:translateX(-50%);margin:0;border:0;background:#13212c;color:#fff;padding:10px 16px;border-radius:9px;font:600 14px/1.4 system-ui,sans-serif;max-width:min(560px,90vw);opacity:0;pointer-events:none;z-index:9999}#hvfSay.on{opacity:1}`; document.head.appendChild(s); }
+  return {init,ready,get,write,mode,label,bar,need,panel,choose,save,open,opened,cleared,links,project,parse,showName,meta,rec:s=>L[s]||null,when,get list(){ return LIST; }};
+})();
+HVF.init("hvac-cleanroom",[]);
+</script>
+<script>
+(function(){
+'use strict';
+/* ====================== Helpers ====================== */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{if(v===''||v==null)return NaN;if(typeof v==='number')return v;const x=parseFloat(String(v).replace(/\s/g,'').replace(/,/g,'.'));return x;};
+const n0=v=>{const x=num(v);return isFinite(x)?x:0;};
+const ok=v=>typeof v==='number'&&isFinite(v);
+const f=(x,d=0)=>ok(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+/* particle numbers: whole numbers, two decimals only below 10 */
+const fp=x=>!ok(x)?'–':x===0?'0':Math.abs(x)<0.005?x.toExponential(1):Math.abs(x)<10?f(x,2):f(x,0);
+const fs=(x,k=3)=>!ok(x)?'–':x===0?'0':(Math.abs(x)>=1e6||Math.abs(x)<1e-3)?x.toExponential(k-1).replace('e+','e'):x.toLocaleString('en-US',{maximumSignificantDigits:k});
+const sig3=x=>x>0?+x.toPrecision(3):0;
+const uid=()=>Math.random().toString(36).slice(2,9);
+let tT;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast on'+(bad?' bad':'');clearTimeout(tT);tT=setTimeout(()=>t.className='toast',3200);}
+function dialog(html,onOk){const d=$('#dlg');$('#dlgBody').innerHTML=html;d.showModal();const o=$('#dlgBody [data-ok]');if(o)o.onclick=e=>{e.preventDefault();if(!onOk||onOk(d)!==false)d.close();};const c=$('#dlgBody [data-cancel]');if(c)c.onclick=e=>{e.preventDefault();d.close();};}
+
+/* ====================== Reference data ====================== */
+const SIZES=[0.1,0.2,0.3,0.5,1,5],FT3=35.3147;
+/* maximum particles/m³ at and above each size; null = no limit given in that edition */
+const LIM={
+ '2015':{1:[10,null,null,null,null,null],2:[100,24,10,null,null,null],3:[1000,237,102,35,null,null],4:[10000,2370,1020,352,83,null],5:[100000,23700,10200,3520,832,null],6:[1e6,237000,102000,35200,8320,293],7:[null,null,null,352000,83200,2930],8:[null,null,null,3520000,832000,29300],9:[null,null,null,35200000,8320000,293000]},
+ '1999':{1:[10,2,null,null,null,null],2:[100,24,10,4,null,null],3:[1000,237,102,35,8,null],4:[10000,2370,1020,352,83,null],5:[100000,23700,10200,3520,832,29],6:[1e6,237000,102000,35200,8320,293],7:[null,null,null,352000,83200,2930],8:[null,null,null,3520000,832000,29300],9:[null,null,null,35200000,8320000,293000]}};
+const FED={3:'Class 1',4:'Class 10',5:'Class 100',6:'Class 1,000',7:'Class 10,000',8:'Class 100,000',9:'Room air'};
+const isoEq=(N,D)=>Math.pow(10,N)*Math.pow(0.1/D,2.08);
+/* ISO 14644-4:2001 Table B.2 (ACH for a 3.0 m high room, velocity for unidirectional flow) and ASHRAE Applications 2023 Ch.19 Table 4 (velocity, high bay) */
+const B2A={6:[70,160],7:[30,70],8:[10,20]},B2V={2:[.3,.5],3:[.3,.5],4:[.3,.5],5:[.2,.5]},T4V={2:[.43,.5],3:[.35,.43],4:[.3,.35],5:[.23,.28],6:[.12,.18],7:[.04,.08],8:[.02,.03],9:[.01,.015]};
+const DUSTS=[['Coal dust',1200],['Silica dust',2634],['Other dust',1000]];
+const PEOPLE=[['Person – standing or sitting, no movement',100000],['Person – light head, hand and forearm movement',500000],['Person – average body and arm movement',1000000],['Person – changing position, sitting to standing',2500000],['Person – slow walking',5000000],['Person – average walking',7500000],['Equipment / process (enter the rate)','']];
+const FLIB=[
+ ['0','No filter','–',0],['1','EU1 / G1','< 65 % by weight',0],['2','EU2 / G2','65–80 % by weight',0],['3','EU3 / G3','80–90 % by weight',0],['4','EU4 / G4','90–95 % by weight',0],
+ ['5','EU5 / F5','40–60 % dust spot',.4],['6','EU6 / F6','60–80 % dust spot',.55],['7','EU7 / F7','80–90 % dust spot',.65],['8','EU8 / F8','90–95 % dust spot',.75],['9','EU9 / F9','> 95 % dust spot',.85],
+ ['10','EU10 / H10','80–90 % DOP',.95],['11','EU11 / H11','90–99 % DOP',.97],['12','EU12 / H12','99–99.9 % DOP',.98],['13','EU13 / H13','99.9–99.99 % DOP',.9997],['14','EU14 / H14','99.99–99.999 % DOP',.99995],['15','EU15 / H15','99.999–99.9999 % DOP',.999995],
+ ['I15','ISO 15 E','ISO 29463, MPPS',.95],['I20','ISO 20 E','ISO 29463, MPPS',.99],['I25','ISO 25 E','ISO 29463, MPPS',.995],['I30','ISO 30 E','ISO 29463, MPPS',.999],['I35','ISO 35 H','ISO 29463, MPPS',.9995],['I40','ISO 40 H','ISO 29463, MPPS',.9999],['I45','ISO 45 H','ISO 29463, MPPS',.99995],['I50','ISO 50 U','ISO 29463, MPPS',.99999],['I55','ISO 55 U','ISO 29463, MPPS',.999995],['I60','ISO 60 U','ISO 29463, MPPS',.999999]];
+const lib0=()=>FLIB.map(([id,name,test,e])=>({id,name,test,e05:e*100,e5:e*100}));
+
+/* ====================== Project ====================== */
+const sys0=(o)=>Object.assign({id:uid(),name:'AHU-01',freshBy:'pct',fresh:20,out05:35000000,out5:'',fa1:'4',fa2:'9',fa3:'0',faFan:0,leak:0.1,rc1:'4',rc2:'9',rcFan:353000,rc3:'13',ceil:'0',retMode:'calc',ret05:'',ret5:''},o);
+const room0=(o)=>Object.assign({id:uid(),no:'',name:'',area:'',h:'',by:'ach',ach:'',q:'',iso:8,flow:'N',sys:'',eps:1,qi:0,adj:'9',exh:0,note:''},o);
+const dust0=(o)=>Object.assign({id:uid(),on:true,room:'',dust:'Coal dust',rho:1200,d:5,basis:'conc',val:'',refQ:'',qty:1,cap:0,sf:1,note:''},o);
+const src0=(o)=>Object.assign({id:uid(),on:true,room:'',kind:PEOPLE[2][0],qty:1,rate:1000000,size:0.3,use:100,note:''},o);
+const blank=()=>{const s=sys0({id:'s1'});return {schema:'hvac-cleanroom',v:1,meta:{project:'',by:'',date:'',subject:''},set:{sizes:[0.5,5],ed:'2015',pct:100,b:2.08,settle:false,unit:'m3'},rooms:[],dusts:[],srcs:[],systems:[s],lib:lib0(),pick:''};};
+/* sample = the numbers of the dust workbook (part m³) with assumed room sizes */
+function sample(){const S=blank();S.meta.subject='Sample data';S.systems=[sys0({id:'s1',name:'AHU-01',freshBy:'q',fresh:20691.36,fa1:'0',fa2:'0',fa3:'0'}),sys0({id:'s2',name:'AHU-02',fresh:20,rc3:'14'})];
+ S.rooms=[room0({id:'r1',no:'R-01',name:'High-bay production (sample)',area:1200,h:24.4,by:'q',q:103456.8,iso:8,sys:'s1'}),room0({id:'r2',no:'R-02',name:'Assembly (sample)',area:60,h:3,by:'ach',ach:40,iso:7,sys:'s2',qi:0})];
+ S.dusts=[dust0({room:'r1',d:5,val:0.162,refQ:103456.8,qty:5,note:'Respirable dust, measured'}),dust0({room:'r1',d:100,val:0.198,refQ:103456.8,qty:5,note:'Total 0.360 − respirable'}),dust0({on:false,room:'r1',dust:'Silica dust',rho:2634,d:100,val:0.36,refQ:103456.8,note:'Example'})];
+ S.srcs=[src0({room:'r2',qty:3})];S.pick='r1';return S;}
+const KEY='hvac-cleanroom-v1';
+function migrate(o){const b=blank();if(!o||typeof o!=='object'||!Array.isArray(o.rooms))throw new Error('This is not a clean room project file.');
+ const S=Object.assign(b,o);S.meta=Object.assign(blank().meta,o.meta);S.set=Object.assign(blank().set,o.set);if(!Array.isArray(S.set.sizes)||!S.set.sizes.length)S.set.sizes=[0.5,5];
+ S.systems=(Array.isArray(o.systems)&&o.systems.length?o.systems:b.systems).map(x=>sys0(x));S.rooms=o.rooms.map(x=>room0(x));S.dusts=(o.dusts||[]).map(x=>dust0(x));S.srcs=(o.srcs||[]).map(x=>src0(x));if(!Array.isArray(S.lib)||!S.lib.length)S.lib=lib0();
+ S.rooms.forEach(r=>{if(!S.systems.some(s=>s.id===r.sys))r.sys=S.systems[0].id;});delete S.fileInfo;return S;}
+let S;try{const t=localStorage.getItem(KEY);S=t?migrate(JSON.parse(t)):sample();}catch(e){console.error(e);S=sample();}
+let full=false;function save(){try{localStorage.setItem(KEY,JSON.stringify(S));full=false;}catch(e){if(!full)toast('The browser could not keep the data. Use Save project.',true);full=true;}}
+
+/* ====================== Calculation ====================== */
+const FL=id=>S.lib.find(x=>x.id===id)||S.lib[0];
+const eta=(id,D)=>{const x=FL(id),v=num(D>=5?x.e5:x.e05);return Math.min(1,Math.max(0,(isFinite(v)?v:0)/100));};
+/* count at another size from the count at 0.5 µm: C(D) = C(0.5)·(0.5/D)^b */
+const atSize=(c05,D,b=n0(S.set.b)||2.08)=>c05*Math.pow(0.5/D,b);
+const pair=(c05,c5,D)=>D===5&&isFinite(num(c5))?num(c5):atSize(n0(c05),D);
+/* the filter train of one system at one size, line by line as in the workbook */
+function chain(s,fa,D,ret){const O=pair(s.out05,s.out5,D),L={O};
+ L.e1=eta(s.fa1,D);L.r1=(1-L.e1)*O;L.e2=eta(s.fa2,D);L.r2=(1-L.e2)*L.r1;L.fan1=atSize(n0(s.faFan),D);L.e3=eta(s.fa3,D);L.fresh=(1-L.e3)*(L.r2+L.fan1);
+ L.fa=fa;L.dil=fa*L.fresh;L.leak=n0(s.leak)/100*O;L.ret=ret;L.back=(1-fa)*ret;
+ L.e4=eta(s.rc1,D);L.r4=(1-L.e4)*(L.dil+L.leak+L.back);L.e5=eta(s.rc2,D);L.r5=(1-L.e5)*L.r4;L.fan2=atSize(n0(s.rcFan),D);L.e6=eta(s.rc3,D);L.duct=(1-L.e6)*(L.r5+L.fan2);L.e7=eta(s.ceil,D);L.sup=(1-L.e7)*L.duct;return L;}
+const passB=(s,fa,D)=>(1-fa)*(1-eta(s.rc1,D))*(1-eta(s.rc2,D))*(1-eta(s.rc3,D))*(1-eta(s.ceil,D));
+/* settling velocity (m/s): Stokes with slip, then the Schiller–Naumann drag for larger particles */
+function vSettle(d,rho){const dm=d*1e-6,mu=1.81e-5,ra=1.2,g=9.81,Cc=1+0.066/d*(2.34+1.05*Math.exp(-0.39*d/0.066));let v=rho*dm*dm*g*Cc/18/mu;for(let i=0;i<60;i++){const Re=ra*v*dm/mu,x=rho*dm*dm*g*Cc/18/mu/(1+0.15*Math.pow(Re,0.687));v=(v+x)/2;}return v;}
+/* one dust row: particle volume, mass, number and release rate */
+function dustCalc(x){const d=num(x.d),rho=num(x.rho),val=num(x.val),q=num(x.refQ),o={};if(d>0){o.vol=4/3*Math.PI*Math.pow(d/10000/2,3);if(rho>0)o.m=o.vol*rho/1000;}
+ if(o.m&&val>=0){const sf=(x.sf===''?1:n0(x.sf))*(x.qty===''?1:Math.max(0,n0(x.qty))),k=(1-Math.min(100,Math.max(0,n0(x.cap)))/100)*sf;if(x.basis==='conc'){o.n=val/1000/o.m;if(q>0)o.mass=val*q*k;}else o.mass=val*k;if(ok(o.mass))o.G=o.mass/1000/o.m;}
+ o.miss=!(d>0)?'size':!(rho>0)?'density':!(val>=0)?(x.basis==='conc'?'concentration':'release rate'):x.basis==='conc'&&!(q>0)?'reference airflow':!roomOf(x.room)?'room':'';return o;}
+const srcRate=(x,D)=>{const n=num(x.qty),r=num(x.rate),z=num(x.size);return n>=0&&r>=0&&z>0?n*r*60*n0(x.use)/100*Math.pow(z/D,n0(S.set.b)||2.08):NaN;};
+const srcMiss=x=>!roomOf(x.room)?'room':!(num(x.qty)>=0)?'quantity':!(num(x.rate)>=0)?'rate':'';
+const roomOf=id=>S.rooms.find(r=>r.id===id),sysOf=id=>S.systems.find(s=>s.id===id);
+function geo(r){const A=num(r.area),h=num(r.h),V=A*h,Q=r.by==='q'?num(r.q):num(r.ach)*V;return {A,h,V,Q,ach:r.by==='q'?Q/V:num(r.ach),v:Q/3600/A,miss:!(A>0)?'area':!(h>0)?'height':!(Q>0)?'supply airflow or ACH':''};}
+const adjC=(r,s,D)=>r.adj==='out'?pair(s.out05,s.out5,D):isoEq(+r.adj,D);
+/* balance of one particle group in one system. rooms: [{V,Q,Qi,eps,S,k,w}], a, b: supply = a + b·return. Returns supply, return and room concentrations */
+function balance(R,a,b,retFix){let P=0,Q=0,W=0;for(const r of R){const u=r.k*r.V/r.eps,den=r.Q+r.Qi+u;r.p=r.S/den;r.q=(r.Q-r.k*r.V*(1-1/r.eps))/den;P+=r.w*r.p;Q+=r.w*r.q;W+=r.w;}
+ let ret=retFix;if(ret==null)ret=W>0?(P+a*Q)/(W-b*Q):0;const cs=a+b*ret;return {cs,ret,C:R.map(r=>cs*(1-1/r.eps)+(r.p+r.q*cs)/r.eps)};}
+/* all rooms of one system; ov = {id,Q} tries another airflow in one room */
+function solveSys(s,ov,noSrc){const rs=S.rooms.filter(r=>r.sys===s.id).map(r=>({r,g:geo(r)})).filter(x=>!x.g.miss),Qs=x=>ov&&ov.id===x.r.id?ov.Q:x.g.Q;
+ const Qt=rs.reduce((a,x)=>a+Qs(x),0),fa=s.freshBy==='pct'?Math.min(1,Math.max(0,n0(s.fresh)/100)):Qt>0?Math.min(1,n0(s.fresh)/Qt):1;
+ const base=x=>{const Q=Qs(x),Qi=Math.max(0,n0(x.r.qi));return {V:x.g.V,Q,Qi,eps:Math.max(.1,num(x.r.eps)||1),w:Math.max(0,Q+Qi-n0(x.r.exh)),k:0,S:0};};
+ const typed=s.retMode==='typed',o={fa,Qt,rooms:{},size:{}};rs.forEach(x=>o.rooms[x.r.id]={c:{},cSrc:{}});
+ const live=S.dusts.filter(d=>d.on&&rs.some(x=>x.r.id===d.room)).map(d=>({d,c:dustCalc(d)})).filter(x=>!x.c.miss&&x.c.G>0).map(x=>{const D=num(x.d.d),b=typed?0:passB(s,fa,D),kk=S.set.settle?vSettle(D,num(x.d.rho)):0;const R=rs.map(y=>{const z=base(y);z.k=kk/y.g.h*3600;z.S=y.r.id===x.d.room?x.c.G:0;return z;});return {D,id:x.d.id,out:balance(R,0,b)};});
+ for(const D of SIZES){const typedC=typed?pair(s.ret05,s.ret5,D):null,a=chain(s,fa,D,0).sup,b=passB(s,fa,D);
+  const mk=src=>rs.map(y=>{const z=base(y);z.S=z.Qi*adjC(y.r,s,D)+(src?S.srcs.filter(q=>q.on&&q.room===y.r.id&&!srcMiss(q)).reduce((t,q)=>t+n0(srcRate(q,D)),0):0);return z;});
+  const bg=balance(mk(!noSrc),a,b,typedC),bg0=balance(mk(false),a,b,typedC);let sup=bg.cs,ret=bg.ret;const rows={};
+  rs.forEach((y,i)=>{rows[y.r.id]={bg:bg0.C[i],src:bg.C[i]-bg0.C[i],dust:0,by:{}};});
+  if(!noSrc)live.forEach(l=>{if(l.D<D)return;sup+=l.out.cs;if(!typed)ret+=l.out.ret;rs.forEach((y,i)=>{rows[y.r.id].dust+=l.out.C[i];rows[y.r.id].by[l.id]=l.out.C[i];});});
+  rs.forEach(y=>{const w=rows[y.r.id];w.tot=w.bg+w.src+w.dust;o.rooms[y.r.id].c[D]=w;});o.size[D]={sup,ret,chain:chain(s,fa,D,ret)};}
+ return o;}
+const limit=(N,D)=>LIM[S.set.ed][N][SIZES.indexOf(D)],pctL=()=>{const p=num(S.set.pct);return p>0?p/100:1;};
+const passes=(c,L)=>sig3(c)<=L*pctL()+1e-9;
+const useSizes=()=>SIZES.filter(D=>S.set.sizes.includes(D));
+function typ(r,g){const N=+r.iso;if(r.flow==='U'){const v=B2V[N]||T4V[N];return v?{lo:v[0],hi:v[1],u:'m/s',val:g.v,ref:B2V[N]?'ISO 14644-4 Table B.2':'ASHRAE Ch.19 Table 4'}:null;}
+ if(g.h>=12){const v=T4V[N];return v?{lo:3600*v[0]/g.h,hi:3600*v[1]/g.h,u:'ACH',val:g.ach,ref:'ASHRAE Ch.19 Table 4'}:null;}
+ const a=B2A[N];return a?{lo:a[0]*3/g.h,hi:a[1]*3/g.h,u:'ACH',val:g.ach,ref:'ISO 14644-4 Table B.2'}:null;}
+let R={};
+function calc(){R={sys:{},room:{}};S.systems.forEach(s=>R.sys[s.id]=solveSys(s));
+ S.rooms.forEach(r=>{const g=geo(r),s=sysOf(r.sys),o={g,rows:[]};R.room[r.id]=o;const bad=S.dusts.filter(d=>d.on&&d.room===r.id&&dustCalc(d).miss).length+S.srcs.filter(d=>d.on&&d.room===r.id&&srcMiss(d)).length;
+  o.incomplete=bad;if(g.miss){o.st='miss';o.why='Enter '+g.miss;return;}const c=R.sys[s.id].rooms[r.id].c;o.c=c;
+  o.rows=useSizes().map(D=>{const L=limit(+r.iso,D);return {D,c:c[D].tot,L,T:L==null?null:L*pctL(),ok:L==null?null:passes(c[D].tot,L)};});
+  const t=o.rows.filter(x=>x.L!=null);o.typ=typ(r,g);o.rec=276/(g.ach*(num(r.eps)||1));
+  for(let N=1;N<=9&&!o.cls;N++){const q=useSizes().map(D=>[c[D].tot,limit(N,D)]).filter(x=>x[1]!=null);if(q.length&&q.every(x=>passes(x[0],x[1])))o.cls=N;}
+  if(bad){o.st='miss';o.why='A dust or source row of this room is incomplete';return;}if(!t.length){o.st='nolim';o.why='ISO '+r.iso+' has no limit at the chosen particle sizes';return;}
+  o.st=t.every(x=>x.ok)?'ok':'bad';o.need=needAch(r,s,g);
+  if(o.st==='bad'){let fx=1;t.forEach(x=>{const w=c[x.D],inn=w.src+w.dust;fx=Math.min(fx,inn>0?(x.T-w.bg)/inn:x.ok?1:-1);});o.cut=fx;}});}
+/* smallest ACH that brings every checked size to its limit, with the release and the filters unchanged */
+function needAch(r,s,g){const t=useSizes().filter(D=>limit(+r.iso,D)!=null),good=a=>{const c=solveSys(s,{id:r.id,Q:a*g.V}).rooms[r.id].c;return t.every(D=>passes(c[D].tot,limit(+r.iso,D)));};
+ const MX=2000;if(!good(MX))return Infinity;let lo=0,hi=MX;if(good(.05))return .05;for(let i=0;i<40&&hi-lo>1e-4*hi;i++){const m=lo>0?Math.sqrt(lo*hi):hi/8;if(good(m))hi=m;else lo=m;}let a=Math.ceil(hi*10-1e-6)/10;return a;}
+
+/* ====================== Views ====================== */
+const cu=x=>S.set.unit==='ft3'?x/FT3:x,uu=()=>S.set.unit==='ft3'?'particles/ft³':'particles/m³';
+const um=D=>'≥ '+D+' µm';
+const inp=(k,v,o={})=>`<input data-k="${k}" type="${o.t||'number'}" ${o.t==='text'?'':'step="any"'} value="${esc(v)}"${o.w?` style="width:${o.w}px"`:''}${o.live?` data-live="${o.live}"`:''}${o.ph?` placeholder="${esc(o.ph)}"`:''}${o.dis?' disabled':''} aria-label="${esc(o.l||k)}" class="${o.cls||''}">`;
+const selx=(k,v,L,l)=>`<select data-k="${k}" aria-label="${esc(l||k)}">${L.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+const cc=(k,h,cls='')=>`<td class="calc ${cls}" data-c="${k}">${h}</td>`;
+const roomL=()=>[['','– choose –'],...S.rooms.map(r=>[r.id,(r.no||'?')+' · '+(r.name||'')])],roomN=r=>r?[r.no,r.name].filter(Boolean).join(' · '):'–';
+const pill=o=>o.st==='ok'?'<span class="pill ok">✓ Achieved</span>':o.st==='bad'?'<span class="pill bad">✗ Not achieved</span>':`<span class="pill warn">${o.st==='nolim'?'No limit':'Data missing'}</span>`;
+const needT=o=>o.need==null?'–':o.need===Infinity?'not possible':f(o.need,o.need<100?1:0);
+
+function vRooms(){return `<div class="toolbar"><button class="btn primary" data-a="addRoom">+ Add room</button><button class="btn" data-a="paste">⇪ Paste rooms from Excel</button><span class="sp"></span><span class="note">Type the air change rate or the supply airflow; the other one follows.</span></div>
+ <div class="tbl-wrap ed"><table class="ed rooms"><thead><tr><th style="width:80px">Room no</th><th style="width:190px">Room name</th><th style="width:82px">Area<br>m²</th><th style="width:72px">Height<br>m</th><th style="width:88px">Volume<br>m³</th><th style="width:80px">ACH<br>1/h</th><th style="width:104px">Supply air<br>m³/h</th><th style="width:88px">Required class</th><th style="width:122px">Result</th><th style="width:100px">AHU</th><th style="width:150px">Airflow</th><th style="width:78px" title="Contaminant removal effectiveness: 1 = fully mixed, below 1 = short circuit or dead zones">Mixing ε</th><th style="width:92px" title="Air that enters without passing the filters">Infiltration<br>m³/h</th><th style="width:118px">Infiltrating air</th><th style="width:92px" title="Air exhausted from the room, not returned to the AHU">Exhaust<br>m³/h</th><th style="width:104px"></th></tr></thead><tbody>${S.rooms.map(r=>{const g=geo(r),k='rooms.'+r.id+'.',o=R.room[r.id];return `<tr>
+ <td>${inp(k+'no',r.no,{t:'text',l:'Room no'})}</td><td>${inp(k+'name',r.name,{t:'text',l:'Room name'})}</td><td>${inp(k+'area',r.area,{l:'Area',cls:num(r.area)>0?'':'miss'})}</td><td>${inp(k+'h',r.h,{l:'Height',cls:num(r.h)>0?'':'miss'})}</td>${cc(k+'V',f(g.V))}
+ <td>${inp(k+'ach',r.by==='ach'?r.ach:ok(g.ach)?+g.ach.toFixed(2):'',{l:'ACH',live:'ach|'+r.id,cls:r.by==='ach'?'own':''})}</td><td>${inp(k+'q',r.by==='q'?r.q:ok(g.Q)?Math.round(g.Q):'',{l:'Supply airflow',live:'q|'+r.id,cls:r.by==='q'?'own':''})}</td>
+ <td>${selx(k+'iso',r.iso,[1,2,3,4,5,6,7,8,9].map(n=>[n,'ISO '+n]),'Required class')}</td><td class="ctr" data-c="${k}st">${pill(o)}</td><td>${selx(k+'sys',r.sys,S.systems.map(s=>[s.id,s.name]),'AHU')}</td><td>${selx(k+'flow',r.flow,[['N','Non-unidirectional'],['U','Unidirectional']],'Airflow type')}</td><td>${inp(k+'eps',r.eps,{l:'Mixing effectiveness'})}</td><td>${inp(k+'qi',r.qi,{l:'Infiltration'})}</td><td>${selx(k+'adj',r.adj,[...[5,6,7,8,9].map(n=>[n,'at ISO '+n+' limit']),['out','Outdoor air']],'Infiltrating air')}</td><td>${inp(k+'exh',r.exh,{l:'Exhaust'})}</td>
+ <td class="ctr nw"><button class="btn ghost" data-a="up" data-id="${r.id}" title="Move up">▲</button><button class="btn ghost" data-a="dupRoom" data-id="${r.id}" title="Duplicate room with its dust and sources">⧉</button><button class="btn ghost" data-a="delRoom" data-id="${r.id}" title="Delete room">✕</button></td></tr>`;}).join('')||'<tr><td colspan="16" class="empty">No rooms yet. Add a room or paste them from Excel.</td></tr>'}</tbody></table></div>
+ <p class="note">Bold = the value you typed. Mixing ε = 1 is a fully mixed room. With positive pressure leave infiltration at 0.</p>`;}
+
+function vDust(){const rows=S.dusts.map((x,i)=>{const c=dustCalc(x),k='dusts.'+x.id+'.',conc=x.basis==='conc';return `<tr class="${x.on?'':'off'}">
+ <td class="ctr"><input type="checkbox" data-k="${k}on"${x.on?' checked':''} aria-label="Count this row"></td><td>${selx(k+'room',x.room,roomL(),'Room')}</td><td>${inp(k+'dust',x.dust,{t:'text',l:'Dust'}).replace('<input','<input list="dustL"')}</td><td>${inp(k+'rho',x.rho,{l:'Density'})}</td><td>${inp(k+'d',x.d,{l:'Particle size'})}</td>
+ <td>${selx(k+'basis',x.basis,[['conc','mg/m³ in air'],['rate','mg/h']],'Basis')}</td><td>${inp(k+'val',x.val,{l:'Value',cls:num(x.val)>=0?'':'miss'})}</td><td>${conc?`<span class="inl">${inp(k+'refQ',x.refQ,{l:'Reference airflow',cls:num(x.refQ)>0?'':'miss'})}<button class="btn ghost" data-a="refQ" data-id="${x.id}" title="Copy the present supply airflow of the room">⟵</button></span>`:'<span class="note">not used</span>'}</td><td>${inp(k+'qty',x.qty,{l:'Number of machines'})}</td><td>${inp(k+'cap',x.cap,{l:'Local exhaust capture'})}</td><td>${inp(k+'sf',x.sf,{l:'Safety factor'})}</td>
+ <td>${inp(k+'note',x.note,{t:'text',l:'Note'})}</td><td class="ctr nw"><button class="btn ghost" data-a="dupDust" data-id="${x.id}" title="Duplicate">⧉</button><button class="btn ghost" data-a="delDust" data-id="${x.id}" title="Delete">✕</button></td></tr>`;}).join('');
+ return `<div class="toolbar"><button class="btn primary" data-a="addDust">+ Add dust</button><button class="btn" data-a="meas">+ From a dust measurement</button><span class="note">One line per dust and particle size. Several sizes of one dust = several lines, each with its own share of the mass.</span></div>
+ <datalist id="dustL">${DUSTS.map(d=>`<option value="${d[0]}">${d[1]} kg/m³</option>`).join('')}</datalist>
+ <div class="tbl-wrap ed"><table class="ed dust"><thead><tr><th style="width:52px">Count</th><th style="width:150px">Room</th><th style="width:108px">Dust</th><th style="width:82px">Density ρ<br>kg/m³</th><th style="width:72px">Size d<br>µm</th><th style="width:116px">Known value</th><th style="width:82px">Value</th><th style="width:130px" title="The airflow at which this concentration was measured or expected">At airflow<br>m³/h</th><th style="width:80px" title="The value is multiplied by this number. Enter 1 when the measured value already includes all machines">Number of machines</th><th style="width:76px">Local exhaust<br>%</th><th style="width:70px">Safety factor</th><th style="width:150px">Note</th><th style="width:78px"></th></tr></thead><tbody>${rows||'<tr><td colspan="13" class="empty">No dust yet. Add the dust that the process releases in a room.</td></tr>'}</tbody></table></div>
+ ${S.dusts.length?`<section><h2>Number of particles</h2><div class="tbl-wrap"><table class="sum"><thead><tr><th>Room</th><th>Dust</th><th class="n">Volume of one particle V, cm³</th><th class="n">Mass of one particle m, g</th><th class="n">Particles in the air N = C/m, 1/m³</th><th class="n">Dust released, mg/h</th><th class="n">Particles released G, 1/h</th>${useSizes().map(D=>`<th class="n">Adds in the room, ${um(D)}, ${uu()}</th>`).join('')}</tr></thead><tbody>${S.dusts.map(x=>{const c=dustCalc(x),k='dusts.'+x.id+'.',o=R.room[x.room],d=(n,h)=>`<td class="n" data-c="${k}${n}">${h}</td>`;return `<tr class="${x.on?'':'mut'}"><td>${esc(roomN(roomOf(x.room)))}</td><td data-c="${k}t">${esc(x.dust)} ${esc(x.d)} µm${x.on?'':' (not counted)'}</td>${d('vol',fs(c.vol))}${d('m',fs(c.m))}${d('n',x.basis==='conc'?fp(c.n):'–')}${d('mass',ok(c.mass)?f(c.mass,1):'–')}${d('G',c.miss?`<span class="pill warn">${esc(c.miss)}?</span>`:fs(c.G,4))}${useSizes().map((D,i)=>d('a'+i,x.on&&!c.miss&&o&&o.c?fp(cu(o.c[D].by[x.id]||0)):'–')).join('')}</tr>`;}).join('')}</tbody></table></div></section>`:''}
+ <div class="cols2"><div class="card"><h3>How each line is calculated</h3><span class="eq">V = 4/3 · π · (d/2)³   ·   m = V · ρ   ·   N = C / m</span><span class="eq">G = N · Q(reference) · machines · safety factor · (1 − local exhaust)</span><p class="note">A concentration alone does not say how much dust the process releases. It needs the airflow at which it was measured, so enter that airflow. The release G then stays the same when you try another air change rate.</p><p class="note"><b>Number of machines:</b> use it when the value belongs to one machine. A value measured in a hall while all machines run already includes them; then enter 1.</p></div>
+ <div class="card"><h3>Which size limits a line counts against</h3><p class="note">A particle of size d is counted at every ISO size up to d. Dust of 5 µm or larger is counted both in “≥ 0.5 µm” and in “≥ 5 µm”, and the 5 µm limit is about 120 times lower. Settling to the floor is ${S.set.settle?'included (project settings).':'not included, which is on the safe side for coarse dust. It can be switched on in the project settings.'}</p></div></div>`;}
+
+function vSrc(){return `<div class="toolbar"><button class="btn primary" data-a="addSrc">+ Add source</button><span class="note">People, machines and other releases that are known as a number of particles.</span></div>
+ <div class="tbl-wrap ed"><table class="ed srcs"><thead><tr><th style="width:52px">Count</th><th style="width:200px">Room</th><th style="width:236px">Source</th><th style="width:70px">Quantity</th><th style="width:130px">Rate of each<br>particles/min</th><th style="width:110px">Counted at and above</th><th style="width:80px">Present<br>%</th><th style="width:104px">≥ 0.5 µm<br>1/h</th><th style="width:104px">≥ 5 µm<br>1/h</th><th style="width:110px">Note</th><th style="width:78px"></th></tr></thead><tbody>${S.srcs.map(x=>{const k='srcs.'+x.id+'.',m=srcMiss(x);return `<tr class="${x.on?'':'off'}"><td class="ctr"><input type="checkbox" data-k="${k}on"${x.on?' checked':''} aria-label="Count this row"></td><td>${selx(k+'room',x.room,roomL(),'Room')}</td><td>${selx(k+'kind',x.kind,PEOPLE.map(p=>[p[0],p[0]]),'Source')}</td><td>${inp(k+'qty',x.qty,{l:'Quantity'})}</td><td>${inp(k+'rate',x.rate,{l:'Rate',cls:num(x.rate)>=0?'':'miss'})}</td><td>${selx(k+'size',x.size,SIZES.map(d=>[d,um(d)]),'Counted size')}</td><td>${inp(k+'use',x.use,{l:'Time present'})}</td>${cc(k+'g05',m&&x.on?`<span class="pill warn">${m}?</span>`:fs(srcRate(x,.5),4))}${cc(k+'g5',fs(srcRate(x,5),4))}<td>${inp(k+'note',x.note,{t:'text',l:'Note'})}</td><td class="ctr nw"><button class="btn ghost" data-a="dupSrc" data-id="${x.id}" title="Duplicate">⧉</button><button class="btn ghost" data-a="delSrc" data-id="${x.id}" title="Delete">✕</button></td></tr>`;}).join('')||'<tr><td colspan="11" class="empty">No other sources.</td></tr>'}</tbody></table></div>
+ <p class="note">Rates for people are the commonly quoted Austin values for ≥ 0.3 µm with ordinary clothing. They are not from ISO 14644 or the ASHRAE chapter, which only says several thousand to several million particles per minute. Replace them with the data of the garment system in use. Other sizes follow C ∝ d<sup>−${esc(S.set.b)}</sup>.</p>`;}
+
+const flt=(k,v,l)=>selx(k,v,S.lib.map(x=>[x.id,x.name]),l);
+function vFilt(){const sz=useSizes();return `<div class="toolbar"><button class="btn primary" data-a="addSys">+ Add AHU</button><span class="note">Particle count through the filters, line by line. Shown in ${uu()}.</span></div>${S.systems.map(s=>{const o=R.sys[s.id],k='systems.'+s.id+'.',C=sz.map(D=>o.size[D].chain),row=(t,a,ff,g,rem,c)=>`<tr class="${c||''}"><td>${t}</td><td>${a}</td>${ff!=null?C.map((x,i)=>cc(k+g+'e'+i,ok(ff(x))?f(ff(x)*100,ff(x)>.99?4:1)+' %':'')).join(''):sz.map(()=>'<td></td>').join('')}${C.map((x,i)=>cc(k+g+i,fp(cu(x[g])),'b')).join('')}<td class="note">${rem}</td></tr>`;
+ const hd=t=>`<tr class="sec"><td colspan="${3+2*sz.length}">${t}</td></tr>`,nr=S.rooms.filter(r=>r.sys===s.id).length;
+ return `<div class="card sysc"><div class="row"><div class="btns"><div class="inp" style="width:170px">${inp(k+'name',s.name,{t:'text',l:'AHU name'})}</div><span class="note" data-c="${k}hd">${nr} room${nr===1?'':'s'} · supply ${f(o.Qt)} m³/h · fresh air ${f(o.fa*100,1)} %</span></div><button class="btn ghost" data-a="delSys" data-id="${s.id}">Delete AHU</button></div>
+ <div class="tbl-wrap"><table class="ed chain"><thead><tr><th rowspan="2" style="width:230px">Stage</th><th rowspan="2" style="width:210px">Input</th><th colspan="${sz.length}" class="grp">Filter efficiency</th><th colspan="${sz.length}" class="grp">${uu()}</th><th rowspan="2">Remark</th></tr><tr>${sz.map(D=>`<th class="r">${um(D)}</th>`).join('')}${sz.map(D=>`<th class="r">${um(D)}</th>`).join('')}</tr></thead><tbody>
+ ${hd('Fresh air unit')}
+ ${row('Outside air',`<span class="inl">${inp(k+'out05',s.out05,{l:'Outside air at 0.5 µm'})}<span class="u">≥ 0.5 µm/m³</span></span><span class="inl">${inp(k+'out5',s.out5,{l:'Outside air at 5 µm',ph:'by size curve'})}<span class="u">≥ 5 µm/m³</span></span>`,null,'O','Expected particles in outside air')}
+ ${row('Pre-filter',flt(k+'fa1',s.fa1,'Fresh air pre-filter'),x=>x.e1,'r1','Particles remaining')}
+ ${row('Intermediate filter',flt(k+'fa2',s.fa2,'Fresh air intermediate filter'),x=>x.e2,'r2','Particles remaining')}
+ ${row('From fan unit',`<span class="inl">${inp(k+'faFan',s.faFan,{l:'Fresh air fan dust'})}<span class="u">≥ 0.5 µm/m³</span></span>`,null,'fan1','Dust from the fan and belt')}
+ ${row('Final filter',flt(k+'fa3',s.fa3,'Fresh air final filter'),x=>x.e3,'fresh','Concentration in the fresh air duct','tot')}
+ ${hd('Recirculation system')}
+ ${row('Fresh air share',`<span class="inl">${inp(k+'fresh',s.fresh,{l:'Fresh air'})}${selx(k+'freshBy',s.freshBy,[['pct','% of supply'],['q','m³/h']],'Fresh air unit')}</span>`,null,'dil','Fresh air mixed with the return air')}
+ ${row('Leakage in ducts',`<span class="inl">${inp(k+'leak',s.leak,{l:'Duct leakage'})}<span class="u">% outside air</span></span>`,null,'leak','Unfiltered outside air')}
+ ${row('Return air from the rooms',selx(k+'retMode',s.retMode,[['calc','Calculated from the rooms'],['typed','Typed']],'Return air')+(s.retMode==='typed'?`<span class="inl">${inp(k+'ret05',s.ret05,{l:'Return air at 0.5 µm',cls:num(s.ret05)>=0?'':'miss'})}<span class="u">≥ 0.5 µm/m³</span></span><span class="inl">${inp(k+'ret5',s.ret5,{l:'Return air at 5 µm',ph:'by size curve'})}<span class="u">≥ 5 µm/m³</span></span>`:''),null,'ret','Concentration in the return air')}
+ ${row('Return air share','',null,'back','Return air × (1 − fresh air share)')}
+ ${row('Pre-filter',flt(k+'rc1',s.rc1,'Pre-filter'),x=>x.e4,'r4','Particles remaining')}
+ ${row('Intermediate filter',flt(k+'rc2',s.rc2,'Intermediate filter'),x=>x.e5,'r5','Particles remaining')}
+ ${row('From fan unit',`<span class="inl">${inp(k+'rcFan',s.rcFan,{l:'Supply fan dust'})}<span class="u">≥ 0.5 µm/m³</span></span>`,null,'fan2','Dust from the fan and belt')}
+ ${row('HEPA filter in the unit',flt(k+'rc3',s.rc3,'HEPA filter in the unit'),x=>x.e6,'duct','Concentration in the supply duct')}
+ ${hd('Ceiling filter')}
+ ${row('Final filter at the ceiling',flt(k+'ceil',s.ceil,'Ceiling filter'),x=>x.e7,'sup','Concentration in the supply air to the room','tot')}
+ </tbody></table></div></div>`;}).join('')}
+ <p class="note">This is the concentration of the air blown into the room. The room itself is higher, because dust is released in it: see the Summary.</p>`;}
+
+const srcRows=()=>{const L=[];S.rooms.forEach(r=>{const o=R.room[r.id],c=o.c;S.dusts.filter(d=>d.on&&d.room===r.id).forEach(d=>{const q=dustCalc(d),D=num(d.d);L.push({r,t:`${d.dust} ${d.d} µm`,mass:q.mass,G05:D>=.5?q.G:0,G5:D>=5?q.G:0,c:c?useSizes().map(z=>c[z].by[d.id]||0):[],miss:q.miss});});
+ S.srcs.filter(d=>d.on&&d.room===r.id).forEach(d=>L.push({r,t:`${d.kind}${num(d.qty)!==1?' × '+d.qty:''}`,mass:null,G05:srcRate(d,.5),G5:srcRate(d,5),c:null,miss:srcMiss(d)}));
+ if(n0(r.qi)>0&&!o.g.miss){const s=sysOf(r.sys);L.push({r,t:'Infiltration '+f(n0(r.qi))+' m³/h',mass:null,G05:n0(r.qi)*adjC(r,s,.5),G5:n0(r.qi)*adjC(r,s,5),c:null});}});return L;};
+function tblRelease(P){const L=srcRows(),T={m:0,a:0,b:0};const body=S.rooms.map(r=>{const q=L.filter(x=>x.r===r);if(!q.length)return `<tr><td>${esc(roomN(r))}</td><td colspan="4" class="mut">No dust release entered</td></tr>`;let m=0,a=0,b=0;q.forEach(x=>{m+=x.mass||0;a+=ok(x.G05)?x.G05:0;b+=ok(x.G5)?x.G5:0;});T.m+=m;T.a+=a;T.b+=b;
+  return q.map((x,i)=>`<tr>${i?'':`<td rowspan="${q.length+(q.length>1?1:0)}">${esc(roomN(r))}</td>`}<td>${esc(x.t)}</td><td class="n">${x.miss?`<span class="pill warn">${esc(x.miss)}?</span>`:x.mass==null?'–':f(x.mass,1)}</td><td class="n">${fs(x.G05,4)}</td><td class="n">${fs(x.G5,4)}</td></tr>`).join('')+(q.length>1?`<tr class="tot"><td>Room total</td><td class="n">${m?f(m,1):'–'}</td><td class="n">${fs(a,4)}</td><td class="n">${fs(b,4)}</td></tr>`:'');}).join('');
+ return `<table class="sum"><thead><tr><th>Room</th><th>Source</th><th class="n">Dust released, mg/h</th><th class="n">Particles ≥ 0.5 µm, 1/h</th><th class="n">Particles ≥ 5 µm, 1/h</th></tr></thead><tbody>${body}<tr class="tot big"><td colspan="2">Total of all rooms</td><td class="n">${T.m?f(T.m,1):'–'}</td><td class="n">${fs(T.a,4)}</td><td class="n">${fs(T.b,4)}</td></tr></tbody></table>`;}
+const typT=(o)=>o.typ?`${f(o.typ.lo,o.typ.u==='ACH'?1:2)}–${f(o.typ.hi,o.typ.u==='ACH'?1:2)} ${o.typ.u}`:'–';
+function tblCheck(){const sz=useSizes();return `<table class="sum"><thead><tr><th rowspan="2">Room</th><th rowspan="2" class="c">Required class</th><th rowspan="2" class="c">Result</th><th rowspan="2" class="n">Volume<br>m³</th><th rowspan="2" class="n">Supply air<br>m³/h</th><th rowspan="2" class="n">Present ACH<br>1/h</th>${sz.map(D=>`<th colspan="3" class="c">${um(D)}, ${uu()}</th>`).join('')}<th rowspan="2" class="c">Class reached</th><th rowspan="2" class="n">ACH needed<br>1/h</th><th rowspan="2" class="c">Usual range</th></tr><tr>${sz.map(()=>'<th class="n">In room</th><th class="n">Limit</th><th class="n">% of limit</th>').join('')}</tr></thead><tbody>${S.rooms.map(r=>{const o=R.room[r.id],g=o.g;return `<tr data-room="${r.id}"><td>${esc(roomN(r))}</td><td class="c nw">ISO ${r.iso}</td><td class="c nw">${pill(o)}</td><td class="n">${f(g.V)}</td><td class="n">${f(g.Q)}</td><td class="n"><b>${f(g.ach,1)}</b></td>${sz.map(D=>{const x=o.rows.find(y=>y.D===D);return x?`<td class="n ${x.ok===false?'badc':''}">${fp(cu(x.c))}</td><td class="n">${x.L==null?'none':fp(cu(x.T))}</td><td class="n ${x.ok===false?'badc':''}">${x.L==null?'–':f(x.c/x.T*100,x.c/x.T<.1?2:0)+' %'}</td>`:'<td class="n">–</td><td class="n">–</td><td class="n">–</td>';}).join('')}<td class="c nw">${o.st==='miss'?'–':o.cls?'ISO '+o.cls:'Above ISO 9'}</td><td class="n"><b>${o.st==='miss'?'–':needT(o)}</b></td><td class="c nw">${o.g.miss?'–':typT(o)}</td></tr>`;}).join('')||'<tr><td colspan="20" class="empty">No rooms.</td></tr>'}</tbody></table>`;}
+function advice(r){const o=R.room[r.id],g=o.g,L=[],n=esc(roomN(r));if(o.st==='miss')return [['warn',n,esc(o.why)+'.']];if(o.st==='nolim')return [['warn',n,esc(o.why)+'. Choose a size that has a limit.']];
+ const wr=o.rows.filter(x=>x.ok===false).map(x=>`${um(x.D)} is ${f(x.c/x.T,x.c/x.T<10?1:0)} × the limit`).join('; ');
+ if(o.st==='ok')L.push(['ok',n,`ISO ${r.iso} is achieved with ${f(g.ach,1)} ACH. ${needT(o)} ACH would be enough for the entered release${o.typ&&o.typ.u==='ACH'?`; compare the usual range ${typT(o)} before reducing the air`:''}.`]);
+ else{let t=`ISO ${r.iso} is not achieved with ${f(g.ach,1)} ACH: ${wr}. `;if(o.need===Infinity)t+='More air alone does not solve it: improve the filters or stop the infiltration. ';else{t+=`It needs ${needT(o)} ACH (${f(o.need*g.V)} m³/h)`+(o.cut>0?`, or ${f((1-o.cut)*100,1)} % less dust released in the room at the present airflow. `:'. ');if(o.typ&&o.typ.u==='ACH'&&o.need>3*o.typ.hi)t+='That airflow is far above the usual range, so catch the dust at the source first. ';}L.push(['bad',n,t]);}
+ if(r.flow==='U'||+r.iso<=5)L.push(['warn',n,`${+r.iso<=5&&r.flow!=='U'?'ISO 5 and cleaner normally need unidirectional flow. ':''}The mixed-room calculation is only an indication here; check the velocity: ${f(g.v,2)} m/s${o.typ&&o.typ.u==='m/s'?` against ${typT(o)}`:''}.`]);
+ else if(o.typ&&o.st==='ok'&&g.ach<o.typ.lo-.05)L.push(['warn',n,`${f(g.ach,1)} ACH is below the usual range ${typT(o)} (${o.typ.ref}). The result depends fully on the entered dust release.`]);
+ if(!S.dusts.some(d=>d.on&&d.room===r.id)&&!S.srcs.some(d=>d.on&&d.room===r.id))L.push(['warn',n,'No dust release is entered in this room, so the result only covers the supply air.']);
+ return L;}
+const chk=L=>L.map(([c,h,t])=>`<div class="check ${c}"><span>${c==='ok'?'✓':c==='bad'?'✗':'!'}</span><div><strong>${h}</strong><p>${t}</p></div></div>`).join('');
+function vSum(){const q=S.rooms.map(r=>R.room[r.id].st),n=k=>q.filter(x=>x===k).length;
+ return `<div class="row"><div class="btns"><button class="btn primary" data-a="xls">⬇ Excel</button><button class="btn" data-a="pdf">⬇ PDF / print</button></div><div class="legend"><span><span class="pill ok">✓ ${n('ok')} achieved</span></span><span><span class="pill bad">✗ ${n('bad')} not achieved</span></span>${n('miss')+n('nolim')?`<span><span class="pill warn">${n('miss')+n('nolim')} not checked</span></span>`:''}</div></div>
+ <section><h2>1 · Dust released in the rooms</h2><div class="tbl-wrap">${tblRelease()}</div></section>
+ <section><h2>2 · Is the required class reached with the present air change rate?</h2><div class="tbl-wrap">${tblCheck()}</div><p class="note">In room = steady state in operation. Limit = ISO 14644-1:${S.set.ed}${pctL()!==1?` × ${f(pctL()*100)} % design target`:''}. ACH needed keeps the dust release and the filters unchanged. Usual range is guidance only.</p></section>
+ <section class="checks">${S.rooms.map(r=>chk(advice(r))).join('')}</section>`;}
+
+/* ---- one room: chart and balance ---- */
+const COL=['--s1','--s2','--s3','--s4','--s5','--s6'];let CH=null;
+function chart(r){const o=R.room[r.id],g=o.g,s=sysOf(r.sys),sz=useSizes().filter(D=>limit(+r.iso,D)!=null);if(o.st==='miss'||!sz.length)return '';
+ let mx=Math.max(g.ach*2,ok(o.need)&&o.need<g.ach*400?o.need*1.25:0,o.typ&&o.typ.u==='ACH'?o.typ.hi*1.3:0,5);const xs=[],x0=Math.min(g.ach*.6,mx/50);for(let i=0;i<=60;i++)xs.push(x0*Math.pow(mx/x0,i/60));
+ const pt=xs.map(a=>{const c=solveSys(s,{id:r.id,Q:a*g.V}).rooms[r.id].c;return sz.map(D=>c[D].tot/(limit(+r.iso,D)*pctL())*100);});
+ const all=pt.flat().filter(v=>v>0),y0=Math.floor(Math.log10(Math.min(50,...all))),y1=Math.max(3,Math.ceil(Math.log10(Math.max(200,...all))));const W=820,H=330,l=66,rr=96,t=18,b=44,X=a=>l+(W-l-rr)*a/mx,Y=v=>t+(H-t-b)*(1-(Math.log10(Math.max(v,Math.pow(10,y0)))-y0)/(y1-y0));
+ const st=(()=>{const p=Math.pow(10,Math.floor(Math.log10(mx/5)));return [1,2,5,10].map(k=>k*p).find(k=>mx/k<=7);})();let z='';const ye=Math.max(1,Math.ceil((y1-y0)/7));for(let e=y0;e<=y1;e+=ye){const v=Math.pow(10,e);z+=`<line x1="${l}" x2="${W-rr}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${v>=1?f(v):v} %</text>`;}
+ for(let a=0;a<=mx;a+=st)z+=`<text x="${X(a)}" y="${H-b+18}" text-anchor="middle">${+a.toFixed(3)}</text>`;
+ z+=`<line x1="${l}" x2="${W-rr}" y1="${Y(100)}" y2="${Y(100)}" class="lim"/><text x="${l+6}" y="${Y(100)-6}" class="lbl">ISO ${r.iso} limit = 100 %</text><line x1="${X(g.ach)}" x2="${X(g.ach)}" y1="${t}" y2="${H-b}" class="now"/><text x="${X(g.ach)+6}" y="${t+10}" class="lbl">present ${f(g.ach,1)} ACH</text>`;
+ const ends=sz.map((D,i)=>({i,y:Y(pt[60][i])+4})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
+ sz.forEach((D,i)=>{const c=`var(${COL[SIZES.indexOf(D)]})`,e=ends.find(x=>x.i===i);z+=`<path d="${xs.map((a,j)=>(j?'L':'M')+X(a).toFixed(1)+' '+Y(pt[j][i]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${X(g.ach)}" cy="${Y(o.c[D].tot/(limit(+r.iso,D)*pctL())*100)}" r="4.5" fill="${c}" stroke="var(--surface)" stroke-width="2"/><text x="${W-rr+8}" y="${e.y}" class="lbl">${um(D)}</text>`;});
+ CH={xs,pt,sz,X,Y,mx,l,W,rr,t,H,b};return `<div class="legend">${sz.map(D=>`<span><i style="background:var(${COL[SIZES.indexOf(D)]})"></i>${um(D)}</span>`).join('')}</div><div class="chart-wrap" id="cw"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Room concentration as a share of the limit against air changes per hour">${z}<text x="${l+(W-l-rr)/2}" y="${H-6}" text-anchor="middle">Air changes per hour (logarithmic % of the limit, dust release unchanged)</text><line id="cx" class="cx" y1="${t}" y2="${H-b}" x1="0" x2="0" visibility="hidden"/><rect id="chit" x="${l}" y="${t}" width="${W-l-rr}" height="${H-t-b}" fill="transparent"/></svg><div id="ctip" class="ctip" hidden></div></div>`;}
+function bindChart(){const h=$('#chit');if(!h||!CH)return;const c=CH,sv=h.ownerSVGElement,tip=$('#ctip'),cx=$('#cx');h.onpointermove=e=>{const b=sv.getBoundingClientRect(),x=(e.clientX-b.left)*c.W/b.width,a=(x-c.l)/(c.W-c.l-c.rr)*c.mx;let j=0;c.xs.forEach((v,i)=>{if(Math.abs(v-a)<Math.abs(c.xs[j]-a))j=i;});cx.setAttribute('x1',c.X(c.xs[j]));cx.setAttribute('x2',c.X(c.xs[j]));cx.setAttribute('visibility','visible');tip.hidden=false;tip.innerHTML=`<b>${f(c.xs[j],1)} ACH</b>${c.sz.map((D,i)=>`<div>${um(D)}: ${f(c.pt[j][i],c.pt[j][i]<10?2:0)} % of the limit</div>`).join('')}`;const px=c.X(c.xs[j])*b.width/c.W;tip.style.left=(px>b.width*.6?px-tip.offsetWidth-10:px+10)+'px';tip.style.top='26px';};h.onpointerleave=()=>{tip.hidden=true;cx.setAttribute('visibility','hidden');};}
+function bal(r){const o=R.room[r.id],g=o.g,s=sysOf(r.sys),y=R.sys[s.id],sz=useSizes(),row=(t,fn,c)=>`<tr class="${c||''}"><td>${t}</td>${sz.map(D=>`<td class="n">${fn(D)}</td>`).join('')}</tr>`,c=o.c;
+ return `<table class="sum"><thead><tr><th>Balance of the room, ${uu()}</th>${sz.map(D=>`<th class="n">${um(D)}</th>`).join('')}</tr></thead><tbody>${row('Supply air after the last filter',D=>fp(cu(y.size[D].sup)))}${row('In the room from outside air, fan dust and infiltration',D=>fp(cu(c[D].bg)))}${row('In the room from people and equipment',D=>fp(cu(c[D].src)))}${S.dusts.filter(d=>d.on&&d.room===r.id).map(d=>row('In the room from '+esc(d.dust)+' '+esc(d.d)+' µm',D=>fp(cu(c[D].by[d.id]||0)))).join('')}${(()=>{const ot=D=>c[D].dust-S.dusts.filter(d=>d.on&&d.room===r.id).reduce((a,d)=>a+(c[D].by[d.id]||0),0);return sz.some(D=>ot(D)>.005)?row('Dust from other rooms through the return air',D=>fp(cu(ot(D)))):'';})()}${row('Concentration in the room',D=>fp(cu(c[D].tot)),'tot')}${row(`Limit ISO ${r.iso}${pctL()!==1?' × '+f(pctL()*100)+' %':''}`,D=>{const L=limit(+r.iso,D);return L==null?'none':fp(cu(L*pctL()));})}${row('Check',D=>{const x=o.rows.find(z=>z.D===D);return x.ok==null?'–':x.ok?'<span class="pill ok">✓ within</span>':'<span class="pill bad">✗ above</span>';})}</tbody></table>`;}
+function vRoom(){if(!S.rooms.length)return '<p class="note">Add a room first.</p>';const r=roomOf(S.pick)||S.rooms[0],o=R.room[r.id],g=o.g;
+ return `<div class="toolbar"><label class="chk">Room ${selx('pick',r.id,S.rooms.map(x=>[x.id,roomN(x)]),'Room')}</label><span data-c="rp">${pill(o)}</span></div>${o.st==='miss'?chk(advice(r)):`<div class="kpis"><div class="kpi main"><div class="k">Present air change</div><div class="v">${f(g.ach,1)} /h</div><div class="s">${f(g.Q)} m³/h</div></div><div class="kpi"><div class="k">ACH needed</div><div class="v">${needT(o)}${o.need===Infinity?'':' /h'}</div><div class="s">${ok(o.need)?f(o.need*g.V)+' m³/h':''}</div></div><div class="kpi"><div class="k">Class reached</div><div class="v">${o.cls?'ISO '+o.cls:'Above ISO 9'}</div><div class="s">required ISO ${r.iso}</div></div><div class="kpi"><div class="k">Velocity over the floor</div><div class="v">${f(g.v,3)} m/s</div><div class="s">Q / area</div></div><div class="kpi"><div class="k">100:1 recovery time</div><div class="v">${+r.iso>=8?'–':f(o.rec,0)+' min'}</div><div class="s">${+r.iso>=8?'test not for ISO 8 and 9':'4.6 / (ACH · ε), ISO 14644-3'}</div></div></div><div class="cols2 wide"><section><h3>Effect of the air change rate</h3>${chart(r)}</section><section><h3>Where the particles come from</h3><div class="tbl-wrap">${bal(r)}</div></section></div><section class="checks">${chk(advice(r))}</section>`}`;}
+
+function vData(){return `<section><h2>Class limits, ISO 14644-1:${S.set.ed}</h2><div class="tbl-wrap"><table class="sum"><thead><tr><th>ISO class</th>${SIZES.map(D=>`<th class="n">${um(D)}</th>`).join('')}<th>Former FED STD 209E</th></tr></thead><tbody>${[1,2,3,4,5,6,7,8,9].map(N=>`<tr><td>ISO ${N}</td>${SIZES.map(D=>{const L=limit(N,D);return `<td class="n">${L==null?'–':fp(cu(L))}</td>`;}).join('')}<td>${FED[N]||''}</td></tr>`).join('')}</tbody></table></div><p class="note">${uu()}, at and above the size shown. Formula: C = 10<sup>N</sup> · (0.1/D)<sup>2.08</sup>, rounded to three significant figures. “–” = no limit in this edition.</p></section>
+ <section><h2>Usual airflow</h2><div class="tbl-wrap"><table class="sum"><thead><tr><th>ISO class</th><th class="n">ACH, 3.0 m high room<br>ISO 14644-4 Table B.2</th><th class="n">Unidirectional velocity, m/s<br>ISO 14644-4 Table B.2</th><th class="n">High-bay velocity, m/s<br>ASHRAE Ch.19 Table 4</th></tr></thead><tbody>${[2,3,4,5,6,7,8,9].map(N=>`<tr><td>ISO ${N}</td><td class="n">${B2A[N]?B2A[N].join('–'):'–'}</td><td class="n">${B2V[N]?B2V[N].join('–'):'–'}</td><td class="n">${T4V[N].join('–')}</td></tr>`).join('')}</tbody></table></div><p class="note">Table B.2 gives examples for microelectronics. For other heights below 12 m the app scales the ACH by 3.0/H; from 12 m it uses ACH = 3600·v/H with the Table 4 velocity.</p></section>
+ <section><div class="row"><h2>Filter efficiencies</h2><button class="btn" data-a="libReset">Restore the original values</button></div><div class="tbl-wrap"><table class="ed lib"><thead><tr><th>Filter</th><th>Test rating</th><th style="width:150px">Efficiency below 5 µm, %</th><th style="width:150px">Efficiency at 5 µm and above, %</th></tr></thead><tbody>${S.lib.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.test)}</td><td>${inp('lib.'+x.id+'.e05',x.e05,{l:x.name+' below 5 µm'})}</td><td>${inp('lib.'+x.id+'.e5',x.e5,{l:x.name+' from 5 µm'})}</td></tr>`).join('')}</tbody></table></div><p class="note">EU classes: initial efficiency at 0.3–0.5 µm from the dust workbook; coarse filters count as 0 %. ISO classes: ISO 29463 values from ASHRAE Ch.19 Table 2. The 5 µm column starts with the same values, which is on the safe side; enter supplier data if you have it.</p></section>
+ <section><h2>Typical dust concentrations of the workbook</h2><div class="tbl-wrap"><table class="sum"><thead><tr><th>Item</th><th class="n">≥ 0.1 µm, 1/m³</th><th class="n">≥ 0.5 µm, 1/m³</th><th class="n">≥ 0.5 µm, 1/ft³</th></tr></thead><tbody>${[['Outside air',1e11],['Persons',1e6],['Process equipment',1e6],['Dust generation in ducts',1e6],['Leaking ducts',1e7],['Fan belt',1e7],['Attenuator',1e6]].map(([a,v])=>`<tr><td>${a}</td><td class="n">${fs(v)}</td><td class="n">${fp(v*Math.pow(.2,2.173))}</td><td class="n">${fp(v*Math.pow(.2,2.173)/35.315)}</td></tr>`).join('')}</tbody></table></div><p class="note">For reference. Converted with the workbook exponent 2.173.</p></section>`;}
+function vMethod(){return `<div class="method"><h2>What is calculated</h2><p>The app finds the particle concentration in each room when the dust release, the air change rate and the filters are in balance, and compares it with the limit of the required ISO class at every chosen particle size.</p>
+ <h3>1. Dust release</h3><span class="eq">V = 4/3·π·(d/2)³ · m = V·ρ · N = C/m · G = N·Q<sub>ref</sub>·machines·SF·(1 − capture)</span><p>All particles of a line have the same size d. A dust that covers several sizes needs one line per size with its share of the mass.</p>
+ <h3>2. Supply air</h3><span class="eq">C<sub>s</sub> = Π(1 − η)·[x·C<sub>fresh</sub> + leak·C<sub>out</sub> + (1 − x)·C<sub>return</sub>] + fan dust after the next filter</span><p>x = fresh air share. The return air is the mix of the rooms of the AHU, so room and supply concentration are solved together. It can also be typed, as in the workbook.</p>
+ <h3>3. Room balance</h3><span class="eq">Q·C<sub>s</sub> + G + Q<sub>i</sub>·C<sub>i</sub> = (Q + Q<sub>i</sub>)·C<sub>e</sub> + k·V·C<sub>room</sub></span><span class="eq">C<sub>room</sub> = C<sub>s</sub> + (C<sub>e</sub> − C<sub>s</sub>)/ε</span><p>C<sub>e</sub> = air leaving the room, Q<sub>i</sub> = infiltration, ε = mixing effectiveness. k = v<sub>s</sub>/H is settling to the floor, used for dust lines only and only when switched on (Stokes law with slip and drag correction).</p>
+ <h3>4. Check</h3><p>The concentration, rounded to three significant figures, may not exceed the ISO 14644-1 limit times the design target. All chosen sizes must pass. “ACH needed” repeats the whole calculation with more or less air in that room until the last size passes, rounded up to 0.1.</p>
+ <h3>Limits of the method</h3><ul><li>Steady state and mixed air. For unidirectional flow (ISO 5 and cleaner) and for local dust clouds use the velocity check, measurements or CFD.</li><li>The result is a design estimate in operation. Only a particle count to ISO 14644-1 demonstrates the class.</li><li>Outside air, fan dust and people are converted to other sizes with C ∝ d<sup>−b</sup>. The default b = 2.08 is the ISO 14644-1 slope; the workbook used 2.173.</li><li>Particles larger than 5 µm are outside the ISO classification range and are counted in the 5 µm limit.</li></ul>
+ <h3>Sources</h3><ul><li>ISO 14644-1 (1999 and 2015 limits), ISO 14644-3:2005 B.12 recovery, ISO 14644-4:2001 Table B.2</li><li>ASHRAE Handbook HVAC Applications 2023, Ch.19 Clean Spaces: Tables 1, 2, 4 and Eq. 1–3. The chapter asks for the air change rate to follow the particle release and not the class alone.</li></ul></div>`;}
+
+/* ====================== Render ====================== */
+const V={rooms:vRooms,dust:vDust,src:vSrc,filt:vFilt,sum:vSum,room:vRoom,data:vData,method:vMethod};let cur='rooms';
+function badges(){$('#cRooms').textContent=S.rooms.length;$('#cDust').textContent=S.dusts.length;$('#cSrc').textContent=S.srcs.length;
+ $('#side').innerHTML=S.rooms.map(r=>`<div><button type="button" data-a="goRoom" data-id="${r.id}">${esc(roomN(r))}</button>${pill(R.room[r.id])}</div>`).join('')||'<p class="note">No rooms yet.</p>';}
+function render(){calc();badges();const v=$('#view');const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,sc=$$('#view .tbl-wrap').map(e=>[e.scrollLeft,e.scrollTop]);v.innerHTML=V[cur]();$$('#view .tbl-wrap').forEach((e,i)=>{if(sc[i]&&v.dataset.v===cur){e.scrollLeft=sc[i][0];e.scrollTop=sc[i][1];}});v.dataset.v=cur;if(k){const e=v.querySelector(`[data-k="${CSS.escape(k)}"]`);if(e){e.focus();}}if(cur==='room')bindChart();}
+/* while typing: only the calculated cells change, the field keeps the cursor */
+function patch(){calc();badges();const t=document.createElement('template');t.innerHTML=V[cur]();$$('#view [data-c]').forEach(e=>{const n=t.content.querySelector(`[data-c="${CSS.escape(e.dataset.c)}"]`);if(n&&n.innerHTML!==e.innerHTML)e.innerHTML=n.innerHTML;});$$('#view [data-live]').forEach(e=>{if(e===document.activeElement)return;const n=t.content.querySelector(`[data-live="${e.dataset.live}"]`);if(n){e.value=n.value;e.className=n.className;}});}
+function show(v){cur=v;$$('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.view===v));render();}
+function meta(){for(const e of $$('[data-m]')){const [a,b]=e.dataset.m.split('.');if(e.type==='checkbox')e.checked=!!S[a][b];else if(document.activeElement!==e)e.value=S[a][b]??'';}$$('[data-size]').forEach(e=>e.checked=S.set.sizes.includes(+e.dataset.size));}
+function all(){meta();render();}
+$$('.tab').forEach(t=>t.onclick=()=>show(t.dataset.view));
+$$('[data-m]').forEach(e=>e.addEventListener(e.type==='checkbox'||e.tagName==='SELECT'?'change':'input',()=>{const [a,b]=e.dataset.m.split('.');S[a][b]=e.type==='checkbox'?e.checked:e.type==='number'?(e.value===''?'':+e.value):e.value;save();if(a==='set')render();}));
+$$('[data-size]').forEach(e=>e.onchange=()=>{const L=$$('[data-size]').filter(x=>x.checked).map(x=>+x.dataset.size);if(!L.length){e.checked=true;toast('Keep at least one particle size',true);return;}S.set.sizes=L;save();render();});
+function setKey(e){const p=e.dataset.k.split('.');let v=e.type==='checkbox'?e.checked:e.type==='number'?(e.value===''?'':+e.value):e.value;if(p[0]==='pick'){S.pick=v;return;}const o=S[p[0]].find(x=>x.id===p[1]);if(!o)return;
+ if(p[2]==='iso'||p[2]==='size')v=+v;o[p[2]]=v;
+ if(p[0]==='rooms'&&(p[2]==='ach'||p[2]==='q'))o.by=p[2];
+ if(p[0]==='dusts'&&p[2]==='dust'){const d=DUSTS.find(x=>x[0]===v);if(d&&d[0]!=='Other dust')o.rho=d[1];}
+ if(p[0]==='srcs'&&p[2]==='kind'){const d=PEOPLE.find(x=>x[0]===v);if(d){o.rate=d[1];if(d[1]!=='')o.size=.3;}}}
+$('#view').addEventListener('input',e=>{const t=e.target;if(!t.dataset.k||t.tagName==='SELECT'||t.type==='checkbox')return;setKey(t);save();patch();});
+$('#view').addEventListener('change',e=>{const t=e.target;if(!t.dataset.k)return;if(t.tagName==='SELECT'||t.type==='checkbox'){setKey(t);save();render();}else if(/\.(dust|name)$/.test(t.dataset.k))setTimeout(render,0);});
+$('#view').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;const td=e.target.closest('td'),tr=td&&td.parentElement,n=tr&&tr.nextElementSibling;const x=n&&n.children[td.cellIndex]&&n.children[td.cellIndex].querySelector('input');if(x){e.preventDefault();x.focus();x.select();}});
+const last=()=>S.rooms.length?(roomOf(S.pick)||S.rooms[S.rooms.length-1]).id:'';
+const dup=(L,id)=>{const i=L.findIndex(x=>x.id===id),c=Object.assign({},L[i],{id:uid()});L.splice(i+1,0,c);return c;},del=(L,id)=>L.splice(L.findIndex(x=>x.id===id),1);
+const ACT={
+ addRoom(){const p=S.rooms[S.rooms.length-1];S.rooms.push(room0({no:'R-'+String(S.rooms.length+1).padStart(2,'0'),sys:p?p.sys:S.systems[0].id,iso:p?p.iso:8}));},
+ dupRoom(id){const c=dup(S.rooms,id);c.no+=' copy';['dusts','srcs'].forEach(k=>S[k].filter(x=>x.room===id).forEach(x=>S[k].push(Object.assign({},x,{id:uid(),room:c.id}))));},
+ delRoom(id){const r=roomOf(id),n=S.dusts.filter(x=>x.room===id).length+S.srcs.filter(x=>x.room===id).length;dialog(`<h2>Delete ${esc(roomN(r)||'this room')}?</h2><p class="note">${n?`Its ${n} dust and source line${n===1?' is':'s are'} deleted too.`:'It has no dust or source lines.'}</p><div class="btns"><button class="btn primary" data-ok>Delete</button><button class="btn" data-cancel>Cancel</button></div>`,()=>{del(S.rooms,id);S.dusts=S.dusts.filter(x=>x.room!==id);S.srcs=S.srcs.filter(x=>x.room!==id);save();render();});},
+ up(id){const i=S.rooms.findIndex(x=>x.id===id);if(i>0)S.rooms.splice(i-1,0,S.rooms.splice(i,1)[0]);},
+ addDust(){const r=roomOf(last()),g=r&&geo(r);S.dusts.push(dust0({room:last(),refQ:g&&g.Q>0?Math.round(g.Q*10)/10:''}));},dupDust(id){dup(S.dusts,id);},delDust(id){del(S.dusts,id);},
+ refQ(id){const x=S.dusts.find(d=>d.id===id),r=roomOf(x.room),g=r&&geo(r);if(!g||!(g.Q>0)){toast('The room has no airflow yet',true);return;}x.refQ=Math.round(g.Q*10)/10;},
+ meas(){if(!S.rooms.length){toast('Add a room first',true);return;}const o=(id,l,v,u)=>`<div class="field"><label for="${id}">${l}</label><div class="inp"><input id="${id}" type="number" step="any" value="${v}">${u?`<span class="u">${u}</span>`:''}</div></div>`,r=roomOf(last()),q=x=>{const g=geo(x);return g.Q>0?Math.round(g.Q*10)/10:'';};
+  dialog(`<h2>Dust from a measurement</h2><p class="note">Total dust includes the respirable dust. The app adds one line for the respirable part and one for the rest, so nothing is counted twice.</p><div class="grid2"><div class="field"><label for="mr">Room</label><div class="inp"><select id="mr">${S.rooms.map(x=>`<option value="${x.id}"${x===r?' selected':''}>${esc(roomN(x))}</option>`).join('')}</select></div></div><div class="field"><label for="ml">Measuring point</label><div class="inp"><input id="ml" type="text"></div></div>${o('mt','Total dust','','mg/m³')}${o('mh','Respirable dust','','mg/m³')}${o('md','Size for respirable dust',5,'µm')}${o('mc','Size for the rest',100,'µm')}${o('mo','Density',1200,'kg/m³')}${o('mq','At airflow',q(r),'m³/h')}${o('mn','Number of machines',1)}</div><p class="err" id="me" hidden></p><div class="btns"><button class="btn primary" data-ok>Add lines</button><button class="btn" data-cancel>Cancel</button></div>`,()=>{const v=i=>num($('#'+i).value),t=v('mt'),h=v('mh'),bad=m=>{const e=$('#me');e.textContent=m;e.hidden=false;return false;};if(!(t>=0)||!(h>=0))return bad('Enter total and respirable dust.');if(h>t)return bad('Respirable dust cannot be higher than total dust.');
+   const c={room:$('#mr').value,rho:v('mo')||'',refQ:v('mq')||'',qty:v('mn')>0?v('mn'):1},p=$('#ml').value.trim(),n=x=>(p?p+' · ':'')+x;if(h>0)S.dusts.push(dust0({...c,d:v('md')||'',val:h,note:n('respirable')}));if(t-h>1e-9)S.dusts.push(dust0({...c,d:v('mc')||'',val:+(t-h).toPrecision(6),note:n('total − respirable')}));save();render();});$('#mr').onchange=e=>{$('#mq').value=q(roomOf(e.target.value));};},
+ addSrc(){S.srcs.push(src0({room:last()}));},dupSrc(id){dup(S.srcs,id);},delSrc(id){del(S.srcs,id);},
+ addSys(){S.systems.push(sys0({name:'AHU-'+String(S.systems.length+1).padStart(2,'0')}));},
+ delSys(id){if(S.rooms.some(r=>r.sys===id)){toast('Move the rooms of this AHU to another AHU first',true);return;}if(S.systems.length<2){toast('Keep at least one AHU',true);return;}del(S.systems,id);},
+ libReset(){S.lib=lib0();},goRoom(id){S.pick=id;show('room');},
+ paste(){dialog(`<h2>Paste rooms from Excel</h2><p class="note">Copy the cells in Excel in this column order and paste them below: <b>Room no · Name · Area m² · Height m · ACH · Supply m³/h · ISO class · AHU</b>. Leave ACH or Supply empty; if both are filled, the supply airflow is used. New AHU names are created.</p><textarea class="paste" id="pst" aria-label="Rooms"></textarea><div class="btns"><button class="btn primary" data-ok>Add rooms</button><button class="btn" data-cancel>Cancel</button></div>`,()=>{const pn=t=>{t=String(t||'').trim().replace(/\s/g,'');if(!t)return '';if(/,\d{3}(\D|$)/.test(t)&&/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');const x=parseFloat(t.replace(',','.'));return isFinite(x)?x:'';};
+  let n=0,sk=0;$('#pst').value.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const c=l.split('\t');if(!(pn(c[2])>0)){sk++;return;}let s=S.systems[0];const an=(c[7]||'').trim();if(an){s=S.systems.find(x=>x.name===an);if(!s){s=sys0({name:an});S.systems.push(s);}}const q=pn(c[5]),iso=parseInt(String(c[6]||'').replace(/\D/g,''),10);S.rooms.push(room0({no:(c[0]||'').trim(),name:(c[1]||'').trim(),area:pn(c[2]),h:pn(c[3]),ach:pn(c[4]),q,by:q>0?'q':'ach',iso:iso>=1&&iso<=9?iso:8,sys:s.id}));n++;});
+  if(!n){toast('No line with an area was found',true);return false;}save();render();toast(`${n} room${n===1?'':'s'} added${sk?`, ${sk} line${sk===1?'':'s'} without an area skipped`:''}`);});},
+ xls(){try{dl(xlsx(),fname('.xlsx'));toast('Excel file created');}catch(e){console.error(e);toast('Excel export failed: '+e.message,true);}},pdf(){report();setTimeout(()=>window.print(),60);}};
+const quiet=new Set(['meas','delRoom','paste','xls','pdf','goRoom']);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!ACT[b.dataset.a])return;ACT[b.dataset.a](b.dataset.id);if(!quiet.has(b.dataset.a)){save();render();}});
+
+/* ====================== New / Open / Save (HVF: name, revision, then the computer's dialog to choose the folder) ====================== */
+$('#bSave').onclick=()=>HVF.save({def:'clean-room',ext:'.cleanroom.json',title:'Clean room dust check',name:HVF.meta().name||S.meta.project,build:i=>JSON.stringify(Object.assign({},S,{fileInfo:i}),null,1)});
+$('#bOpen').onclick=async()=>{const x=await HVF.open();if(!x)return;let n;try{n=migrate(x.doc);}catch(e){toast('Cannot open: '+e.message,true);return;}await HVF.opened(x);S=n;save();all();show('sum');toast(`Opened ${x.name}: ${S.rooms.length} room${S.rooms.length===1?'':'s'}`);};
+$('#bNew').onclick=()=>dialog('<h2>New project?</h2><p class="note">The rooms, dust, sources and AHUs in this browser are cleared. Save the project first if you need it.</p><div class="btns"><button class="btn primary" data-ok>New project</button><button class="btn" data-cancel>Cancel</button></div>',()=>{HVF.cleared();S=blank();save();all();show('rooms');});
+$('#bSample').onclick=()=>dialog('<h2>Load the sample data?</h2><p class="note">The project in this browser is replaced.</p><div class="btns"><button class="btn primary" data-ok>Load sample</button><button class="btn" data-cancel>Cancel</button></div>',()=>{HVF.cleared();S=sample();save();all();});
+
+/* ====================== Export ====================== */
+const fname=e=>((HVF.meta().name||S.meta.project||'Clean room')+' - dust and air change check').replace(/[\\/:*?"<>|]/g,'-')+e;
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zip(files){const te=new TextEncoder();const parts=[],cent=[];let off=0;for(const f of files){const nm=te.encode(f.name),d=typeof f.data==='string'?te.encode(f.data):f.data,c=crc32(d);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,d);const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint32(16,c,true);cd.setUint32(20,d.length,true);cd.setUint32(24,d.length,true);cd.setUint16(28,nm.length,true);cd.setUint32(42,off,true);cent.push(new Uint8Array(cd.buffer),nm);off+=30+nm.length+d.length;}
+ const cs=cent.reduce((a,b)=>a+b.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+const cn=c=>{let s='';while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26);}return s;};
+function Book(){const fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=[],xfs=[],nfs=[];const key={};
+ const idx=(arr,x)=>{let i=arr.indexOf(x);if(i<0){arr.push(x);i=arr.length-1;}return i;};
+ const style=(o={})=>{const k=JSON.stringify(o);if(k in key)return key[k];
+  const f=idx(fonts,`<font>${o.b?'<b/>':''}${o.i?'<i/>':''}<sz val="${o.sz||10}"/><color rgb="FF000000"/><name val="Arial"/><family val="2"/></font>`);
+  const fi=o.fill?idx(fills,`<fill><patternFill patternType="solid"><fgColor rgb="FF${o.fill}"/><bgColor indexed="64"/></patternFill></fill>`):0;
+  const bd=o.bd||{};const side=(n,s)=>s?`<${n} style="${s}"><color rgb="FF000000"/></${n}>`:`<${n}/>`;const bo=idx(borders,`<border>${side('left',bd.l)}${side('right',bd.r)}${side('top',bd.t)}${side('bottom',bd.b)}<diagonal/></border>`);
+  let nf=0;if(o.nf){let j=nfs.indexOf(o.nf);if(j<0){nfs.push(o.nf);j=nfs.length-1;}nf=164+j;}
+  xfs.push(`<xf numFmtId="${nf}" fontId="${f}" fillId="${fi}" borderId="${bo}" xfId="0" applyFont="1" applyBorder="1"${fi?' applyFill="1"':''}${nf?' applyNumberFormat="1"':''} applyAlignment="1"><alignment horizontal="${o.h||'center'}" vertical="${o.v||'center'}"${o.wrap===false?'':' wrapText="1"'}/></xf>`);return key[k]=xfs.length-1;};
+ style({});const sheets=[];
+ return {style,sheets,sheet(name){const sh={name:name.replace(/[\\/?*[\]:]/g,'-').slice(0,31),rows:{},merges:[],cols:{},rh:{},pa:null,paper:9,fit:true};
+   sh.set=(r,c,v,s,f)=>{(sh.rows[r]=sh.rows[r]||{})[c]={v,s,f};return sh;};
+   sh.box=(r1,c1,r2,c2,v,s,f)=>{for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)sh.set(r,c,r===r1&&c===c1?v:null,s,r===r1&&c===c1?f:null);if(r2>r1||c2>c1)sh.merges.push(cn(c1)+r1+':'+cn(c2)+r2);return sh;};
+   sheets.push(sh);return sh;},
+  blob(){const wsx=sheets.map(sh=>{const rs=Object.keys(sh.rows).map(Number).sort((a,b)=>a-b);let maxC=1;
+    const data=rs.map(r=>{const cs=Object.keys(sh.rows[r]).map(Number).sort((a,b)=>a-b);maxC=Math.max(maxC,...cs);return `<row r="${r}"${sh.rh[r]?` ht="${sh.rh[r]}" customHeight="1"`:''}>${cs.map(c=>{const x=sh.rows[r][c],ref=cn(c)+r,s=x.s!=null?` s="${x.s}"`:'';
+     if(x.f)return `<c r="${ref}"${s}><f>${xe(x.f)}</f>${isFinite(x.v)&&x.v!==''&&x.v!=null?`<v>${x.v}</v>`:''}</c>`;if(x.v==null||x.v==='')return `<c r="${ref}"${s}/>`;if(typeof x.v==='number'&&isFinite(x.v))return `<c r="${ref}"${s}><v>${x.v}</v></c>`;return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xe(x.v)}</t></is></c>`;}).join('')}</row>`;}).join('');
+    const cols=Object.keys(sh.cols).map(Number).sort((a,b)=>a-b).map(c=>`<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${sh.freeze?'':''}>${sh.freeze?`<pane ySplit="${sh.freeze-1}" topLeftCell="A${sh.freeze}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="13.2"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${data}</sheetData>${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="${sh.paper}" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;});
+   const files=[{name:'[Content_Types].xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
+    {name:'_rels/.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><definedNames>${sheets.map((s,i)=>s.pa?`<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${xe(s.name)}'!${s.pa}</definedName>`:'').join('')}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfs.length?`<numFmts count="${nfs.length}">${nfs.map((f,i)=>`<numFmt numFmtId="${164+i}" formatCode="${xe(f)}"/>`).join('')}</numFmts>`:''}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`}];
+   sheets.forEach((s,i)=>files.push({name:`xl/worksheets/sheet${i+1}.xml`,data:wsx[i]}));return zip(files);}};}
+
+
+function xlsx(){const B=Book(),T={l:'thin',r:'thin',t:'thin',b:'thin'},h=B.style({b:true,bd:T}),c=B.style({bd:T}),b=B.style({b:true,bd:T}),nn=B.style({bd:T,nf:'#,##0'}),n1=B.style({bd:T,nf:'#,##0.0'}),n2=B.style({bd:T,nf:'#,##0.00'}),ne=B.style({bd:T,nf:'0.000E+00'}),bn=B.style({b:true,bd:T,nf:'#,##0'}),b1=B.style({b:true,bd:T,nf:'#,##0.0'}),p2=B.style({bd:T,nf:'0.00%'}),p4=B.style({bd:T,nf:'0.0000%'}),ti=B.style({b:true,sz:13,h:'left',wrap:false}),it=B.style({i:true,h:'left',wrap:false});
+ const m=[S.meta.project,S.meta.subject,S.meta.by,S.meta.date].filter(Boolean).join(' · '),V0=x=>ok(x)?x:'',N=x=>{const v=num(x);return isFinite(v)?v:'';},sz=useSizes();
+ const sheet=(name,title,hd,w,r0=4)=>{const s=B.sheet(name);s.set(1,1,title,ti);s.set(2,1,m,it);hd.forEach((t,i)=>s.set(r0,i+1,t,h));s.rh[r0]=44;w.forEach((x,i)=>s.cols[i+1]=x);return s;};
+ /* sheets are created in reading order; the check sheet refers to the others */
+ const A=B.sheet('Summary'),dS=sheet('Dust release','DUST RELEASE – PARTICLE NUMBER FROM MASS',['No','Counted','Room','Dust','Density ρ (kg/m³)','Size d (µm)','Known value','Value','At airflow (m³/h)','Number of machines','Local exhaust (%)','Safety factor','Volume of one particle (cm³)','Mass of one particle (g)','Particles per m³ from C','Dust released (mg/h)','Particles released (1/h)','Note'],[5,9,26,14,11,9,16,10,13,10,10,9,15,15,15,14,16,28]);
+ let r=5;S.dusts.forEach((x,i)=>{const q=dustCalc(x),K=x.basis==='conc',L=[i+1,x.on?'Yes':'No',roomN(roomOf(x.room)),x.dust,N(x.rho),N(x.d),K?'mg/m³':'mg/h',N(x.val),K?N(x.refQ):'',x.qty===''?1:n0(x.qty),n0(x.cap),x.sf===''?1:n0(x.sf)];L.forEach((v,j)=>dS.set(r,j+1,v,c));
+  dS.set(r,13,V0(q.vol),ne,`4/3*PI()*(F${r}/10000/2)^3`);dS.set(r,14,V0(q.m),ne,`M${r}*E${r}/1000`);if(K)dS.set(r,15,V0(q.n),nn,`H${r}/1000/N${r}`);else dS.set(r,15,'',c);dS.set(r,16,V0(q.mass),n1,(K?`H${r}*I${r}`:`H${r}`)+`*J${r}*L${r}*(1-K${r}/100)`);dS.set(r,17,V0(q.G),nn,`P${r}/1000/N${r}`);dS.set(r,18,x.note,c);r++;});dS.pa=`$A$1:$R$${r}`;
+ const oS=sheet('Other sources','PEOPLE, EQUIPMENT AND OTHER SOURCES',['No','Counted','Room','Source','Quantity','Rate of each (1/min)','Counted at ≥ (µm)','Present (%)','≥ 0.5 µm (1/h)','≥ 5 µm (1/h)','Note'],[5,9,26,44,10,14,12,10,16,16,26]);r=5;const bx=n0(S.set.b)||2.08;S.srcs.forEach((x,i)=>{[i+1,x.on?'Yes':'No',roomN(roomOf(x.room)),x.kind,N(x.qty),N(x.rate),x.size,n0(x.use)].forEach((v,j)=>oS.set(r,j+1,v,j===5?nn:c));oS.set(r,9,V0(srcRate(x,.5)),nn,`E${r}*F${r}*60*H${r}/100*(G${r}/0.5)^${bx}`);oS.set(r,10,V0(srcRate(x,5)),nn,`E${r}*F${r}*60*H${r}/100*(G${r}/5)^${bx}`);oS.set(r,11,x.note,c);r++;});oS.pa=`$A$1:$K$${Math.max(r,6)}`;
+ /* filters: one block per AHU and size */
+ const F=B.sheet('Supply air filters');F.set(1,1,'SUPPLY AIR – PARTICLES THROUGH THE FILTERS (particles/m³)',ti);F.set(2,1,m,it);[34,22,16,20,34].forEach((w,i)=>F.cols[i+1]=w);r=4;const sup={};
+ S.systems.forEach(s=>{const o=R.sys[s.id];sz.forEach(D=>{const x=o.size[D].chain,nm=id=>FL(id).name;F.set(r,1,`${s.name} · ${um(D)}`,b);['Filter / input','Efficiency or share','Particles/m³','Remark'].forEach((t,i)=>F.set(r,2+i,t,h));const q=r+1,R0=[
+  ['Outside air','','',x.O,null,'Expected particles in outside air'],['Fresh air: pre-filter',nm(s.fa1),x.e1,x.r1,`(1-C${q+1})*D${q}`,'Particles remaining'],['Fresh air: intermediate filter',nm(s.fa2),x.e2,x.r2,`(1-C${q+2})*D${q+1}`,'Particles remaining'],['Fresh air: from fan unit','','',x.fan1,null,'Dust from the fan and belt'],['Fresh air: final filter',nm(s.fa3),x.e3,x.fresh,`(1-C${q+4})*(D${q+2}+D${q+3})`,'Concentration in the fresh air duct'],
+  ['Fresh air share','',x.fa,x.dil,`C${q+5}*D${q+4}`,'Mixed with the return air'],['Leakage in ducts','',n0(s.leak)/100,x.leak,`C${q+6}*D${q}`,'Outside air'],['Return air from the rooms',s.retMode==='typed'?'typed':'calculated','',x.ret,null,'Concentration in the return air'],['Return air share','','',x.back,`(1-C${q+5})*D${q+7}`,''],['Pre-filter',nm(s.rc1),x.e4,x.r4,`(1-C${q+9})*(D${q+5}+D${q+6}+D${q+8})`,'Particles remaining'],['Intermediate filter',nm(s.rc2),x.e5,x.r5,`(1-C${q+10})*D${q+9}`,'Particles remaining'],['From fan unit','','',x.fan2,null,'Dust from the fan and belt'],['HEPA filter in the unit',nm(s.rc3),x.e6,x.duct,`(1-C${q+12})*(D${q+10}+D${q+11})`,'Concentration in the supply duct'],['Ceiling filter',nm(s.ceil),x.e7,x.sup,`(1-C${q+13})*D${q+12}`,'Supply air to the room']];
+  R0.forEach((v,i)=>{const e=i===13;F.set(q+i,1,v[0],e?b:c);F.set(q+i,2,v[1],c);F.set(q+i,3,v[2],p4);F.set(q+i,4,v[3],e?bn:nn,v[4]);F.set(q+i,5,v[5],c);});
+  const ex=o.size[D].sup-x.sup;/* dust of 5 µm and larger can meet another filter efficiency below 5 µm */
+  let ref=q+13;if(Math.abs(ex)>1e-9*Math.max(1,x.sup)){F.set(q+14,1,'Supply air used in the check',b);F.set(q+14,2,'',c);F.set(q+14,3,'',c);F.set(q+14,4,o.size[D].sup,bn);F.set(q+14,5,s.retMode==='typed'?'Return air typed':'Coarse dust with its own filter efficiency',c);ref=q+14;}sup[s.id+'|'+D]=`'Supply air filters'!D${ref}`;r=q+17;});});F.pa=`$A$1:$E$${r}`;
+ /* check: room balance by formula */
+ const C=sheet('Room check','CHECK OF THE CLEANLINESS CLASS WITH THE PRESENT AIR CHANGE RATE',['Room no','Room name','AHU','Required class','Size ≥ (µm)','Area (m²)','Height (m)','Volume (m³)','Supply air (m³/h)','ACH (1/h)','Mixing ε','Infiltration (m³/h)','Infiltrating air (1/m³)','Release in the room (1/h)','Supply air (1/m³)','Settling and other terms (1/m³)','In room (1/m³)','Limit (1/m³)','% of limit','Result'],[10,26,10,10,9,10,9,11,12,9,8,11,14,16,14,13,16,14,10,14]);r=5;const cr={};
+ S.rooms.forEach(x=>{const o=R.room[x.id],g=o.g,s=sysOf(x.sys);if(g.miss){[x.no,x.name,s.name,'ISO '+x.iso,'','','','','','','','','','','','','','','','Data missing'].forEach((v,j)=>C.set(r,j+1,v,c));r++;return;}
+  sz.forEach(D=>{const w=o.c[D],G=S.dusts.filter(d=>d.on&&d.room===x.id&&num(d.d)>=D).reduce((a,d)=>a+n0(dustCalc(d).G),0)+S.srcs.filter(d=>d.on&&d.room===x.id&&!srcMiss(d)).reduce((a,d)=>a+n0(srcRate(d,D)),0),cs=R.sys[s.id].size[D].sup,e=Math.max(.1,num(x.eps)||1),Qi=Math.max(0,n0(x.qi)),ci=adjC(x,s,D),ce=(g.Q*cs+G+Qi*ci)/(g.Q+Qi),mix=cs+(ce-cs)/e,L=limit(+x.iso,D);
+   (cr[x.id]=cr[x.id]||{})[D]=r;C.set(r,1,x.no,c);C.set(r,2,x.name,c);C.set(r,3,s.name,c);C.set(r,4,'ISO '+x.iso,c);C.set(r,5,D,c);C.set(r,6,g.A,n1);C.set(r,7,g.h,n2);C.set(r,8,g.V,n1,`F${r}*G${r}`);C.set(r,9,g.Q,n1);C.set(r,10,g.ach,n1,`I${r}/H${r}`);C.set(r,11,e,n2);C.set(r,12,Qi,n1);C.set(r,13,ci,nn);C.set(r,14,G,nn);C.set(r,15,cs,nn,sup[s.id+'|'+D]);C.set(r,16,Math.abs(w.tot-mix)<1e-6*Math.max(1,w.tot)?0:w.tot-mix,nn);
+   C.set(r,17,w.tot,bn,`O${r}+((I${r}*O${r}+N${r}+L${r}*M${r})/(I${r}+L${r})-O${r})/K${r}+P${r}`);C.set(r,18,L==null?'none':L*pctL(),nn);if(L==null){C.set(r,19,'',c);C.set(r,20,'No limit',b);}else{C.set(r,19,w.tot/(L*pctL()),p2,`Q${r}/R${r}`);const res=passes(w.tot,L)?'Achieved':'Not achieved';C.set(r,20,o.st==='miss'?'Data missing':res,b);}r++;});});
+ C.set(r+1,1,`Limits: ISO 14644-1:${S.set.ed}${pctL()!==1?' × '+S.set.pct+' %':''}. Steady state, mixed air. Release, limits, required ACH and results are values of the app; the other columns are formulas.`,it);C.pa=`$A$1:$T$${r+1}`;
+ /* summary */
+ A.set(1,1,'CLEAN ROOM – DUST RELEASE AND AIR CHANGE CHECK',ti);A.set(2,1,m,it);r=4;A.set(r,1,'1. Dust released in the rooms',ti);r++;['Room','Source','Dust released (mg/h)','≥ 0.5 µm (1/h)','≥ 5 µm (1/h)'].forEach((t,i)=>A.set(r,i+1,t,h));r++;const r1=r;srcRows().forEach(x=>{A.set(r,1,roomN(x.r),c);A.set(r,2,x.t,c);A.set(r,3,V0(x.mass),n1);A.set(r,4,V0(x.G05),nn);A.set(r,5,V0(x.G5),nn);r++;});if(r===r1){A.set(r,1,'No dust release entered',c);[2,3,4,5].forEach(i=>A.set(r,i,'',c));r++;}
+ const LL=srcRows(),tt=k=>LL.reduce((a,x)=>a+n0(x[k]),0);A.set(r,1,'Total',b);A.set(r,2,'',b);A.set(r,3,tt('mass'),b1,`SUM(C${r1}:C${r-1})`);A.set(r,4,tt('G05'),bn,`SUM(D${r1}:D${r-1})`);A.set(r,5,tt('G5'),bn,`SUM(E${r1}:E${r-1})`);r+=2;
+ A.set(r,1,'2. Cleanliness class with the present air change rate',ti);r++;const H2=['Room','Required class','Volume (m³)','Supply air (m³/h)','Present ACH (1/h)'];sz.forEach(D=>H2.push(`${um(D)} in room (1/m³)`,`${um(D)} limit (1/m³)`));H2.push('Class reached','ACH needed (1/h)','Usual range','Result');H2.forEach((t,i)=>A.set(r,i+1,t,h));A.rh[r]=44;r++;
+ S.rooms.forEach(x=>{const o=R.room[x.id],g=o.g;let j=1;const w=(v,s,fm)=>A.set(r,j++,v,s,fm);w(roomN(x),c);w('ISO '+x.iso,c);w(V0(g.V),nn);w(V0(g.Q),nn);w(V0(g.ach),n1);sz.forEach(D=>{const k=cr[x.id]&&cr[x.id][D],y=o.rows.find(z=>z.D===D);w(y?y.c:'',nn,k?`'Room check'!Q${k}`:null);w(y?(y.L==null?'none':y.T):'',nn,k&&y.L!=null?`'Room check'!R${k}`:null);});w(o.st==='miss'?'':o.cls?'ISO '+o.cls:'Above ISO 9',c);w(o.need==null?'':o.need===Infinity?'not possible':o.need,b1);w(g.miss?'':typT(o),c);w(o.st==='ok'?'Achieved':o.st==='bad'?'Not achieved':o.st==='nolim'?'No limit':'Data missing',b);r++;});
+ [34,36,16,22,22,18,18,18,18,16,16,18,16].forEach((w,i)=>A.cols[i+1]=w);A.pa=`$A$1:$${cn(Math.max(5,H2.length))}$${r}`;
+ const Z=sheet('Class limits',`CLASS LIMITS – ISO 14644-1:${S.set.ed} (particles/m³)`,['ISO class',...SIZES.map(um),'Former FED STD 209E'],[12,14,14,14,14,14,14,20]);[1,2,3,4,5,6,7,8,9].forEach((N1,i)=>{Z.set(5+i,1,'ISO '+N1,c);SIZES.forEach((D,j)=>{const L=limit(N1,D);Z.set(5+i,2+j,L==null?'–':L,nn);});Z.set(5+i,8,FED[N1]||'',c);});Z.pa='$A$1:$H$14';
+ return B.blob();}
+function report(){const o=S.set.unit,mt=[['Project',S.meta.project||HVF.meta().name],['Subject',S.meta.subject],['Prepared by',S.meta.by],['Date',S.meta.date],['Revision',HVF.meta().rev]].filter(x=>x[1]!=null&&x[1]!=='');
+ $('#printReport').innerHTML=`<div class="rp"><h1>Clean room dust release and air change check</h1><p class="sub">${mt.map(([a,b])=>`${a}: ${esc(b)}`).join(' · ')}</p><h2>1. Dust released in the rooms</h2>${tblRelease()}<h2>2. Cleanliness class with the present air change rate</h2>${tblCheck()}<p class="foot">Limit: ISO 14644-1:${S.set.ed}${pctL()!==1?' × '+S.set.pct+' %':''}. Steady state in operation, mixed air, settling ${S.set.settle?'included for dust':'not included'}. ACH needed keeps the dust release and filters unchanged.</p>${S.rooms.map(r=>chk(advice(r))).join('')}
+ <h2>3. Dust data</h2><table><thead><tr><th>Room</th><th>Dust</th><th class="n">ρ kg/m³</th><th class="n">d µm</th><th class="n">Value</th><th class="n">At m³/h</th><th class="n">Machines</th><th class="n">Local exhaust %</th><th class="n">SF</th><th class="n">Mass of one particle g</th><th class="n">Particles from C 1/m³</th><th class="n">Released 1/h</th></tr></thead><tbody>${S.dusts.filter(d=>d.on).map(d=>{const c=dustCalc(d);return `<tr><td>${esc(roomN(roomOf(d.room)))}</td><td>${esc(d.dust)}</td><td class="n">${esc(d.rho)}</td><td class="n">${esc(d.d)}</td><td class="n">${esc(d.val)} ${d.basis==='conc'?'mg/m³':'mg/h'}</td><td class="n">${d.basis==='conc'?f(num(d.refQ)):'–'}</td><td class="n">${esc(d.qty)}</td><td class="n">${esc(d.cap)}</td><td class="n">${esc(d.sf)}</td><td class="n">${fs(c.m)}</td><td class="n">${d.basis==='conc'?fp(c.n):'–'}</td><td class="n">${fs(c.G,4)}</td></tr>`;}).join('')||'<tr><td colspan="12">None</td></tr>'}</tbody></table>
+ <h2>4. Supply air filters</h2><table><thead><tr><th>AHU</th><th class="n">Supply m³/h</th><th class="n">Fresh air %</th><th>Fresh air filters</th><th>Supply filters</th><th>Ceiling</th>${useSizes().map(D=>`<th class="n">Supply air ${um(D)}, ${uu()}</th>`).join('')}</tr></thead><tbody>${S.systems.map(s=>{const y=R.sys[s.id],n=id=>esc(FL(id).name);return `<tr><td>${esc(s.name)}</td><td class="n">${f(y.Qt)}</td><td class="n">${f(y.fa*100,1)}</td><td>${n(s.fa1)} · ${n(s.fa2)} · ${n(s.fa3)}</td><td>${n(s.rc1)} · ${n(s.rc2)} · ${n(s.rc3)}</td><td>${n(s.ceil)}</td>${useSizes().map(D=>`<td class="n">${fp(cu(y.size[D].sup))}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`;}
+window.addEventListener('beforeprint',report);
+all();
+})();
+</script>
+</body>
+</html>
