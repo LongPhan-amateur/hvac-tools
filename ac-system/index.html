@@ -2022,7 +2022,12 @@ function renderAside(){
   <h2 style="margin-top:14px">Results</h2><div id="sideTiles"></div>
   <p class="hint">Room loads: App 9. Fresh air: App 9 or App 8. AHUs: App 3.</p>`;
 }
-HVF.ready.then(()=>{ load(); S.ui.cmpWin=0; renderAside(); renderTab(); saveNow(); });
+function bootFail(e){ console.error(e); const m=String(e&&e.message||e), at=String(e&&e.stack||"").split("\n").slice(1,3).join(" ").trim();
+  $("view").innerHTML=`<h2>This tool could not show the project</h2><p>The project data in this browser were not changed. Save them to a file first, then start again.</p><p class="hint">Error: ${esc(m)} ${esc(at)}</p>
+    <div class="rowbar"><button class="btn" id="bfSave">Save the data to a file</button><button class="btn" id="bfTab">Open the first tab</button><button class="btn" id="bfAgain">Reload</button></div>`;
+  $("bfSave").onclick=()=>HVF.write("ac-system-rescue.acsys.json",JSON.stringify({app:"hvac-acsys",format:1,name:S&&S.meta&&S.meta.project||"",data:S?{[SKEY]:JSON.stringify(S)}:{}},null,1),"Project data");
+  $("bfAgain").onclick=()=>location.reload(); $("bfTab").onclick=()=>{ try{ S.ui.tab="src"; renderAside(); renderTab(); }catch(x){ bootFail(x); } }; }
+HVF.ready.then(()=>{ try{ load(); S.ui.cmpWin=0; renderAside(); renderTab(); saveNow(); }catch(e){ bootFail(e); } });
 const tt=$("toTop"); const ttUpd=()=>{ const sc=window.scrollY>300||[...document.querySelectorAll(".panel,.tb,.tree")].some(e=>e.scrollTop>300); tt.classList.toggle("on",sc); };
 window.addEventListener("scroll",ttUpd,{passive:true}); document.addEventListener("scroll",ttUpd,{capture:true,passive:true});
 tt.addEventListener("click",()=>{ window.scrollTo({top:0,behavior:"smooth"}); document.querySelectorAll(".panel,.tb,.tree").forEach(e=>{ if(e.scrollTop) e.scrollTo({top:0,behavior:"smooth"}); }); });
