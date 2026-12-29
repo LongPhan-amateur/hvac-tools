@@ -2012,9 +2012,9 @@ ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
   });
 })();
 
-window.__PROJ={prefix:"hvac-acsys-",app:"hvac-acsys",ext:".acsys.json",def:"ac-system-project",title:"AC System tool",what:"systems, plants, storage",flush:()=>saveNow(),rev:()=>S.meta.rev,setRev:v=>{ S.meta.rev=v; renderAside(); },name:()=>HVF.meta().name||S.meta.project};
+window.__PROJ={prefix:"hvac-acsys-",app:"hvac-acsys",ext:".acsys.json",def:"ac-system-project",title:"AC System tool",what:"systems, plants, storage",flush:()=>saveNow(),rev:()=>S?S.meta.rev:"",setRev:v=>{ S.meta.rev=v; renderAside(); },name:()=>HVF.meta().name||S.meta.project};
 
-HVF.project(window.__PROJ);   // New / Open project / Save project, see HVF above
+try{ HVF.project(window.__PROJ); }catch(e){ console.error(e); }   // New / Open project / Save project, see HVF above
 
 /* ---------- boot ---------- */
 function renderAside(){
