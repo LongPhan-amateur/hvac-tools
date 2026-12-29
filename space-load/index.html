@@ -2635,11 +2635,11 @@ ol.tn{margin:4pt 0 0;padding-left:14pt;font-size:7pt;color:#13212c}
 })();
 
 window.__PROJ={prefix:"hvac-spaceload-",app:"hvac-spaceload",ext:".spaceload.json",def:"space-load-project",
-  title:"Space Load tool",what:"weather, templates, rooms, equipment, library",flush:()=>saveNow(),rev:()=>S.meta.rev,setRev:v=>{ S.meta.rev=v; renderAside(); },name:()=>HVF.meta().name||S.meta.project,
+  title:"Space Load tool",what:"weather, templates, rooms, equipment, library",flush:()=>saveNow(),rev:()=>S?S.meta.rev:"",setRev:v=>{ S.meta.rev=v; renderAside(); },name:()=>HVF.meta().name||S.meta.project,
   extra:()=>{ publish(); return {"hvac-spaceload-v1":JSON.stringify(PUBDOC)}; },   // the room loads, for the tools that link this file
   store:{read:()=>Object.fromEntries(KV.m),clear:()=>KV.clear(),write:async d=>{ for(const k in d) if(k===SKEY||k.startsWith(PREFIX+"bg-")||k.startsWith(PREFIX+"dxf-")) { let v=d[k]; if(k===SKEY&&!KV.db) try{ v=JSON.stringify(Object.assign(JSON.parse(v),{savedAt:Date.now()})); }catch(e){} await KV.set(k,v); } }}};
 
-HVF.project(window.__PROJ);   // New / Open project / Save project, see HVF above
+try{ HVF.project(window.__PROJ); }catch(e){ console.error(e); }   // New / Open project / Save project, see HVF above
 
 /* ---------- boot ---------- */
 function renderAside(){
